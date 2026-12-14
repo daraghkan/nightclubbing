@@ -3,6 +3,7 @@ import type { Choice, Effect, Moment, Outcome, Phase, Requirement } from './data
 import type { ClubNumbers } from './data/upgrades';
 import type { StatBlock } from './data/classes';
 import { NEUTRAL_STATS, chanceFor, meetsCheck } from './rpg';
+import { barTakings, hasStaffFor, shortCreep, troubleScale } from './staff';
 import type { IconKey } from './ui/icons';
 
 export interface Stats {
@@ -18,6 +19,7 @@ export interface LogEntry {
   choiceLabel: string;
   text: string;
   effect: Effect;
+  staff: Outcome['staff'];
   gamble: 'win' | 'lose' | null;
 }
 
@@ -37,6 +39,9 @@ export interface Night {
   upgradeCredibility: number;
   // The owner's and crew's stats (src/rpg.ts): they shift gamble odds and open stat checks.
   skills: StatBlock;
+  // Bar takings lost to slow service, and moments with too few guards for the crowd (src/staff.ts).
+  lostTakings: number;
+  shortGuardMoments: number;
 }
 
 export interface Resolution {
@@ -105,6 +110,8 @@ export const startNight = (cash: number, credibility: number, club: ClubNumbers,
     shutDown: false,
     upgradeCredibility: 0,
     skills,
+    lostTakings: 0,
+    shortGuardMoments: 0,
   };
   night.current = drawMoment(night);
   if (night.current) night.used.add(night.current.id);
@@ -127,11 +134,24 @@ const resolveChoice = (choice: Choice, skills: StatBlock): { outcome: Outcome; g
 export const choose = (night: Night, choiceIndex: number): Resolution | null => {
   const moment = night.current;
   const choice = moment?.choices[choiceIndex];
-  if (!moment || !choice || !meetsCheck(choice, night.skills)) return null;
+  if (!moment || !choice || !meetsCheck(choice, night.skills) || !hasStaffFor(choice, night.club.staff)) return null;
 
   const { outcome, gamble } = resolveChoice(choice, night.skills);
+  const staff = night.club.staff;
+  if (staff && outcome.staff) {
+    night.club = {
+      ...night.club,
+      staff: {
+        bar: Math.max(0, staff.bar + (outcome.staff.bar ?? 0)),
+        security: Math.max(0, staff.security + (outcome.staff.security ?? 0)),
+      },
+    };
+  }
   const { club } = night;
-  night.stats = applyEffect(night.stats, outcome.effect, club.hardCap);
+  // Risk a choice brings lands harder with too few guards for the crowd, and a little softer with a spare one.
+  const risk = outcome.effect.risk ?? 0;
+  const effect: Effect = risk > 0 ? { ...outcome.effect, risk: Math.round(risk * troubleScale(night.stats.crowd, club.staff)) } : outcome.effect;
+  night.stats = applyEffect(night.stats, effect, club.hardCap);
 
   const phase = phaseFor(night.index, night.club);
   const drift =
@@ -140,9 +160,13 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
       : club.crowdDriftPerMoment + Math.round(night.stats.credibility * TUNING.crowdDriftPerCredibility);
   const overCapacity = Math.max(0, night.stats.crowd - club.capacity);
   const creep = phase === 'late' ? club.lateRiskCreep : club.riskCreepPerMoment;
-  night.stats = applyEffect(night.stats, { crowd: drift, risk: creep + Math.round(overCapacity / 5) }, club.hardCap);
+  const short = shortCreep(night.stats.crowd, club.staff);
+  if (short > 0) night.shortGuardMoments += 1;
+  night.stats = applyEffect(night.stats, { crowd: drift, risk: creep + short + Math.round(overCapacity / 5) }, club.hardCap);
 
-  const takings = Math.round(night.stats.crowd * club.barSpendPerHead) + club.cashPerMoment;
+  const bar = barTakings(night.stats.crowd, club.barSpendPerHead, club.staff);
+  night.lostTakings += bar.lost;
+  const takings = Math.round(bar.takings) + club.cashPerMoment;
   night.stats.cash += takings;
   night.takings += takings;
   night.crowdPeak = Math.max(night.crowdPeak, night.stats.crowd);
@@ -152,7 +176,8 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
     icon: moment.icon,
     choiceLabel: choice.label,
     text: outcome.text,
-    effect: outcome.effect,
+    effect,
+    staff: outcome.staff,
     gamble,
   };
   night.log.push(entry);

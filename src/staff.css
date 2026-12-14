@@ -1,0 +1,144 @@
+/* Staff and rent: the roster screen, the money warning and the night's accounts. */
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper .btn {
+  width: var(--tap);
+  padding: 0;
+  font-size: 20px;
+}
+
+.stepper b {
+  min-width: 2ch;
+  text-align: center;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn.shift {
+  width: auto;
+  min-width: 96px;
+  min-height: var(--tap);
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+.upgrade.is-off .up-title b,
+.upgrade.is-off .up-icon {
+  opacity: 0.55;
+}
+
+.panel.staff h3 {
+  margin: 6px 0 0;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-cyan);
+}
+
+.bill {
+  padding: 2px 4px;
+}
+
+.bill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.bill-row > span,
+.bill-lines span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bill-row b,
+.bill-lines b {
+  font-variant-numeric: tabular-nums;
+}
+
+.bill .up-blurb {
+  color: var(--c-muted);
+  font-size: 14px;
+}
+
+/* A receipt: one row per line, the total under a rule. */
+.bill-lines {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--c-slot);
+  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  clip-path: var(--notch);
+  font-size: 15px;
+}
+
+.bill-lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bill-lines li.total {
+  margin-top: 2px;
+  padding-top: 4px;
+  border-top: var(--px) dashed var(--c-wall-light);
+  font-size: 18px;
+}
+
+.money-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.money-note > span {
+  flex: 1 1 60%;
+}
+
+.money-note .btn {
+  width: auto;
+  padding: 0 10px;
+}
+
+/* Tonight's wage bill, under the cash on the pre-night screen. */
+.shop-cash.wages-tag {
+  top: calc(env(safe-area-inset-top) + 48px);
+  color: var(--c-text);
+}
+
+/* Like the upgrade shop: a short scene over a scrolling list. */
+#app.screen-staff {
+  height: 100dvh;
+}
+
+.screen-staff .scene-slot {
+  flex: none;
+  height: 30dvh;
+  align-items: center;
+}
+
+.shop-cash.wages-tag {
+  padding-left: 8px;
+  gap: 6px;
+}
+
+.shop-cash.wages-tag span {
+  font-size: 13px;
+  color: var(--c-muted);
+}

@@ -9,7 +9,7 @@ import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
 import { advance, choose, clockLabel, highlights, isOver, nightProgress, startNight } from './game';
-import type { Night, Resolution, Stats } from './game';
+import type { LogEntry, Night, Resolution, Stats } from './game';
 import { createClubScene, reactionFor } from './scene/clubScene';
 import type { SceneState } from './scene/clubScene';
 import { arrivalNote, bookTonight, hasSecondRoom, renderPreNight, startPreNight, tonightLine } from './preNight';
@@ -19,6 +19,9 @@ import type { MusicCue } from './soundtrack';
 import { OWN_SET_ID, applyBonus, chanceFor, levelFor, meetsCheck, partyBonus, partyStats, perksOwed, statName, xpForNight } from './rpg';
 import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rpgScreens';
 import type { RpgView } from './rpgScreens';
+import { HIRED_WAGES, RENT, hasStaffFor, settleNight, staffNeedLabel, withStaff, workingLevels } from './staff';
+import type { Settlement } from './staff';
+import { accounts, handleStaff, moneyWarning, renderStaff, rentDue, rentTile, staffNotes, wagesTonight } from './staffScreen';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 import { crewFigures, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
@@ -33,8 +36,18 @@ type Screen =
   | { kind: 'prenight'; plan: PreNight }
   | { kind: 'moment'; night: Night }
   | { kind: 'result'; night: Night; resolution: Resolution }
-  | { kind: 'summary'; night: Night; earned: number; credibilityGained: number; xpGained: number; levelsGained: number }
+  | {
+      kind: 'summary';
+      night: Night;
+      earned: number;
+      credibilityGained: number;
+      xpGained: number;
+      levelsGained: number;
+      fee: number;
+      settled: Settlement;
+    }
   | { kind: 'upgrades'; from: 'start' | 'summary' }
+  | { kind: 'staff'; from: 'start' | 'summary' }
   | { kind: 'rpg'; view: RpgView }
   // Title, save slots and character creation (src/creator/menus.ts).
   | MenuScreen;
@@ -91,8 +104,17 @@ const deltaChips = (effect: Effect): string => {
     chips.push(`<span class="chip ${effect.credibility > 0 ? 'up' : 'down'}">${icon('credibility', 2, 'Credibility')}${signed(effect.credibility)}</span>`);
   if (effect.crowd) chips.push(`<span class="chip ${effect.crowd > 0 ? 'up' : 'down'}">${icon('crowd', 2, 'Crowd')}${signed(effect.crowd)}</span>`);
   if (effect.risk) chips.push(`<span class="chip ${effect.risk > 0 ? 'down' : 'up'}">${icon('risk', 2, 'Risk')}${signed(effect.risk)}</span>`);
-  return chips.length > 0 ? chips.join('') : '<span class="chip">No change</span>';
+  return chips.join('');
 };
+
+const staffChips = (staff: LogEntry['staff']): string =>
+  [
+    staff?.bar ? `<span class="chip ${staff.bar > 0 ? 'up' : 'down'}">${icon('bar', 2, 'Bar staff')}${signed(staff.bar)} bar staff</span>` : '',
+    staff?.security ? `<span class="chip ${staff.security > 0 ? 'up' : 'down'}">${icon('shield', 2, 'Guards')}${signed(staff.security)} guards</span>` : '',
+  ].join('');
+
+const changeChips = (entry: LogEntry): string =>
+  `${deltaChips(entry.effect)}${staffChips(entry.staff)}` || '<span class="chip">No change</span>';
 
 // Slim HUD laid over the top of the club scene.
 const hud = (night: Night): string => {
@@ -119,6 +141,10 @@ const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
 
 // A gamble shows its chance after the owner's stats, with the stat's name when one applies.
 const choiceHint = (choice: Choice, night: Night): string => {
+  if (choice.needs) {
+    const label = staffNeedLabel(choice.needs.role, choice.needs.min);
+    if (!hasStaffFor(choice, night.club.staff)) return `<span class="hint" aria-label="Needs ${label} on shift">Needs ${label}</span>`;
+  }
   if (choice.check) {
     const label = `${statName(choice.check.stat)} ${choice.check.min}`;
     return meetsCheck(choice, night.skills)
@@ -149,6 +175,17 @@ const pips = (upgrade: Upgrade, levels: UpgradeLevels): string => {
     .join('')}</span>`;
 };
 
+// What a level adds to wages and rent, for the upgrade card.
+const runningCosts = (id: string, level: number): { icon: IconKey; text: string }[] => {
+  const wage = HIRED_WAGES[id]?.[level - 1] ?? 0;
+  const rents = RENT.byUpgrade[id];
+  const rent = (rents?.[level - 1] ?? 0) - (rents?.[level - 2] ?? 0);
+  return [
+    ...(wage > 0 ? [{ icon: 'shield' as IconKey, text: `Wages ${money(wage)} a night` }] : []),
+    ...(rent > 0 ? [{ icon: 'calendar' as IconKey, text: `Rent +${money(rent)} a week` }] : []),
+  ];
+};
+
 const upgradeCard = (upgrade: Upgrade): string => {
   const levels = progress.upgrades;
   const level = levelOf(levels, upgrade.id);
@@ -176,7 +213,7 @@ const upgradeCard = (upgrade: Upgrade): string => {
         next
           ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic
               ? [{ icon: 'looks' as IconKey, text: 'Looks only' }]
-              : [...effectLines(next.effect), ...(next.notes ?? []).map((text) => ({ icon: null, text }))]
+              : [...effectLines(next.effect), ...(next.notes ?? []).map((text) => ({ icon: null, text })), ...runningCosts(upgrade.id, level + 1)]
             )
               .map((line) => `<span class="chip">${line.icon ? icon(line.icon) : ''}${escapeHtml(line.text)}</span>`)
               .join('')}</p>`
@@ -214,7 +251,7 @@ const HOW_TO: readonly { icon: IconKey; title: string; body: string }[] = [
   {
     icon: 'build',
     title: 'Build your club',
-    body: 'Cash and credibility carry over to the next night. Between nights, spend cash on upgrades: each one changes the numbers and shows up in your club.',
+    body: `Cash and credibility carry over to the next night. Staff wages come out when each night closes, and rent every ${RENT.cycle} nights. Spend what is left on upgrades: each one changes the numbers and shows up in your club.`,
   },
 ];
 
@@ -271,6 +308,10 @@ const renderTester = (): string => `
       <label class="tester-field"><span>Credibility (0–100)</span><input id="tester-cred" type="number" inputmode="numeric" min="0" max="100" step="1" value="${progress.credibility}" /></label>
       <button class="btn primary" data-action="tester-save">Save</button>
       <div class="tester-quick">
+        <button class="btn secondary" data-action="tester-rent-day">Rent due tonight</button>
+        <button class="btn secondary" data-action="tester-clear-owed"${progress.owed > 0 ? '' : ' disabled'}>Clear owed${progress.owed > 0 ? ` ${money(progress.owed)}` : ''}</button>
+      </div>
+      <div class="tester-quick">
         <button class="btn ghost small" data-action="tester-reset">Reset progress</button>
         <button class="btn ghost small" data-action="tester-off">Tester mode off</button>
       </div>
@@ -314,14 +355,17 @@ const renderStart = (): string => `
       <div>${icon('cash')}<span>Cash</span><b>${money(progress.cash)}</b></div>
       <div>${icon('credibility')}<span>Credibility</span><b>${progress.credibility}</b></div>
       <div>${icon('night')}<span>Nights run</span><b>${progress.nightsPlayed}</b></div>
+      ${rentTile(progress)}
       ${progress.nightsPlayed > 0 ? `<div>${icon('trophy')}<span>Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
       ${progress.rpg ? `<div><span>${escapeHtml(progress.ownerName || 'Owner')}</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
     </div>
+    ${moneyWarning(progress)}
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
       <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
-      <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
+      <button class="btn secondary" data-action="staff">${icon('shield')}Staff and rent</button>
     </div>
+    <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
     <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
     <button class="btn secondary" data-action="board-open">${icon('trophy')}Hottest clubs${rankTag()}</button>
@@ -346,7 +390,7 @@ const renderMoment = (night: Night): string => {
         ${moment.choices
           .map(
             (c, i) =>
-              `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
+              `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) && hasStaffFor(c, night.club.staff) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
           )
           .join('')}
       </div>
@@ -371,7 +415,7 @@ const renderResult = (night: Night, resolution: Resolution): string => {
       <div class="story">
         <div class="picked window-title">${icon(entry.icon)}${escapeHtml(entry.choiceLabel)}</div>
         <p>${escapeHtml(entry.text)}</p>
-        <div class="chips">${badge}${deltaChips(entry.effect)}<span class="takings">${icon('bar')}Bar <b>${money(takings)}</b></span></div>
+        <div class="chips">${badge}${changeChips(entry)}<span class="takings">${icon('bar')}Bar <b>${money(takings)}</b></span></div>
       </div>
       ${shut}
       <button class="btn primary" data-action="next">${last ? 'Close up' : 'Keep going'}</button>
@@ -388,7 +432,14 @@ const levelUpLine = (xpGained: number, levelsGained: number): string => {
       ${owed > 0 ? `<button class="btn secondary" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
 };
 
-const renderSummary = (night: Night, earned: number, credibilityGained: number, xpGained: number, levelsGained: number): string => {
+const renderSummary = (
+  night: Night,
+  credibilityGained: number,
+  xpGained: number,
+  levelsGained: number,
+  fee: number,
+  settled: Settlement,
+): string => {
   const hl = highlights(night);
   return `
     ${stage(`
@@ -398,13 +449,12 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
         <div class="sign-tag">Night ${progress.nightsPlayed}</div>
       </div>`)}
     <main class="panel summary">
+      ${accounts(night, fee, settled)}
       <div class="ledger">
-        <div>${icon('cash')}<span>Cash earned</span><b class="${earned >= 0 ? 'up' : 'down'}">${earned >= 0 ? '+' : ''}${money(earned)}</b></div>
         <div>${icon('credibility')}<span>Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
         <div>${icon('crowd')}<span>Crowd peak</span><b>${night.crowdPeak}</b></div>
-        <div>${icon('bar')}<span>Bar takings</span><b>${money(night.takings)}</b></div>
-        ${tonight && tonight.booked.fee > 0 ? `<div>${icon('music')}<span>DJ fee</span><b class="down">${money(-tonight.booked.fee)}</b></div>` : ''}
       </div>
+      ${staffNotes(night, settled)}
       ${tonight ? tonightLine(tonight) : ''}
       ${
         hl.length > 0
@@ -418,10 +468,14 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
       }
       ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
+      <div class="totals">Next rent: <b>${money(rentDue(progress).amount)}</b> in ${rentDue(progress).nights === 1 ? '1 night' : `${rentDue(progress).nights} nights`}</div>
       ${levelUpLine(xpGained, levelsGained)}
       ${streetLine()}
       <button class="btn primary" data-action="again">Play another night</button>
-      <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
+      <div class="row">
+        <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
+        <button class="btn secondary" data-action="staff">${icon('shield')}Staff and rent</button>
+      </div>
       <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
@@ -446,6 +500,7 @@ const sceneFor = (current: Screen): SceneState => {
     case 'start':
     case 'prenight':
     case 'upgrades':
+    case 'staff':
     case 'rpg':
     case 'title':
     case 'slots':
@@ -477,15 +532,17 @@ const screenHtml = (current: Screen): string => {
     case 'start':
       return renderStart();
     case 'prenight':
-      return `${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderPreNight(current.plan, progress)}`;
+      return `${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div><div class="shop-cash wages-tag"><span>Wages</span><b>${money(wagesTonight(progress))}</b></div>${badges()}`, 'contain')}${renderPreNight(current.plan, progress)}`;
     case 'moment':
       return renderMoment(current.night);
     case 'result':
       return renderResult(current.night, current.resolution);
     case 'summary':
-      return renderSummary(current.night, current.earned, current.credibilityGained, current.xpGained, current.levelsGained);
+      return renderSummary(current.night, current.credibilityGained, current.xpGained, current.levelsGained, current.fee, current.settled);
     case 'upgrades':
       return renderUpgrades();
+    case 'staff':
+      return `${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderStaff(progress)}`;
     case 'rpg':
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
     case 'title':
@@ -510,6 +567,7 @@ const musicCueFor = (current: Screen): MusicCue => {
       return nightCue(current.night);
     case 'start':
     case 'upgrades':
+    case 'staff':
     case 'summary':
     case 'rpg':
       return { style: null, intensity: 0 };
@@ -539,8 +597,19 @@ const render = (): void => {
 };
 
 const finishNight = (night: Night): void => {
-  const earned = night.stats.cash - night.startCash;
-  const credibilityGained = night.stats.credibility - night.startCredibility;
+  // Wages are paid at every close, rent on rent day. The night's own cash never goes below zero:
+  // anything short is owed (src/staff.ts).
+  const wages = wagesTonight(progress);
+  const rentNight = progress.nightsPlayed + 1 >= progress.rentDueNight;
+  const settled = settleNight(
+    { cash: Math.max(0, night.stats.cash), owed: progress.owed - Math.min(0, night.stats.cash), missedRents: progress.missedRents },
+    wages,
+    rentNight ? rentDue(progress).amount : 0,
+  );
+  // XP and the best night count wages like the DJ fee, but not rent, so rent day is not a bad night.
+  const earned = night.stats.cash - night.startCash - wages;
+  const credibilityAfter = Math.max(0, night.stats.credibility - settled.credibilityHit);
+  const credibilityGained = credibilityAfter - night.startCredibility;
   const booking = tonight;
   const djPlayed = booking !== null && booking.arrival !== 'cancelled' && booking.dj.kind === 'resident' && booking.dj.id !== OWN_SET_ID;
   const xpGained = progress.rpg ? xpForNight({ earned, credibilityGained, shutDown: night.shutDown }) : 0;
@@ -549,8 +618,12 @@ const finishNight = (night: Night): void => {
   const gigs = djPlayed ? (progress.residentGigs[booking.dj.id] ?? 0) + 1 : 0;
   progress = {
     ...progress,
-    cash: night.stats.cash,
-    credibility: night.stats.credibility,
+    cash: settled.cash,
+    credibility: credibilityAfter,
+    owed: settled.owed,
+    missedRents: settled.missedRents,
+    rentDueNight: rentNight ? progress.nightsPlayed + 1 + RENT.cycle : progress.rentDueNight,
+    lastCrowdPeak: night.crowdPeak,
     nightsPlayed: progress.nightsPlayed + 1,
     bestNight: Math.max(progress.bestNight, earned),
     residentGigs: djPlayed ? { ...progress.residentGigs, [booking.dj.id]: gigs } : progress.residentGigs,
@@ -562,7 +635,7 @@ const finishNight = (night: Night): void => {
   };
   saveProgress(progress);
   const levelsGained = rpg ? levelFor(rpg.xp) - levelBefore : 0;
-  screen = { kind: 'summary', night, earned, credibilityGained, xpGained, levelsGained };
+  screen = { kind: 'summary', night, earned, credibilityGained, xpGained, levelsGained, fee: booking ? booking.booked.fee : 0, settled };
   lastSummary = screen;
 };
 
@@ -617,7 +690,9 @@ const testLink: TestLink | null = import.meta.env.DEV ? readTestLink() : null;
 const openNight = (booking: Tonight | null): void => {
   tonight = booking;
   // The owner's class, perks and crew add to the club after the booking (src/rpg.ts).
-  const club = applyBonus(booking ? booking.booked.club : clubNumbers(progress.upgrades), partyBonus(progress.rpg));
+  // Staff add-ons on a day off count as not bought tonight; the roster sets the bar and the guards.
+  const base = booking ? booking.booked.club : clubNumbers(workingLevels(progress.upgrades, progress.roster));
+  const club = withStaff(applyBonus(base, partyBonus(progress.rpg)), progress.roster);
   const fee = booking ? booking.booked.fee : 0;
   const credibility = Math.min(100, Math.max(0, progress.credibility + (booking ? booking.booked.credibilityNow : 0)));
   const night = startNight(progress.cash - fee, credibility, club, partyStats(progress.rpg));
@@ -694,7 +769,7 @@ const handle = (action: string, target: HTMLElement): void => {
     case 'book-dj': {
       const id = target.dataset.id;
       if (screen.kind !== 'prenight' || id === undefined) return;
-      const booking = bookTonight(screen.plan, id, progress, Math.random);
+      const booking = bookTonight(screen.plan, id, { ...progress, upgrades: workingLevels(progress.upgrades, progress.roster) }, Math.random);
       if (!booking) return;
       progress = { ...progress, lastStyle: screen.plan.style, lastSecondStyle: screen.plan.secondStyle, lastDoor: screen.plan.door, lastDj: id };
       saveProgress(progress);
@@ -715,6 +790,27 @@ const handle = (action: string, target: HTMLElement): void => {
     case 'upgrades':
       screen = { kind: 'upgrades', from: screen.kind === 'summary' ? 'summary' : 'start' };
       break;
+    case 'staff':
+      screen = { kind: 'staff', from: screen.kind === 'summary' ? 'summary' : 'start' };
+      break;
+    case 'staff-done':
+      screen = screen.kind === 'staff' && screen.from === 'summary' && lastSummary ? lastSummary : { kind: 'start' };
+      break;
+    case 'staff-step':
+    case 'staff-shift':
+    case 'staff-pay': {
+      if (screen.kind !== 'staff') return;
+      const next = handleStaff(action, target, progress);
+      if (!next) return;
+      progress = next;
+      saveProgress(progress);
+      // Keep the list where it was, so a tap does not jump to the top.
+      const scroll = app.querySelector<HTMLElement>('.panel.staff')?.scrollTop ?? 0;
+      render();
+      const after = app.querySelector<HTMLElement>('.panel.staff');
+      if (after) after.scrollTop = scroll;
+      return;
+    }
     case 'done':
       screen = screen.kind === 'upgrades' && screen.from === 'summary' && lastSummary ? lastSummary : { kind: 'start' };
       break;
@@ -790,6 +886,14 @@ const handle = (action: string, target: HTMLElement): void => {
       };
       saveProgress(progress);
       testerOpen = false;
+      break;
+    case 'tester-rent-day':
+      progress = { ...progress, rentDueNight: progress.nightsPlayed + 1 };
+      saveProgress(progress);
+      break;
+    case 'tester-clear-owed':
+      progress = { ...progress, owed: 0, missedRents: 0 };
+      saveProgress(progress);
       break;
     case 'tester-reset':
       progress = resetProgress(true);
