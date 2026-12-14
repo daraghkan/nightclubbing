@@ -43,6 +43,31 @@ Stat tiles: cash, credibility, nights run, rent due, best night, owner level and
 
 Play another night (every night), Upgrades, Staff and rent, Invite a friend, Back to the street, and Pick a perk when one is owed. Three of these repeat the start screen.
 
+Play another night goes straight to the music pick, so a player running night after night sees this screen, not the start screen. It is 1,231 px tall at 390 x 660, nearly two screens of scrolling ([full page](now-summary-full-page.png)).
+
+### The other screens
+
+| Screen | Buttons | How often |
+| :--- | :--- | :--- |
+| Load game | Load, Delete (per slot), Back | Every visit |
+| Credits | Close | Rarely |
+| Character creation and look editor | Choose class, Next or Save look, Done, Back or Cancel | Rarely |
+| Pre-night ([music](now-prenight.png)) | Pick music, pick second-room music, pick door policy, Book DJ, Make it the club night, Back | Every night |
+| [Upgrades](now-upgrades.png) | Buy (per add-on), Change decor, Done | Sometimes |
+| Decor picker | Six styles, Done or Back | Rarely |
+| [Staff and rent](now-staff.png) | − and + per role, On shift or Day off per hire, Pay now, Done | Sometimes |
+| [Owner and crew](now-owner.png) | Pick a perk, Take, Hire crew, Let go, Change class, Hire, Done | Sometimes |
+| [Hottest clubs](now-hottest.png) | Close | Sometimes |
+| [Your street](now-street.png) | Visit, Add, Close, then Leave a tip, Back to the street | Sometimes |
+| [Invite a friend](now-invite.png) | Share link, Close | Rarely |
+| [Check in](now-checkin.png) | I am 18 or over, Not now, Check in now, pick a venue, My stamps, Turn off check-ins, Back to the club, Back, Close (and 4 tester buttons) | Rarely |
+| Account | Send sign-in link, Remove email, Sign in, Not now, OK, Close | Rarely |
+| Invite reward and visitor tips | Claim, Collect | Sometimes |
+| How to play | Next or Let's go, Skip | Rarely |
+| Tester tools | +1,000, +10,000, +100,000, Save, Rent due tonight, Clear owed, Reset progress, Tester mode off, Close | Testers only |
+
+In all: 20 screens and about 91 kinds of button. Only the start screen and the summary are crowded; the others are short lists that open from them.
+
 ### The every-night loop today
 
 - Start a night: Open, then pick music, then door policy, then book a DJ. That is 4 taps, or 5 with the second room. Play another night on the summary goes the same way.
@@ -53,7 +78,8 @@ Play another night (every night), Upgrades, Staff and rent, Invite a friend, Bac
 
 - The sign and opening hours are gone. Renaming the club moves to Menu, then Rename club.
 - Cash, credibility and rent due sit together. Nights run and best night leave the first screen. They can go on the owner screen.
-- Open for the night sits near the top of the panel, clear of the browser bar on an iPhone.
+- Open for the night is never the bottom row, so Safari's floating bar on an iPhone cannot cover it. The bottom row is always the least used one.
+- The row of icons for add-ons bought (next to the old sign) is dropped. The add-ons already show in the club scene.
 - The rarely used items go under one Menu: How to play, Music, Rename club, Account, Save and quit to title, and Tester tools.
 - The four street items go under one Street entry: Visit friends, Hottest clubs (with your rank), Invite a friend, Check in at a real club.
 - The owner items go under one Owner entry: Owner and crew, Pick a perk, Your look. A gold dot shows when a perk is waiting.
@@ -73,7 +99,7 @@ The club scene on top. Below it, Open for the night, then a JRPG pause menu: a s
 
 ![Option B](b-360x640.png) ![Option B, menu open](b-menu-open.png)
 
-The whole club stays on screen. Gold signs sit on places: Staff at the bar, Upgrades on the dance floor, Owner by your character, Street at the door. A slim strip at the top holds cash, credibility, rent and a Menu button. Open for the night is the only button under the scene.
+The whole club stays on screen. Gold signs sit on places: Staff at the bar, Upgrades on the dance floor, Owner by your character, Street at the door. Under the scene: Open for the night, then a slim strip with cash, credibility, rent and a Menu button.
 
 - First screen: Open plus 4 places plus Menu.
 - Taps: the same as A.
@@ -83,7 +109,7 @@ The whole club stays on screen. Gold signs sit on places: Staff at the bar, Upgr
 
 ![Option C](c-360x640.png) ![Option C, owner tab](c-owner-tab.png)
 
-The same top strip as B. Under the scene: Open for the night, a line with the owner's level and XP, then a five-tab bar: Club, Build, Staff, Owner, Street.
+A slim strip at the top of the scene holds cash, credibility, rent and a Menu button. Under the scene: Open for the night, a line with the owner's level and XP, then a five-tab bar: Club, Build, Staff, Owner, Street.
 
 - First screen: Open plus 4 tabs (Club is the home tab) plus Menu.
 - Taps: the same as A.
@@ -101,4 +127,4 @@ Today, the same save at the same size: ![Today, worst case](now-390x660-worst.pn
 
 Option A. It is the closest to a 16-bit JRPG pause menu, it keeps Upgrades and Staff one tap away, and the least used command (Menu) sits at the bottom where the browser bar is. It is also the cheapest to build: the start screen changes and one sub-menu state is added, and the other screens stay as they are. The place signs from B can be added on top later, as shortcuts.
 
-Follow-up for any option: cut the summary screen to Play another night and Back to the club, since the club screen now holds everything else on one page.
+Follow-up for any option: the summary screen needs the same treatment, since a player running night after night lands there, not on the start screen. Keep Play another night, Upgrades and Staff on it, so those stay one tap after each night. Move Invite a friend under Street, and fit the night's results on one screen.

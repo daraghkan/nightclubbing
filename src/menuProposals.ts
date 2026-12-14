@@ -159,7 +159,6 @@ const optionB = (p: MenuProps, sub: MenuSub): { overlay: string; panel: string }
   ];
   return {
     overlay: `
-      ${strip(p, menuButton)}
       <div class="mp-spots" aria-label="Places in your club"${sub ? ' hidden' : ''}>
         ${spots
           .map(
@@ -171,7 +170,7 @@ const optionB = (p: MenuProps, sub: MenuSub): { overlay: string; panel: string }
     panel: `
       <main class="panel mp-panel mp-b${sub ? ' mp-b-open' : ''}">
         ${warning(p)}
-        ${sub ? subWindow(sub, p) : openButton}
+        ${sub ? subWindow(sub, p) : `${openButton}${strip(p, menuButton)}`}
       </main>`,
   };
 };

@@ -236,6 +236,11 @@
 
 /* ---------- B: tags on places in the club ---------- */
 
+/* The strip sits under Open, so the least used row is the one a browser bar can cover. */
+.mp-b .mp-strip {
+  position: static;
+}
+
 .mp-stage-b {
   align-items: flex-start;
   padding-top: 0;
