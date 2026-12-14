@@ -8,7 +8,7 @@ import type { StyleId } from './styles';
 
 export type DjKind = 'resident' | 'guest';
 
-// 0: the starting club. 1–3: dance floor upgrades (see clubTier in src/booking.ts).
+// The Club tier add-on level: 0 Bar, 1 Club, 2 Superclub, 3 Festival stage (see clubTier in src/booking.ts).
 export type ClubTier = 0 | 1 | 2 | 3;
 
 export interface Unlock {
@@ -531,3 +531,22 @@ export const GUESTS: readonly Dj[] = [
 export const DJS: readonly Dj[] = [...RESIDENTS, ...GUESTS];
 
 export const djById = (id: string): Dj | undefined => DJS.find((d) => d.id === id);
+
+// No DJ: the house playlist. Free, never late, but nobody comes for it.
+export const PLAYLIST: Dj = {
+  id: 'playlist',
+  name: 'House playlist',
+  kind: 'resident',
+  bio: 'A laptop behind the bar. Free, and it never cancels.',
+  styles: ['house', 'techno', 'disco', 'dnb', 'hiphop', 'minimal', 'trance'],
+  fee: 0,
+  openingDraw: 0,
+  draw: 0,
+  spendPerHead: 0,
+  credibility: -1,
+  lateChance: 0,
+  cancelChance: 0,
+  unlock: RESIDENT_UNLOCK,
+};
+
+export const bookableById = (id: string): Dj | undefined => (id === PLAYLIST.id ? PLAYLIST : djById(id));

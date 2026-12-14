@@ -2,13 +2,13 @@
 // src/game.ts, with a random choice at every moment, for each club size, style and DJ.
 // Run with: node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts [nights] [seed]
 
-import { bookNight, djAt, isUnlocked, rollArrival } from '../src/booking.ts';
-import type { Arrival } from '../src/booking.ts';
-import { DJS, GUESTS, RESIDENTS } from '../src/data/djs.ts';
+import { bookNight, clubTier, djAt, isUnlocked, rollArrival } from '../src/booking.ts';
+import type { Arrival, ClubNightState } from '../src/booking.ts';
+import { DJS, GUESTS, PLAYLIST, RESIDENTS } from '../src/data/djs.ts';
 import type { Dj } from '../src/data/djs.ts';
 import { STYLES } from '../src/data/styles.ts';
 import type { MusicStyle } from '../src/data/styles.ts';
-import { clubNumbers } from '../src/data/upgrades.ts';
+import { UPGRADES, clubNumbers } from '../src/data/upgrades.ts';
 import type { ClubNumbers, UpgradeLevels } from '../src/data/upgrades.ts';
 import { advance, choose, isOver, startNight } from '../src/game.ts';
 
@@ -37,13 +37,22 @@ interface Scenario {
   levels: UpgradeLevels;
 }
 
-const all = (level: number): UpgradeLevels => ({ sound: level, lighting: level, floor: level, bar: level, vip: level, door: level });
+const six = (level: number): UpgradeLevels => ({ sound: level, lighting: level, floor: level, bar: level, vip: level, door: level });
+const ones = (ids: readonly string[]): UpgradeLevels => Object.fromEntries(ids.map((id) => [id, 1]));
+// Cheaper add-ons a growing club buys first, then the rest of the mid-price ones.
+const CHEAP = ['courtyard', 'cloakroom', 'water', 'promoters', 'cocktails', 'strobe'];
+const MIDPRICE = [...CHEAP, 'rooftop', 'chillout', 'aircon', 'security', 'photographer', 'foodtruck', 'bottles', 'booth', 'mixologist', 'coatcheck', 'fog'];
+// Every add-on at its top level except the two that depend on the booking, which have their own tables.
+const EVERYTHING: UpgradeLevels = Object.fromEntries(
+  UPGRADES.filter((u) => u.id !== 'second-room' && u.id !== 'clubnight').map((u) => [u.id, u.levels.length]),
+);
 
+// One club for each tier of the Club tier add-on, with the credibility a player there tends to have.
 const SCENARIOS: readonly Scenario[] = [
-  { name: 'Starter club, credibility 25', credibility: 25, levels: {} },
-  { name: 'Growing club, credibility 45', credibility: 45, levels: all(1) },
-  { name: 'Busy club, credibility 65', credibility: 65, levels: all(2) },
-  { name: 'Top club, credibility 80', credibility: 80, levels: all(3) },
+  { name: 'Bar (tier 0), no add-ons, credibility 25', credibility: 25, levels: {} },
+  { name: 'Club (tier 1), main six at 1 and cheap add-ons, credibility 45', credibility: 45, levels: { ...six(1), ...ones(CHEAP), tier: 1 } },
+  { name: 'Superclub (tier 2), main six at 2 and most add-ons, credibility 65', credibility: 65, levels: { ...six(2), ...ones(MIDPRICE), tier: 2 } },
+  { name: 'Festival stage (tier 3), everything, credibility 80', credibility: 80, levels: EVERYTHING },
 ];
 
 interface Result {
@@ -64,7 +73,13 @@ const playNight = (cash: number, credibility: number, club: ClubNumbers): { cash
   return { cash: night.stats.cash, credibility: night.stats.credibility, shutDown: night.shutDown };
 };
 
-const simulate = (scenario: Scenario, style: MusicStyle | null, dj: Dj | null, gigsPlayed: number): Result => {
+interface Extras {
+  secondStyle: MusicStyle | null;
+  clubNight: ClubNightState | null;
+}
+const NO_EXTRAS: Extras = { secondStyle: null, clubNight: null };
+
+const simulate = (scenario: Scenario, style: MusicStyle | null, dj: Dj | null, gigsPlayed: number, extras: Extras = NO_EXTRAS): Result => {
   const base = clubNumbers(scenario.levels);
   let profit = 0;
   let credibility = 0;
@@ -75,9 +90,19 @@ const simulate = (scenario: Scenario, style: MusicStyle | null, dj: Dj | null, g
     let cash = START_CASH;
     let cred = scenario.credibility;
     if (style && dj) {
-      const arrival: Arrival = rollArrival(dj, Math.random);
+      const arrival: Arrival = rollArrival(dj, scenario.levels, Math.random);
       if (arrival === 'cancelled') cancels += 1;
-      const booked = bookNight({ club: base, credibility: cred, style, dj, gigsPlayed, arrival });
+      const booked = bookNight({
+        club: base,
+        levels: scenario.levels,
+        credibility: cred,
+        style,
+        dj,
+        gigsPlayed,
+        arrival,
+        secondStyle: extras.secondStyle,
+        clubNight: extras.clubNight,
+      });
       club = booked.club;
       cash -= booked.fee;
       cred = Math.max(0, cred + booked.credibilityNow);
@@ -109,23 +134,6 @@ const row = (label: string, r: Result, extra = ''): string =>
 const header = (label: string): string =>
   `  ${pad(label, 32)}${lpad('profit', 9)}${lpad('cred', 8)}${lpad('shut', 8)}${lpad('cancel', 8)}${lpad('score', 10)}`;
 
-// A house playlist: the style alone, no DJ draw and no fee.
-const playlist = (style: MusicStyle): Dj => ({
-  id: 'playlist',
-  name: 'Playlist',
-  kind: 'resident',
-  bio: '',
-  styles: [style.id],
-  fee: 0,
-  openingDraw: 0,
-  draw: 0,
-  spendPerHead: 0,
-  credibility: 0,
-  lateChance: 0,
-  cancelChance: 0,
-  unlock: { minCredibility: 0, minClubTier: 0 },
-});
-
 const bestStyleFor = (scenario: Scenario, dj: Dj): { style: MusicStyle; result: Result } => {
   const favourites = STYLES.filter((s) => dj.styles.includes(s.id));
   const results = favourites.map((style) => ({ style, result: simulate(scenario, style, dj, 0) }));
@@ -142,17 +150,18 @@ console.log(header(''));
 console.log(row('No booking', baseline));
 
 const summary: string[] = [];
+const shutCells = new Map<string, string[]>();
 const styleScores = new Map<string, string[]>();
 const guestValues = new Map<string, string[]>();
 const cell = (text: string): string => lpad(text, 11);
 
 SCENARIOS.forEach((scenario) => {
   const club = clubNumbers(scenario.levels);
-  console.log(`\n=== ${scenario.name} (capacity ${club.capacity}, bar $${club.barSpendPerHead.toFixed(2)} a head) ===`);
+  console.log(`\n=== ${scenario.name} (tier ${clubTier(scenario.levels)}, capacity ${club.capacity}, bar $${club.barSpendPerHead.toFixed(2)} a head) ===`);
 
   console.log('\nStyles with a playlist (no DJ):');
   console.log(header('style'));
-  const styleRows = STYLES.map((style) => ({ style, result: simulate(scenario, style, playlist(style), 0) }));
+  const styleRows = STYLES.map((style) => ({ style, result: simulate(scenario, style, PLAYLIST, 0) }));
   styleRows.forEach(({ style, result }) => console.log(row(style.name, result)));
   const bestStyleScore = Math.max(...styleRows.map((r) => r.result.score));
   styleRows.forEach(({ style, result }) => {
@@ -165,23 +174,33 @@ SCENARIOS.forEach((scenario) => {
   console.log(header('DJ'));
   const djRows = DJS.map((dj) => ({ dj, ...bestStyleFor(scenario, dj) }));
   djRows.forEach(({ dj, style, result }) => {
-    const lock = isUnlocked(dj, scenario.credibility, club) ? ' ' : '*';
+    const lock = isUnlocked(dj, scenario.credibility, scenario.levels) ? ' ' : '*';
     console.log(row(`${lock}${dj.name} (${dj.kind === 'resident' ? 'R' : 'G'})`, result, style.name));
   });
 
-  const open = djRows.filter(({ dj }) => isUnlocked(dj, scenario.credibility, club));
+  const open = djRows.filter(({ dj }) => isUnlocked(dj, scenario.credibility, scenario.levels));
+  styleRows.forEach(({ style, result }) => {
+    // The riskiest unlocked DJ who lists the style, booked for it.
+    const withDj = open
+      .filter(({ dj }) => dj.styles.includes(style.id))
+      .map(({ dj }) => simulate(scenario, style, dj, 0).shutdown);
+    const worst = withDj.length > 0 ? Math.max(...withDj) : result.shutdown;
+    const cells = shutCells.get(style.name) ?? [];
+    cells.push(cell(`${pct(result.shutdown)} / ${pct(worst)}`));
+    shutCells.set(style.name, cells);
+  });
   const bestBy = (key: keyof Result) => open.reduce((a, b) => (b.result[key] > a.result[key] ? b : a));
   const bestResident = djRows
     .filter(({ dj }) => dj.kind === 'resident')
     .reduce((a, b) => (b.result.score > a.result.score ? b : a));
   const worthIt = djRows.filter(
-    ({ dj, result }) => dj.kind === 'guest' && isUnlocked(dj, scenario.credibility, club) && result.score > bestResident.result.score,
+    ({ dj, result }) => dj.kind === 'guest' && isUnlocked(dj, scenario.credibility, scenario.levels) && result.score > bestResident.result.score,
   );
   djRows
     .filter(({ dj }) => dj.kind === 'guest')
     .forEach(({ dj, result }) => {
       const cells = guestValues.get(dj.name) ?? [];
-      const lock = isUnlocked(dj, scenario.credibility, club) ? '' : '*';
+      const lock = isUnlocked(dj, scenario.credibility, scenario.levels) ? '' : '*';
       cells.push(cell(`${lock}${money(result.score - bestResident.result.score)}`));
       guestValues.set(dj.name, cells);
     });
@@ -215,6 +234,31 @@ styleScores.forEach((cells, name) => console.log(`  ${pad(name, 24)}${cells.join
 console.log('\n=== Guest score minus the best resident\'s score (* = locked there) ===');
 console.log(tierHeader);
 guestValues.forEach((cells, name) => console.log(`  ${pad(name, 24)}${cells.join('')}`));
+
+console.log('\n=== Police shutdowns: playlist / riskiest unlocked DJ for the style ===');
+console.log(tierHeader);
+shutCells.forEach((cells, name) => console.log(`  ${pad(name, 24)}${cells.join('')}`));
+
+// Second room and club night, at the club where a player can first afford them and at the top.
+const extrasAt = [SCENARIOS[2], SCENARIOS[3]].filter((s): s is Scenario => s !== undefined);
+extrasAt.forEach((scenario) => {
+  const withRoom: Scenario = { ...scenario, levels: { ...scenario.levels, 'second-room': 1 } };
+  const withNight: Scenario = { ...scenario, levels: { ...scenario.levels, clubnight: 1 } };
+  console.log(`\n=== Second room and club night: ${scenario.name} (playlist) ===`);
+  console.log(header('booking'));
+  const main = STYLES.find((s) => s.id === 'techno');
+  if (!main) return;
+  console.log(row(`${main.name}, no extras`, simulate(scenario, main, PLAYLIST, 0)));
+  console.log(row(`${main.name}, second room empty`, simulate(withRoom, main, PLAYLIST, 0)));
+  STYLES.filter((s) => s.id !== main.id).forEach((second) => {
+    console.log(row(`${main.name} + ${second.name}`, simulate(withRoom, main, PLAYLIST, 0, { secondStyle: second, clubNight: null })));
+  });
+  [0, 5, 10].forEach((held) => {
+    console.log(
+      row(`${main.name} club night, ${held} held`, simulate(withNight, main, PLAYLIST, 0, { secondStyle: null, clubNight: { style: main.id, held } })),
+    );
+  });
+});
 
 console.log('\n=== Summary ===');
 summary.forEach((line) => console.log(line));

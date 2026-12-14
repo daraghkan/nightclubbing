@@ -18,7 +18,6 @@ export type CrowdType =
 export interface MusicStyle {
   id: StyleId;
   name: string;
-  emoji: string;
   blurb: string;
   crowdTypes: readonly CrowdType[];
   // Extra guests at opening.
@@ -43,7 +42,6 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'house',
     name: 'House',
-    emoji: '🏠',
     blurb: 'Warm, safe and busy. Everyone knows what to do.',
     crowdTypes: ['locals', 'industry', 'hens'],
     baseCrowd: 10,
@@ -58,7 +56,6 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'techno',
     name: 'Techno',
-    emoji: '🖤',
     blurb: 'Dark room, long night. Pulls hard once people trust your door.',
     crowdTypes: ['ravers', 'industry', 'diggers'],
     baseCrowd: 0,
@@ -73,7 +70,6 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'disco',
     name: 'Disco',
-    emoji: '🪩',
     blurb: 'Glitter, singalongs and cocktails. Big bar, small reputation.',
     crowdTypes: ['hens', 'locals', 'tourists'],
     baseCrowd: 15,
@@ -88,7 +84,6 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'dnb',
     name: 'Drum and bass',
-    emoji: '🥁',
     blurb: 'Fast, loud and young. The floor fills; the bar sells water.',
     crowdTypes: ['students', 'ravers'],
     baseCrowd: 5,
@@ -103,22 +98,20 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'hiphop',
     name: 'Hip hop',
-    emoji: '🎤',
     blurb: 'A queue round the block from 10 pm. Watch the door.',
     crowdTypes: ['students', 'locals', 'tourists'],
     baseCrowd: 15,
-    drawPerMoment: 2,
+    drawPerMoment: 1,
     barSpendPerHead: 0,
     spendPerTenCredibility: 0,
     cashPerMoment: 50,
     credibilityPerNight: 0,
     riskPerMoment: 0,
-    startRisk: 10,
+    startRisk: 4,
   },
   {
     id: 'minimal',
     name: 'Minimal',
-    emoji: '🔘',
     blurb: 'Twelve-minute grooves for people who own the record. Tiny room, huge respect.',
     crowdTypes: ['diggers', 'industry'],
     baseCrowd: -10,
@@ -133,7 +126,6 @@ export const STYLES: readonly MusicStyle[] = [
   {
     id: 'trance',
     name: 'Trance and hard dance',
-    emoji: '🌀',
     blurb: 'Hands up and shuffling, Melbourne style. Huge crowd, critics roll their eyes.',
     crowdTypes: ['shufflers', 'ravers', 'tourists'],
     baseCrowd: 10,
@@ -148,3 +140,7 @@ export const STYLES: readonly MusicStyle[] = [
 ];
 
 export const styleById = (id: StyleId): MusicStyle | undefined => STYLES.find((s) => s.id === id);
+
+export const STYLE_IDS: readonly StyleId[] = STYLES.map((s) => s.id);
+
+export const isStyleId = (value: unknown): value is StyleId => STYLE_IDS.some((id) => id === value);
