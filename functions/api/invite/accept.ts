@@ -25,6 +25,10 @@ export const onRequestPost = route(async ({ request, db }) => {
     .bind(inviter.id, now - 7 * 86_400_000)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) >= INVITES_PER_WEEK) throw new ApiError(429, 'rate_limited');
-  await db.prepare('UPDATE accounts SET invited_by = ?, invited_at = ? WHERE id = ? AND invited_by IS NULL').bind(inviter.id, now, accountId).run();
+  await db.batch([
+    db.prepare('UPDATE accounts SET invited_by = ?, invited_at = ? WHERE id = ? AND invited_by IS NULL').bind(inviter.id, now, accountId),
+    // Friends on each other's street.
+    db.prepare('INSERT OR IGNORE INTO friends (account_id, friend_id, created_at) VALUES (?, ?, ?), (?, ?, ?)').bind(accountId, inviter.id, now, inviter.id, accountId, now),
+  ]);
   return json({ accepted: true });
 });

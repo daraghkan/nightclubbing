@@ -209,6 +209,9 @@ const writeSlot = (slot: number, progress: Progress, lastPlayed = new Date().toI
   slotListeners.forEach((listener) => listener(slot, 'write'));
 };
 
+// Reads a save in any shape, as the game would load it, for another player's club seen on a visit.
+export const readSave = (value: unknown): Progress | null => parseProgress(value);
+
 // Puts a save from the server into a slot, keeping its last played time. False if the save is not usable.
 export const restoreSlot = (slot: number, saved: unknown, lastPlayed: string): boolean => {
   const progress = parseProgress(saved);

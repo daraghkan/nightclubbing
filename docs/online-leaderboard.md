@@ -1,6 +1,6 @@
 # Online hottest clubs: plan
 
-Status: guest accounts, synced saves, the online board, email-link sign-in and invite rewards are built (2026-12-14); sign-in emails wait for an email provider. The shared street is next. Server setup and routes: `docs/server-setup.md`.
+Status: all five steps are built (2026-12-14): guest accounts and synced saves, the online board, email-link sign-in, invite rewards, and the shared street with visits. Sign-in emails wait for an email provider. Server setup and routes: `docs/server-setup.md`.
 
 ## What exists today
 
@@ -22,7 +22,7 @@ Rival clubs stay on the board until there are enough real players to fill it, so
 2. **Done: server board.** Heat from the checked numbers with the shared formula (`src/data/heat.ts`), tier gated by checked nights, a word-list filter on public names.
 3. **Done: email-link sign-in.** Account on the title screen. A one-use link moves the account's clubs to another phone. Sending needs an email provider (`docs/server-setup.md`).
 4. **Done: invite rewards.** Invite code in the pass link; $300 each after the friend's first checked night, $1,500 each and the friends-only Afterparty decor at five (and a day). Limits in `docs/server-setup.md`.
-5. **Shared street and visits.** See friends' clubs on a street, open their club scene, and leave a small tip or boost once a day. Nothing a visitor does can hurt the club.
+5. **Done: shared street and visits.** Your street on the start screen: friends' clubs (from invites or added by code), then the hottest nearby. Visit to see the club; a tip once a day gives them $100 and +1 credibility and you $50. Limits in `docs/server-setup.md`.
 
 ## Decisions for the owner
 
