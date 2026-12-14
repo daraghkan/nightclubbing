@@ -30,6 +30,12 @@ const MIGRATIONS: readonly (readonly string[])[] = [
       expires_at INTEGER NOT NULL
     )`,
   ],
+  // The hottest clubs board: heat from the checked numbers, and the name as other players see it.
+  [
+    'ALTER TABLE clubs ADD COLUMN heat INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE clubs ADD COLUMN public_name TEXT NOT NULL DEFAULT ''",
+    'CREATE INDEX IF NOT EXISTS clubs_by_heat ON clubs (heat DESC, updated_at)',
+  ],
 ];
 
 let ready: Promise<void> | null = null;

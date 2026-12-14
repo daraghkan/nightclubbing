@@ -38,6 +38,7 @@ The local database lives in `.wrangler/` (ignored by git). Look inside it with `
 | `GET /api/clubs` | The account's clubs with their saves and checked numbers. |
 | `PUT /api/clubs/:slot` | Saves slot 1 to 3. `clubId: null` starts a new club there; otherwise the save must be for the club already in that slot and no older than the stored one. At most 12 saves a minute per account. |
 | `DELETE /api/clubs/:slot` | Removes that slot's club. |
+| `GET /api/board?club=<id>` | The 20 hottest clubs that have run a night and synced in the last 30 days, by server heat, with public names. With a club id, also that club's place among all of them. No account needed. |
 
 Requests that need the account send `Authorization: Bearer <accountId>.<secret>`. The server keeps only a SHA-256 hash of the secret and compares hashes in constant time.
 
@@ -47,8 +48,12 @@ The save is stored as sent, so the player gets it back. Beside it the server kee
 
 - Nights never go down, and a club can have at most 2 plus 20 for every hour since it first reached the server.
 - Credibility can rise by at most 30 for each night gained, plus up to 10 an hour for check-ins. It stays within 0 to 100.
-- Club tier can rise by at most one more than the nights gained.
+- Club tier can rise by at most one more than the nights gained, and each level needs a number of checked nights first: Club 3, Superclub 10, Festival stage 25.
 - A claim over the limit is capped, not refused, and catches up on later syncs, so an honest fast player loses nothing for long. A save from before accounts starts from a new club's numbers and catches up at 20 nights an hour.
+
+Heat on the server is worked out from these checked numbers with the same formula as the game (`src/data/heat.ts`, shared by both).
+
+Club names show on the board through a short word list (`functions/_lib/names.ts`): a name with a listed word shows as "A new club". The list leaves out words that sit inside ordinary names (Cocktail, Grape, Spice).
 
 These stop typed-in numbers and the tester tools from topping the board. They do not stop someone who plays honestly fast, and the save itself is still worked out in the browser.
 
