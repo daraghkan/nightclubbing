@@ -64,12 +64,13 @@ export const reactionFor = (momentId: string | undefined): Reaction | null =>
 
 export const POLICE_RISK = 70;
 
-// Where the player and up to three crew stand in the room.
-const PLAYER_SPOT = { x: 58, y: 143 } as const;
+// Where the player and up to three crew stand: at the front of the room, where the signs over the
+// top of the scene never cover them.
+const PLAYER_SPOT = { x: 22, y: 214 } as const;
 const CREW_SPOTS: readonly { x: number; y: number; flip: boolean }[] = [
-  { x: 124, y: 144, flip: true },
-  { x: 18, y: 150, flip: false },
-  { x: 166, y: 212, flip: true },
+  { x: 160, y: 214, flip: true },
+  { x: 6, y: 190, flip: false },
+  { x: 174, y: 190, flip: true },
 ];
 const BEAT_SECONDS = 0.5;
 const WALK_SPEED = 34;
@@ -1155,7 +1156,7 @@ export const createClubScene = (): ClubScene => {
           ),
       });
     }
-    // The player by the end of the bar, with a small gold marker over their head, and their crew.
+    // The player at the front left of the floor, with a small gold marker over their head, and their crew.
     if (state.player && !shut) {
       const player = state.player;
       crowd.push({

@@ -213,7 +213,7 @@ const classInfo = (index: number): string => {
 
 const STEP_TITLES: Readonly<Record<Purpose, string>> = {
   new: 'New game',
-  adopt: 'Who runs the club?',
+  adopt: 'Your owner',
   crew: 'Hire crew',
   'edit-owner': 'Your look',
 };
