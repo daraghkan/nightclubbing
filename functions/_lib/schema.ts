@@ -52,6 +52,23 @@ const MIGRATIONS: readonly (readonly string[])[] = [
       expires_at INTEGER NOT NULL
     )`,
   ],
+  // Invites: a public invite code per account, who invited whom, and the rewards it earned.
+  [
+    'ALTER TABLE accounts ADD COLUMN invite_code TEXT',
+    'ALTER TABLE accounts ADD COLUMN invited_by TEXT',
+    'ALTER TABLE accounts ADD COLUMN invited_at INTEGER',
+    'CREATE UNIQUE INDEX IF NOT EXISTS accounts_by_invite_code ON accounts (invite_code) WHERE invite_code IS NOT NULL',
+    'CREATE INDEX IF NOT EXISTS accounts_by_inviter ON accounts (invited_by, invited_at)',
+    `CREATE TABLE IF NOT EXISTS rewards (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      friend_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      claimed_at INTEGER,
+      UNIQUE (account_id, kind, friend_id)
+    )`,
+  ],
 ];
 
 let ready: Promise<void> | null = null;

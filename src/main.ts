@@ -33,7 +33,8 @@ import { mountPass, renderPass, sharePass } from './share/pass';
 import { board, playerHeat, playerRank, renderBoard } from './hottest';
 import { finishSignIn, handleAccount, renderAccountPanel, takeSignInToken } from './online/accountPanel';
 import { refreshBoard } from './online/board';
-import { startSync } from './online/sync';
+import { captureInvite, checkRewards, claimReward, nextReward, renderReward, REWARDS, startInvites } from './online/invites';
+import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -622,6 +623,12 @@ const musicCueFor = (current: Screen): MusicCue => {
   }
 };
 
+// An invite reward waiting to be claimed shows on the street screen, where it goes to the club in play.
+const rewardWindow = (): string => {
+  const reward = nextReward();
+  return reward && screen.kind === 'start' && progress.rpg && howTo === null && passStatus === null && !boardOpen ? renderReward(reward) : '';
+};
+
 const render = (): void => {
   unmountMenu();
   app.className = `screen-${screen.kind}`;
@@ -631,7 +638,8 @@ const render = (): void => {
     (passStatus === null ? '' : renderPass(progress, passStatus)) +
     (boardOpen ? renderBoard(board(progress, previousHeat())) : '') +
     (testerOn && testerOpen ? renderTester() : '') +
-    renderAccountPanel();
+    renderAccountPanel() +
+    rewardWindow();
   if (passStatus !== null) mountPass(app);
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
@@ -754,6 +762,17 @@ const openNight = (booking: Tonight | null): void => {
 };
 
 const handle = (action: string, target: HTMLElement): void => {
+  if (action === 'reward-claim') {
+    const id = target.dataset.reward ?? '';
+    void claimReward(id).then((reward) => {
+      if (reward) {
+        progress = { ...progress, cash: progress.cash + REWARDS[reward.kind].cash };
+        saveProgress(progress);
+      }
+      render();
+    });
+    return;
+  }
   if (action.startsWith('account-')) {
     // The account window: the first render shows it at once, the second once the server has answered.
     void handleAccount(action, app).then((outcome) => {
@@ -1107,6 +1126,16 @@ if (import.meta.env.DEV) {
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
 startSync();
+// A friend's pass link opens the game with ?invite=<code>; rewards show on the street screen when earned.
+captureInvite();
+const showRewards = (): void => {
+  void checkRewards().then((waiting) => {
+    const typing = document.activeElement instanceof HTMLInputElement;
+    if (waiting && screen.kind === 'start' && !typing) render();
+  });
+};
+onRewards(showRewards);
+window.setTimeout(() => void startInvites().then(showRewards), 3_500);
 // A sign-in link from an email opens the game with ?sign-in=<token>.
 const signInToken = takeSignInToken();
 if (signInToken !== null) {

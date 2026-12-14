@@ -4,6 +4,7 @@
 import { DECORS, decorById } from '../scene/decor';
 import type { DecorId } from '../scene/decor';
 import { roomImage } from '../scene/room';
+import { hasUnlock } from '../online/invites';
 
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -40,6 +41,8 @@ export interface PickerOptions {
 
 export const renderDecorPicker = (o: PickerOptions): string => {
   const chosen = decorById(o.selected);
+  // Friends-only styles show once earned by inviting a friend.
+  const shown = DECORS.filter((d) => !d.friendsOnly || d.id === o.selected || hasUnlock(`decor:${d.id}`));
   return `
     <main class="menu-screen create-screen decor-screen">
       <div class="shop-head">
@@ -51,8 +54,8 @@ export const renderDecorPicker = (o: PickerOptions): string => {
         <h2 class="window-title">${escapeHtml(chosen.name)}</h2>
         <p>${escapeHtml(chosen.blurb)}</p>
       </section>
-      <div class="decor-grid" role="radiogroup" aria-label="Decor style">
-        ${DECORS.map(
+      <div class="decor-grid${shown.length > 6 ? ' decor-grid-wide' : ''}" role="radiogroup" aria-label="Decor style">
+        ${shown.map(
           (d) => `
           <button class="decor-option${d.id === o.selected ? ' on' : ''}" role="radio" aria-checked="${d.id === o.selected}" data-action="${o.pickAction}" data-decor="${d.id}">
             <img class="decor-swatch" src="${swatchUrl(d.id)}" alt="" width="${SWATCH.w}" height="${SWATCH.h}" />

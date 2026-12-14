@@ -21,6 +21,15 @@ There is no SQL to run. The server creates and upgrades its own tables on first 
 
 The repo's `wrangler.toml` is for local testing only. It has no `pages_build_output_dir` key on purpose, so Cloudflare ignores it and the dashboard bindings stay in charge. Do not add that key unless the bindings move into the file.
 
+## Invite rewards
+
+Rules in `functions/_lib/invites.ts`, granted on the server when a save is checked:
+
+- **Welcome:** when the invited friend's account has its first checked night, $300 for each of you.
+- **Milestone:** at five checked nights, and at least a day after the invite, $1,500 each and the friends-only Afterparty decor.
+
+Farming limits: rewards follow checked nights only (at most 2 plus 20 an hour per club); an account can be invited once, only while under 7 days old and before it has played; an inviter can bring at most 10 accounts a week and earns at most 5 rewards of each kind a week. The friend always gets their own reward.
+
 ## Email sign-in: not switched on yet
 
 Sign-in by email link is built, but no email provider is set up, so the Send sign-in link button says it is not switched on yet. Sending goes through one small interface, `Mailer` in `functions/_lib/mail.ts`. To switch it on, the owner picks a provider (for example Resend, Postmark or Cloudflare Email Service), adds its API key as a secret in the Pages project, and a `Mailer` for that provider is added in `mailerFor`. The sender address needs a domain the provider can send from.
@@ -48,6 +57,10 @@ The local database lives in `.wrangler/` (ignored by git). Look inside it with `
 | `POST /api/sign-in/email` | Emails a one-use sign-in link for this account, valid 30 minutes. At most 3 an hour per account and 5 a day per email. Answers `503 email_unavailable` while no email provider is set up. |
 | `DELETE /api/sign-in/email` | Removes the email from this account. |
 | `POST /api/sign-in/verify` | Uses a link: signs this phone in to the account with that email (or links the email to the account that asked). When that is another account, returns a new device secret for it. |
+| `GET /api/invite` | This account's public invite code (8 characters), made on first ask. The free entry pass link carries it as `?invite=<code>`. |
+| `POST /api/invite/accept` | Records that a friend's link brought this account. Only a new account (under 7 days old, no night played, never invited) can accept; an inviter can bring at most 10 a week. |
+| `GET /api/rewards` | This account's invite rewards, with the friend's club name and which side of the invite it was on. |
+| `POST /api/rewards/claim` | Claims a reward once; the game adds it to the club in play. |
 | `GET /api/board?club=<id>` | The 20 hottest clubs that have run a night and synced in the last 30 days, by server heat, with public names. With a club id, also that club's place among all of them. No account needed. |
 
 Requests that need the account send `Authorization: Bearer <accountId>.<secret>`. The server keeps only a SHA-256 hash of the secret and compares hashes in constant time.

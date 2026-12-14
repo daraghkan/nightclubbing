@@ -76,7 +76,15 @@ let timer: number | undefined;
 
 interface SaveReply {
   clubId: string;
+  // Invite rewards waiting to be claimed (src/online/invites.ts).
+  rewards?: number;
 }
+
+const rewardListeners: (() => void)[] = [];
+// Told when the server says an invite reward is waiting.
+export const onRewards = (listener: () => void): void => {
+  rewardListeners.push(listener);
+};
 
 const uploadSlot = async (account: Credentials, slot: number, keepalive: boolean, again = true): Promise<'done' | 'retry' | 'stop'> => {
   const s = slotState(slot);
@@ -98,6 +106,7 @@ const uploadSlot = async (account: Credentials, slot: number, keepalive: boolean
     // Another save may have landed while this one was in flight; it stays marked as changed.
     const after = listSlots()[slot - 1];
     setSlot(slot, { clubId: result.data.clubId, changed: after?.lastPlayed !== saved.lastPlayed, deleted: false });
+    if ((result.data.rewards ?? 0) > 0) rewardListeners.forEach((listener) => listener());
     return 'done';
   }
   if (result.status === 401) return 'stop';
