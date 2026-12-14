@@ -1262,7 +1262,8 @@ export const createClubScene = (): ClubScene => {
     const into = t - cycle * SAY_CYCLE;
     const speaker = placed.length > 0 ? placed[cycle % placed.length] : undefined;
     const slot = canvas.parentElement;
-    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown;
+    // Not on the shrunken scene of the shop and pre-night screens, where the text would dwarf it.
+    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown && slot?.dataset.fit !== 'contain';
     if (!speaker || !slot || !live || into < SAY_START || into >= SAY_START + SAY_SECONDS) {
       if (!bubble.hidden) bubble.hidden = true;
       bubbleKey = '';

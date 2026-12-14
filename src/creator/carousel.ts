@@ -51,7 +51,7 @@ const SAY_DELAY_MS = 600;
 const SAY_MS = 2800;
 const SAY_CYCLE_MS = 5200;
 // Top of the front person's head, as a share of the canvas height, for the bubble.
-const HEAD_TOP = (RING.feetY + STEP_OUT - PERSON_HEIGHT * FRONT_SCALE) / HEIGHT;
+const HEAD_TOP = (RING.feetY + STEP_OUT - PERSON_HEIGHT * FRONT_SCALE + 14) / HEIGHT;
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
@@ -141,9 +141,10 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       const sx = Math.round(x + Math.cos(a) * r * 1.1);
       const sy = Math.round(feetY - 56 + Math.sin(a) * r * 1.3);
       const c = colours[i % colours.length] ?? '#f4f1ff';
-      const size = p < 0.6 ? 2 : 1;
+      const size = p < 0.6 ? 3 : 2;
       px(sx - size, sy, size * 3, size, c);
       px(sx, sy - size, size, size * 3, c);
+      if (p < 0.4) px(sx, sy, size, size, '#ffffff');
     }
   };
 
@@ -206,7 +207,8 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       if (reduced.matches) angle = target;
       else {
         const diff = target - angle;
-        angle = Math.abs(diff) < 0.002 ? target : angle + diff * (1 - Math.exp(-dt * 7));
+        // Quick, so a new class arrives in about a third of a second.
+        angle = Math.abs(diff) < 0.02 ? target : angle + diff * (1 - Math.exp(-dt * 14));
       }
     }
     const nowFront = mod(Math.round(angle), count);
