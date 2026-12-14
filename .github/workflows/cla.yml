@@ -3,9 +3,12 @@ name: CLA
 # Asks everyone in a pull request to sign CLA.md by posting a comment, and sets a "CLA" commit
 # status. Signatures are kept in signatures/cla.json on the cla-signatures branch, which must stay
 # unprotected. This never checks out or runs code from the pull request.
+# It runs after the Build check finishes on a pull request (GitHub blocks pull_request_target on
+# public repositories by default), and when someone comments on a pull request.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
   issue_comment:
     types: [created]
 
@@ -16,13 +19,13 @@ permissions:
   statuses: write
 
 concurrency:
-  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: cla-${{ github.event.workflow_run.head_sha || github.event.issue.number }}
 
 jobs:
   cla:
     runs-on: ubuntu-latest
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
       (github.event.issue.pull_request && (github.event.comment.body == 'recheck' ||
       github.event.comment.body == 'I have read the CLA and I sign it'))
     steps:
@@ -37,7 +40,17 @@ jobs:
             const MARK = '<!-- cla-check -->';
             const { owner, repo } = context.repo;
             const claUrl = `https://github.com/${owner}/${repo}/blob/main/CLA.md`;
-            const number = context.payload.pull_request?.number ?? context.payload.issue.number;
+            let number = context.payload.issue?.number;
+            if (context.eventName === 'workflow_run') {
+              // Fork pull requests are not listed on the run, so match on the commit instead.
+              const headSha = context.payload.workflow_run.head_sha;
+              const open = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open' });
+              number = open.find((p) => p.head.sha === headSha)?.number;
+              if (number === undefined) {
+                core.info(`No open pull request has ${headSha} as its latest commit.`);
+                return;
+              }
+            }
             const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
 
             let signatures = [];
