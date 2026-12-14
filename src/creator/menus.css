@@ -270,6 +270,30 @@
   background: var(--c-wall);
 }
 
+/* The window slides in when a new class settles at the front; with Reduce Motion it fades. */
+.class-info.arrive {
+  animation: info-arrive 220ms steps(4, end);
+}
+
+@keyframes info-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .class-info.arrive {
+    animation: info-fade 150ms linear;
+  }
+}
+
+@keyframes info-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .class-info p {
   margin: 0;
   font-size: 15px;

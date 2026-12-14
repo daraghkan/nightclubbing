@@ -91,6 +91,11 @@ export const INK: Readonly<Record<string, PaletteKey>> = {
   U: 'police',
   u: 'policeDark',
   R: 'sirenRed',
+  L: 'lime',
+  l: 'limeDark',
+  A: 'amber',
+  P: 'pinkLight',
+  E: 'cyanLight',
 };
 
 // Colour ramps for the room: [shade, base, highlight].
@@ -477,6 +482,68 @@ export const OVERLAYS = {
 } as const satisfies Record<string, readonly [number, Sprite]>;
 
 export type OverlayKey = keyof typeof OVERLAYS;
+
+// Class props, drawn in the person's prop layer so the outfit underneath can change freely.
+// Each grid sits at (dx, dy) from its anchor: the top-left pixel of the right or left hand (the
+// last stamp of that arm), or the top of the head for things worn on it. Head props move with the
+// head when it nods or shakes. behind: true draws the prop under the arms, so a hand can rest on it.
+export type PropAnchor = 'right' | 'left' | 'head';
+export interface PropArt {
+  anchor: PropAnchor;
+  dx: number;
+  dy: number;
+  behind?: boolean;
+  grid: Sprite;
+}
+
+export const PROPS = {
+  // A phone held up for a selfie: the back, with the camera lens.
+  phone: { anchor: 'right', dx: 0, dy: -4, grid: ['KKK', 'KcK', 'KDK', 'KDK', 'KKK'] },
+  phoneFlash: { anchor: 'right', dx: 0, dy: -6, grid: ['..W.', 'W.W.', 'KWKW', 'KWK.', 'KDK.', 'KDK.', 'KKK.'] },
+  // Held high in both hands to photograph the crowd.
+  phoneHigh: { anchor: 'left', dx: 0, dy: -1, grid: ['KKKKKK', 'KDDDcK', 'KDDDDK', 'KKKKKK'] },
+  phoneHighFlash: { anchor: 'left', dx: -2, dy: -1, grid: ['W.KKKKKK.W', '.WKDDDWKW.', 'W.KDDDDK.W', '..KKKKKK..'] },
+  // Texting at the chest, the screen lit, and the same with a message going out.
+  phoneText: { anchor: 'left', dx: 0, dy: -4, grid: ['KKKK', 'KCCK', 'KWCK', 'KCCK', 'KKKK'] },
+  phoneSend: { anchor: 'left', dx: 0, dy: -4, grid: ['KKKK', 'KEEK', 'KWWK', 'KEEK', 'KKKK'] },
+  // At the ear, on a call.
+  phoneEar: { anchor: 'right', dx: 1, dy: -3, grid: ['KKK', 'KDK', 'KDK', 'KDK', 'KKK'] },
+  // Big studio headphones with pink cups, so they show over any hair colour.
+  headphones: {
+    anchor: 'head',
+    dx: 0,
+    dy: -2,
+    behind: true,
+    grid: [
+      '......KKKKKKKK......',
+      '....KKGGGGGGGGKK....',
+      '...KGK........KDK...',
+      '..KGK..........KDK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '.KKKK..........KKKK.',
+      '.KPMK..........KMMK.',
+      '.KMMK..........KMMK.',
+      '.KMMK..........KMlK.',
+      '..KK............KK..',
+    ],
+  },
+  // A gold card, face on and tipped as it waves.
+  card: { anchor: 'right', dx: -1, dy: -3, grid: ['KKKK', 'KYYK', 'KAAK', 'KKKK'] },
+  cardTilt: { anchor: 'right', dx: -1, dy: -3, grid: ['.KK.', 'KYYK', 'KYAK', 'KAK.', '.K..'] },
+  // A bottle in the hand, then spinning through the air beside the head.
+  bottle: { anchor: 'right', dx: 0, dy: -5, grid: ['.K.', 'KWK', 'KCK', 'KCK', 'KcK', 'KKK'] },
+  bottleUp: { anchor: 'right', dx: -1, dy: -6, grid: ['...KK', '..KCK', '.KCK.', 'KcK..', 'KK...'] },
+  bottleFlip: { anchor: 'right', dx: 0, dy: -7, grid: ['KKK', 'KcK', 'KCK', 'KCK', 'KWK', '.K.'] },
+  bottleSide: { anchor: 'right', dx: -1, dy: -5, grid: ['KK...', 'KcK..', '.KCK.', '..KCK', '...KK'] },
+  // A glow stick in the fist.
+  glowStick: { anchor: 'right', dx: 0, dy: -4, grid: ['.K', 'KL', 'KL', 'KL', 'Kl'] },
+  // A coiled earpiece wire from the ear down to the collar.
+  earpiece: { anchor: 'head', dx: 15, dy: 8, grid: ['K', 'G', 'K', 'G', 'K'] },
+} as const satisfies Record<string, PropArt>;
+
+export type PropKey = keyof typeof PROPS;
 
 export const SPRITES = {
   cocktailSign: [

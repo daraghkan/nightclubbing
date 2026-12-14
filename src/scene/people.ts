@@ -21,14 +21,38 @@ import {
   PERSON_HEIGHT,
   PERSON_WIDTH,
   PRINT_COLOURS,
+  PROPS,
   SHOE_COLOURS,
   SKIN_TONES,
 } from './sprites';
 import type { ClassId } from '../data/classes';
-import type { Bottom, ClothKey, Hat, HairStyle, Look, Outer, OverlayKey, Shades, Sprite, Top } from './sprites';
+import type { Bottom, ClothKey, Hat, HairStyle, Look, Outer, OverlayKey, PropKey, Shades, Sprite, Top } from './sprites';
 
-export type TorsoKey = 'idle' | 'armsUp' | 'point' | 'clap' | 'crossed' | 'shake' | 'roof' | 'fist';
-export type LegsKey = 'stand' | 'bend' | 'step';
+export type TorsoKey =
+  | 'idle'
+  | 'armsUp'
+  | 'point'
+  | 'clap'
+  | 'crossed'
+  | 'shake'
+  | 'roof'
+  | 'fist'
+  | 'ear'
+  | 'selfie'
+  | 'photo'
+  | 'wave';
+export type LegsKey = 'stand' | 'bend' | 'step' | 'run' | 'heels' | 'toes';
+
+// One frame of a person: arms, legs, a mirror, rows to drop the whole person (a bounce), an
+// optional prop, and an optional nudge of the head in pixels (a nod or a shake).
+export interface Pose {
+  torso: TorsoKey;
+  legs: LegsKey;
+  flip: boolean;
+  bob: number;
+  prop?: PropKey | null;
+  head?: readonly [number, number];
+}
 
 const W = PERSON_WIDTH;
 const H = PERSON_HEIGHT;
@@ -313,6 +337,52 @@ const ARMS: Readonly<Record<TorsoKey, ArmPose>> = {
       [-2, 7],
     ],
   },
+  // A hand up at the ear: on the phone, or cupping a headphone.
+  ear: {
+    left: DOWN,
+    right: [
+      [0, 14],
+      [-1, 12],
+      [-1, 7],
+    ],
+  },
+  // A phone held up beside the head.
+  selfie: {
+    left: DOWN,
+    right: [
+      [0, 14],
+      [-1, 12],
+      [-2, 9],
+      [-2, 5],
+    ],
+  },
+  // Both hands up over the head, holding a phone to the crowd.
+  photo: {
+    left: [
+      [0, 14],
+      [-1, 11],
+      [-1, 6],
+      [1, 2],
+      [7, -1, 'abs'],
+    ],
+    right: [
+      [0, 14],
+      [-1, 11],
+      [-1, 6],
+      [1, 2],
+      [7, -1, 'abs'],
+    ],
+  },
+  // A hand up by the shoulder, the other half of a wave with point.
+  wave: {
+    left: DOWN,
+    right: [
+      [0, 14],
+      [-2, 11],
+      [-2, 7],
+      [0, 3],
+    ],
+  },
 };
 
 // Sleeve stamps per top: the rest of the arm is bare. -1 means a long sleeve.
@@ -387,12 +457,25 @@ const arm = (look: Look, path: readonly Waypoint[], shoulder: number, mirror: bo
   return part;
 };
 
-// Sideways offset of each leg, per row from the top of the thigh to the ankle.
-const LEG_SWING: Readonly<Record<LegsKey, { left: readonly number[]; right: readonly number[] }>> = {
+// Sideways offset of each leg, per row from the top of the thigh to the ankle, and rows each foot
+// is lifted off the floor (the leg is drawn shorter, so the knee reads as raised).
+interface LegShape {
+  left: readonly number[];
+  right: readonly number[];
+  lift?: readonly [number, number];
+}
+const LEG_SWING: Readonly<Record<LegsKey, LegShape>> = {
   stand: { left: [0, 0, 0, 0, 0, 0, 0], right: [0, 0, 0, 0, 0, 0, 0] },
   bend: { left: [0, -1, -1, -1, -1, 0, 0], right: [0, 1, 1, 1, 1, 0, 0] },
   step: { left: [0, 0, -1, -1, -2, -2, -2], right: [0, 0, 0, 0, 0, 0, 0] },
+  // Running man: one heel slides out while the other knee comes up.
+  run: { left: [0, 0, -1, -1, -2, -3, -3], right: [0, 0, 0, 1, 1, 1, 1], lift: [0, 2] },
+  // Heel-toe: heels swung out, then toes swung in.
+  heels: { left: [0, 0, 0, -1, -1, -2, -2], right: [0, 0, 0, 1, 1, 2, 2] },
+  toes: { left: [0, 0, 0, 0, 0, 1, 1], right: [0, 0, 0, 0, 0, -1, -1] },
 };
+
+const liftOf = (legs: LegsKey): readonly [number, number] => LEG_SWING[legs].lift ?? [0, 0];
 
 // The last row of the lower body each bottom covers; bare legs below.
 const COVER: Readonly<Record<Bottom, number>> = { cargo: 29, trousers: 29, shorts: 25, skirt: 24, dress: 24 };
@@ -424,12 +507,15 @@ const lowerBody = (look: Look, legs: LegsKey, chest: readonly [number, number]):
   const cloth = look.bottom === 'dress' ? look.topColour : look.bottomColour;
   rect(mask, left, right, 22, 22, cloth);
   const rows = legRows(look, legs, chest);
+  const [liftL, liftR] = liftOf(legs);
   rows.l.forEach(([x0, x1], row) => {
+    if (row >= 7 - liftL) return;
     const y = LEG_TOP + row;
     // A one-pixel gap between the legs below the crotch.
     rect(mask, x0, row === 0 ? x1 : x1 - 1, y, y, y > COVER[look.bottom] ? look.skin : cloth);
   });
   rows.r.forEach(([x0, x1], row) => {
+    if (row >= 7 - liftR) return;
     const y = LEG_TOP + row;
     rect(mask, x0, x1, y, y, y > COVER[look.bottom] ? look.skin : cloth);
   });
@@ -438,8 +524,8 @@ const lowerBody = (look: Look, legs: LegsKey, chest: readonly [number, number]):
   for (let x = left; x <= right; x += 1) tint(part, x, 22, x === right ? 1 : 2);
   const lMid = rows.l[3];
   const rMid = rows.r[3];
-  const lAnkle = rows.l[6];
-  const rAnkle = rows.r[6];
+  const lAnkle = liftL === 0 ? rows.l[6] : undefined;
+  const rAnkle = liftR === 0 ? rows.r[6] : undefined;
   if (look.bottom === 'cargo' && lMid && rMid && lAnkle && rAnkle) {
     // Thigh pockets with flaps, and gathered cuffs.
     [lMid[0], lMid[0] + 1].forEach((x) => {
@@ -468,32 +554,34 @@ const lowerBody = (look: Look, legs: LegsKey, chest: readonly [number, number]):
 
 const shoes = (look: Look, legs: LegsKey, chest: readonly [number, number]): Part => {
   const rows = legRows(look, legs, chest);
-  const lAnkle = rows.l[6] ?? [chest[0], 8];
-  const rAnkle = rows.r[6] ?? [11, chest[1]];
+  const [liftL, liftR] = liftOf(legs);
+  const lAnkle = rows.l[6 - liftL] ?? [chest[0], 8];
+  const rAnkle = rows.r[6 - liftR] ?? [11, chest[1]];
   const mask: Mask = new Map();
   const boot = look.footwear === 'boot';
   // Chunky trainers: an upper, then a white midsole. Boots come up over the ankle on a dark sole.
-  const foot = (x0: number, x1: number): void => {
-    rect(mask, x0 + (boot ? 1 : 0), x1 - (boot ? 1 : 0), boot ? 28 : 30, 29, look.shoes);
-    rect(mask, x0, x1, 30, 31, look.shoes);
-    rect(mask, x0, x1, 32, 32, boot ? CLOTH.leather : CLOTH.sole);
+  // A lifted foot is drawn higher up.
+  const foot = (x0: number, x1: number, up: number): void => {
+    rect(mask, x0 + (boot ? 1 : 0), x1 - (boot ? 1 : 0), (boot ? 28 : 30) - up, 29 - up, look.shoes);
+    rect(mask, x0, x1, 30 - up, 31 - up, look.shoes);
+    rect(mask, x0, x1, 32 - up, 32 - up, boot ? CLOTH.leather : CLOTH.sole);
   };
   const l0 = lAnkle[0] - 1;
   const l1 = Math.max(lAnkle[1] - 1, lAnkle[0] + 2);
   const r0 = Math.min(rAnkle[0], rAnkle[1] - 2);
   const r1 = rAnkle[1] + 1;
-  foot(l0, l1);
-  foot(r0, r1);
+  foot(l0, l1, liftL);
+  foot(r0, r1, liftR);
   const part = shade(mask, true);
   if (boot) {
     // A strap across each boot.
-    for (let x = l0 + 1; x < l1; x += 1) tint(part, x, 29, 1);
-    for (let x = r0 + 1; x < r1; x += 1) tint(part, x, 29, 1);
+    for (let x = l0 + 1; x < l1; x += 1) tint(part, x, 29 - liftL, 1);
+    for (let x = r0 + 1; x < r1; x += 1) tint(part, x, 29 - liftR, 1);
     return part;
   }
   // Laces catching the light.
-  tint(part, l0 + 2, 30, 5);
-  tint(part, r1 - 2, 30, 5);
+  tint(part, l0 + 2, 30 - liftL, 5);
+  tint(part, r1 - 2, 30 - liftR, 5);
   return part;
 };
 
@@ -759,14 +847,55 @@ const inkLetters = (grid: Sprite): Record<string, Px> => {
   return out;
 };
 
+// Layers that move with the head when it nods or shakes, above the neck only.
+const HEAD_LAYERS: ReadonlySet<LayerKey> = new Set<LayerKey>(['head', 'hair', 'hat', 'face', 'accessories']);
+const NECK_Y = 13 + Y0;
+
+const nudge = (pixels: readonly (string | null)[], dx: number, dy: number): (string | null)[] => {
+  const out = pixels.map((colour, i) => (Math.floor(i / W) < NECK_Y ? null : colour));
+  pixels.forEach((colour, i) => {
+    const y = Math.floor(i / W);
+    if (colour === null || y >= NECK_Y) return;
+    const x = i % W;
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx >= 0 && nx < W && ny >= 0 && ny < H) out[ny * W + nx] = colour;
+  });
+  return out;
+};
+
+// Where a prop's anchor sits: the top-left pixel of a hand, or the top of the head.
+const anchorFor = (anchor: 'right' | 'left' | 'head', pose: ArmPose, shoulder: number): readonly [number, number] => {
+  if (anchor === 'head') return [0, 0];
+  const points = stamps(anchor === 'right' ? pose.right : pose.left, shoulder);
+  const [hx, hr] = points[points.length - 1] ?? [shoulder, 21];
+  return anchor === 'right' ? [W - 2 - hx, hr] : [hx, hr];
+};
+
+const drawProp = (canvas: Canvas, prop: PropKey, pose: ArmPose, shoulder: number): void => {
+  const art = PROPS[prop];
+  const [ax, ar] = anchorFor(art.anchor, pose, shoulder);
+  const letters = inkLetters(art.grid);
+  art.grid.forEach((row, r) => {
+    for (let c = 0; c < row.length; c += 1) {
+      const px = letters[row.charAt(c)];
+      const i = cell(ax + art.dx + c, ar + art.dy + r);
+      if (px && i !== null) write(canvas, i, px.ramp[3], null);
+    }
+  });
+};
+
 // One frame of a person as separate layers, bottom first. Drawing them in order gives
 // personPixels. A look editor can redraw one layer after changing only the fields it uses.
+// A prop marked behind comes before the arms instead of after them.
 export const personLayers = (
   look: Look,
   torso: TorsoKey,
   legs: LegsKey,
   flip: boolean,
   overlays: readonly OverlayKey[],
+  prop: PropKey | null = null,
+  headShift: readonly [number, number] = [0, 0],
 ): Layer[] => {
   const canvas: Canvas = {
     colour: Array.from({ length: W * H }, () => null),
@@ -809,12 +938,18 @@ export const personLayers = (
   }
   begin(canvas, 'face');
   faceDetails(look, canvas);
-  begin(canvas, 'arms');
   const pose = ARMS[torso];
+  const behind = prop !== null && 'behind' in PROPS[prop];
+  if (prop !== null && behind) {
+    begin(canvas, 'prop');
+    drawProp(canvas, prop, pose, shoulder);
+  }
+  begin(canvas, 'arms');
   paint(canvas, arm(look, pose.left, shoulder, false), 'full');
   paint(canvas, arm(look, pose.right, shoulder, true), 'full');
-  begin(canvas, 'prop');
-  if (torso === 'shake') {
+  if (!behind) begin(canvas, 'prop');
+  if (prop !== null && !behind) drawProp(canvas, prop, pose, shoulder);
+  else if (prop === null && torso === 'shake') {
     const grid = SHAKER.map((row) => '.'.repeat(W - shoulder - 3) + row);
     paint(canvas, fromGrid(4, grid, inkLetters(grid)), 'full');
   }
@@ -840,8 +975,16 @@ export const personLayers = (
   }
   if (look.sunglasses && !overlays.includes('shades')) drawOverlay('shades');
   overlays.forEach(drawOverlay);
-  if (!flip) return canvas.layers;
-  return canvas.layers.map((layer) => ({
+  const [hx, hy] = headShift;
+  const headProp = prop !== null && PROPS[prop].anchor === 'head';
+  const layers =
+    hx === 0 && hy === 0
+      ? canvas.layers
+      : canvas.layers.map((layer) =>
+          HEAD_LAYERS.has(layer.key) || (layer.key === 'prop' && headProp) ? { key: layer.key, pixels: nudge(layer.pixels, hx, hy) } : layer,
+        );
+  if (!flip) return layers;
+  return layers.map((layer) => ({
     key: layer.key,
     pixels: layer.pixels.map((_, i) => {
       const x = i % W;
@@ -868,7 +1011,17 @@ export const personPixels = (
   legs: LegsKey,
   flip: boolean,
   overlays: readonly OverlayKey[],
-): (string | null)[] => flatten(personLayers(look, torso, legs, flip, overlays));
+  prop: PropKey | null = null,
+  headShift: readonly [number, number] = [0, 0],
+): (string | null)[] => flatten(personLayers(look, torso, legs, flip, overlays, prop, headShift));
+
+// The same, from a Pose.
+export const posePixels = (look: Look, pose: Pose, overlays: readonly OverlayKey[] = []): (string | null)[] =>
+  personPixels(look, pose.torso, pose.legs, pose.flip, overlays, pose.prop ?? null, pose.head ?? [0, 0]);
+
+// A cache key for a Pose, for the sprite caches.
+export const poseKey = (pose: Pose): string =>
+  `${pose.torso}|${pose.legs}|${pose.flip ? 1 : 0}|${pose.prop ?? '-'}|${pose.head?.[0] ?? 0},${pose.head?.[1] ?? 0}`;
 
 // ---------- Looks ----------
 

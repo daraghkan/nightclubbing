@@ -9,6 +9,8 @@ import { crewSlots, levelFor, newRpg } from '../rpg';
 import { ownerLabel } from '../rpgScreens';
 import { defaultProgress, deleteSlot, freeSlot, hasSaves, listSlots, loadSlot, useSlot } from '../storage';
 import type { Progress, Slot } from '../storage';
+import type { SceneFigure } from '../scene/clubScene';
+import { playWhoosh } from '../soundtrack';
 import { mountCarousel } from './carousel';
 import { mountEditor } from './editor';
 import { mountLogo } from './logo';
@@ -95,10 +97,16 @@ export const newFlow = (purpose: Purpose, progress: Progress, slot = 1): Flow =>
 export const ownerLook = (progress: Progress) =>
   progress.rpg ? (progress.ownerLook ? toLook(progress.ownerLook) : classLook(progress.rpg.ownerClass)) : null;
 
-export const crewLookList = (progress: Progress) =>
-  (progress.rpg?.crew ?? []).map((id, i) => {
+// The owner and crew for the club scene: each look with its class, so they do their class move.
+export const ownerFigure = (progress: Progress): SceneFigure | null => {
+  const look = ownerLook(progress);
+  return look && progress.rpg ? { look, classId: progress.rpg.ownerClass } : null;
+};
+
+export const crewFigures = (progress: Progress): SceneFigure[] =>
+  (progress.rpg?.crew ?? []).map((classId, i) => {
     const spec = progress.crewLooks[i];
-    return spec ? toLook(spec) : classLook(id);
+    return { look: spec ? toLook(spec) : classLook(classId), classId };
   });
 
 // ---------- Title ----------
@@ -313,6 +321,14 @@ export const mountMenu = (screen: MenuScreen, root: HTMLElement): (() => void) =
           flow.classIndex = index;
           if (info) info.innerHTML = classInfo(index);
         },
+        onSettle: () => {
+          if (!info) return;
+          // Restart the window's arrival animation.
+          info.classList.remove('arrive');
+          void info.offsetWidth;
+          info.classList.add('arrive');
+        },
+        onSpin: playWhoosh,
       });
       stops.push(carousel.destroy);
     }

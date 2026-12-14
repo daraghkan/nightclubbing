@@ -4,11 +4,18 @@
 
 // The class pick: the seven classes stand in a circle on a turning stage. Swipe, drag, tap the
 // arrows or use the arrow keys to turn it. With Reduce Motion the stage snaps one place at a time instead of spinning.
+// When a class settles at the front, a spotlight sweeps onto them, they step forward with a
+// sparkle and strike their intro pose, then loop their class move and say their lines in a
+// speech bubble. Everyone else holds their prop. With Reduce Motion the front class fades in and
+// holds a still pose, and the bubble still shows.
 
 import { CLASS_LOOKS } from '../scene/people';
+import { PERSON_HEIGHT } from '../scene/sprites';
 import type { Look } from '../scene/sprites';
 import type { ClassId } from '../data/classes';
-import { DANCE, STILL, drawPerson } from './sprite';
+import { lineFor } from '../data/classLines';
+import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
+import { drawPerson } from './sprite';
 import type { Pose } from './sprite';
 
 export interface Carousel {
@@ -19,8 +26,12 @@ export interface Carousel {
 interface Options {
   classes: readonly ClassId[];
   start: number;
-  // Called whenever a different class comes to the front.
+  // Called whenever a different class comes to the front, including in passing during a spin.
   onFront: (index: number) => void;
+  // Called once the stage stops with a different class at the front.
+  onSettle: (index: number) => void;
+  // Called when a turn starts, for the whoosh.
+  onSpin: () => void;
 }
 
 // Canvas size in pixels; shown at one canvas pixel per CSS pixel, so the art stays sharp.
@@ -31,6 +42,16 @@ const RING = { rx: 132, ry: 30, feetY: 164 };
 const FRONT_SCALE = 3;
 // Pixels of drag that turn the stage by one place.
 const DRAG_STEP = 70;
+// The arrival: spotlight sweep, step forward and sparkle, all inside this many milliseconds.
+const INTRO_MS = 420;
+const FADE_MS = 160;
+const STEP_OUT = 4;
+// Speech bubble: first shown this long after arriving, then on for SAY_MS in every SAY_CYCLE_MS.
+const SAY_DELAY_MS = 600;
+const SAY_MS = 2800;
+const SAY_CYCLE_MS = 5200;
+// Top of the front person's head, as a share of the canvas height, for the bubble.
+const HEAD_TOP = (RING.feetY + STEP_OUT - PERSON_HEIGHT * FRONT_SCALE) / HEIGHT;
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
@@ -47,6 +68,13 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   if (!g) throw new Error('Canvas 2D is not available');
   g.imageSmoothingEnabled = false;
 
+  const bubble = document.createElement('p');
+  bubble.className = 'speech';
+  bubble.setAttribute('aria-hidden', 'true');
+  bubble.hidden = true;
+  bubble.style.top = `${(HEAD_TOP * 100).toFixed(1)}%`;
+  host.append(bubble);
+
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let angle = options.start;
   let target = options.start;
@@ -54,6 +82,13 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   let raf: number | null = null;
   let last = performance.now();
   let drag: { id: number; x: number; angle: number; moved: number; time: number } | null = null;
+  // The class that last settled at the front, when it arrived, and which way the stage turned.
+  let settled = -1;
+  let arrivedAt = performance.now();
+  let turnDir = 1;
+  let stepOut = reduced.matches ? 0 : STEP_OUT;
+  let said = '';
+  let first = true;
 
   const px = (x: number, y: number, w: number, h: number, colour: string): void => {
     g.fillStyle = colour;
@@ -68,7 +103,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     }
   };
 
-  const drawStage = (turn: number): void => {
+  const drawStage = (turn: number, sweep: number, glow: number): void => {
     // Back wall, dark, with a soft band of light.
     px(0, 0, WIDTH, HEIGHT, '#0a0614');
     for (let y = 20; y < 130; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#150b26' : '#120a1c');
@@ -84,20 +119,44 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       const y = RING.feetY + 2 + (RING.ry + 8) * Math.cos(a);
       if (Math.cos(a) > -0.2) px(x - 1, y - 1, 2, 2, i % 3 === 0 ? '#ffd23f' : i % 3 === 1 ? '#ff3d9a' : '#2ee6ff');
     }
-    // Spotlight on whoever is at the front.
-    g.globalAlpha = 0.13;
-    for (let y = 0; y < RING.feetY + RING.ry; y += 1) {
-      const half = 14 + (y / (RING.feetY + RING.ry)) * 40;
-      px(CX - half, y, half * 2, 1, '#fff2d6');
+    // Spotlight on whoever is at the front. It sweeps in from the side on arrival, swinging from
+    // a lamp above the stage, and glows brighter for a moment as it lands.
+    g.globalAlpha = 0.13 + glow * 0.12;
+    const floor = RING.feetY + RING.ry;
+    for (let y = 0; y < floor; y += 1) {
+      const half = 14 + (y / floor) * 40;
+      px(CX + sweep * (y / floor) - half, y, half * 2, 1, '#fff2d6');
     }
-    g.globalAlpha = 0.2;
-    ellipse(CX, RING.feetY + RING.ry, 40, 7, '#fff2d6');
+    g.globalAlpha = 0.2 + glow * 0.15;
+    ellipse(CX + sweep, floor, 40, 7, '#fff2d6');
     g.globalAlpha = 1;
   };
 
+  // Pixel stars bursting out round the new arrival.
+  const sparkle = (x: number, feetY: number, p: number): void => {
+    const colours = ['#ffd23f', '#f4f1ff', '#2ee6ff', '#ff3d9a'];
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      const r = 26 + p * 34;
+      const sx = Math.round(x + Math.cos(a) * r * 1.1);
+      const sy = Math.round(feetY - 56 + Math.sin(a) * r * 1.3);
+      const c = colours[i % colours.length] ?? '#f4f1ff';
+      const size = p < 0.6 ? 2 : 1;
+      px(sx - size, sy, size * 3, size, c);
+      px(sx, sy - size, size, size * 3, c);
+    }
+  };
+
   const draw = (now: number): void => {
-    const beat = Math.floor(now / 380);
-    drawStage(angle);
+    const still = reduced.matches;
+    const atRest = Math.abs(angle - target) < 0.05 && !drag;
+    const since = now - arrivedAt;
+    const intro = atRest && !still && since < INTRO_MS ? since / INTRO_MS : 1;
+    // Spotlight: swings in over the first half of the arrival, flares as it lands.
+    const sweepP = Math.min(1, intro * 2);
+    const sweep = still || !atRest ? 0 : -turnDir * 90 * (1 - sweepP) ** 2;
+    const glow = still || !atRest ? 0 : intro < 1 ? Math.max(0, 1 - Math.abs(intro - 0.5) * 2.5) : 0;
+    drawStage(angle, sweep, glow);
     // The seven classes, back to front.
     const people = looks.map((look, i) => {
       const a = ((i - angle) * Math.PI * 2) / count;
@@ -108,16 +167,36 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       .sort((p, q) => p.depth - q.depth)
       .forEach((p) => {
         const scale = 1.2 + (FRONT_SCALE - 1.2) * p.depth ** 2;
-        const isFront = p.i === front && Math.abs(angle - target) < 0.05;
-        const pose: Pose = isFront && !reduced.matches ? (DANCE[beat % DANCE.length] ?? STILL) : STILL;
+        const id = options.classes[p.i];
+        const isFront = p.i === front && atRest;
+        const move = id ? CLASS_MOVES[id] : null;
+        let pose: Pose = move?.still ?? { torso: 'idle', legs: 'stand', flip: false, bob: 0 };
+        if (isFront && id && move && !still) pose = intro < 1 ? move.intro : moveFrame(id, since - INTRO_MS);
+        const y = p.i === front ? p.y + Math.round(stepOut) : p.y;
         // Shadow at the feet.
         g.globalAlpha = 0.35;
-        ellipse(p.x, p.y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale)), '#07040d');
-        g.globalAlpha = 1;
+        ellipse(p.x, y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale)), '#07040d');
+        // With Reduce Motion the new front class fades in quickly instead.
+        g.globalAlpha = isFront && still ? Math.min(1, since / FADE_MS) : 1;
         // Whole-pixel scale at rest at the front, so the chosen class is crisp.
         const s = isFront ? FRONT_SCALE : scale;
-        drawPerson(g, p.look, pose, p.x, p.y, s, { kind: 'dim', level: Math.round((1 - p.depth) * 5) });
+        drawPerson(g, p.look, pose, p.x, y, s, { kind: 'dim', level: Math.round((1 - p.depth) * 5) });
+        g.globalAlpha = 1;
+        if (isFront && !still && intro > 0.35 && intro < 1) sparkle(p.x, y, (intro - 0.35) / 0.65);
       });
+    speak(now, atRest);
+  };
+
+  // The front class says one of its lines every few seconds once it has settled.
+  const speak = (now: number, atRest: boolean): void => {
+    const id = options.classes[front];
+    const t = now - arrivedAt - SAY_DELAY_MS;
+    const on = atRest && id !== undefined && settled === front && t >= 0 && t % SAY_CYCLE_MS < SAY_MS;
+    const text = on && id ? lineFor(id, Math.floor(t / SAY_CYCLE_MS)) : '';
+    if (text === said) return;
+    said = text;
+    bubble.hidden = text === '';
+    bubble.textContent = text;
   };
 
   const tick = (now: number): void => {
@@ -135,12 +214,28 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       front = nowFront;
       options.onFront(front);
     }
+    const atRest = !drag && angle === target;
+    if (atRest && mod(target, count) !== settled) {
+      settled = mod(target, count);
+      arrivedAt = now;
+      // The first class on the stage is already there: no arrival.
+      if (first) arrivedAt = now - INTRO_MS;
+      options.onSettle(settled);
+    }
+    // The front class steps forward once the stage stops, and back into the circle as it turns.
+    const goal = atRest && !reduced.matches ? STEP_OUT : 0;
+    stepOut += (goal - stepOut) * (1 - Math.exp(-dt * 18));
+    first = false;
     draw(now);
     raf = window.requestAnimationFrame(tick);
   };
 
   const turn = (steps: number): void => {
     target = Math.round(target) + steps;
+    if (steps !== 0) {
+      turnDir = steps > 0 ? 1 : -1;
+      options.onSpin();
+    }
     if (reduced.matches) angle = target;
   };
 
@@ -177,7 +272,12 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     }
     // A quick flick goes at least one place.
     const moved = start - dx / DRAG_STEP;
-    target = quick && Math.abs(moved - start) < 0.5 ? Math.round(start) + (dx < 0 ? 1 : -1) : Math.round(moved);
+    const before = Math.round(start);
+    target = quick && Math.abs(moved - start) < 0.5 ? before + (dx < 0 ? 1 : -1) : Math.round(moved);
+    if (target !== before) {
+      turnDir = target > before ? 1 : -1;
+      options.onSpin();
+    }
   };
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'ArrowLeft') turn(-1);
@@ -204,6 +304,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     destroy: () => {
       if (raf !== null) window.cancelAnimationFrame(raf);
       raf = null;
+      bubble.remove();
       host.removeEventListener('keydown', onKey);
       host.removeEventListener('click', onClick);
     },

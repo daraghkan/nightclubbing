@@ -60,3 +60,9 @@ export const toggleMusicMute = (): void => {
   }
   apply();
 };
+
+// A short whoosh over the music, for the class stage turning. Silent when the music is off.
+export const playWhoosh = (): void => {
+  if (muted || !unlocked) return;
+  music.whoosh();
+};

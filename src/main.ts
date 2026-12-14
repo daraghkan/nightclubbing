@@ -20,7 +20,7 @@ import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rp
 import type { RpgView } from './rpgScreens';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
-import { crewLookList, handleMenu, menuState, mountMenu, newFlow, ownerLook, renderMenu } from './creator/menus';
+import { crewFigures, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
 import type { MenuScreen } from './creator/menus';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
@@ -399,8 +399,8 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
 
 const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
   upgrades: progress.upgrades,
-  player: ownerLook(progress),
-  crew: crewLookList(progress),
+  player: ownerFigure(progress),
+  crew: crewFigures(progress),
   crowd: night.stats.crowd,
   capacity: night.club.capacity,
   credibility: night.stats.credibility,
@@ -422,8 +422,8 @@ const sceneFor = (current: Screen): SceneState => {
     case 'create':
       return {
         upgrades: progress.upgrades,
-        player: ownerLook(progress),
-        crew: crewLookList(progress),
+        player: ownerFigure(progress),
+        crew: crewFigures(progress),
         crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
         capacity: clubNumbers(progress.upgrades).capacity,
         credibility: progress.credibility,

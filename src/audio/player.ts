@@ -34,6 +34,8 @@ export interface MusicPlayer {
   /** 0 to 1. */
   setVolume(value: number): void;
   mute(muted: boolean): void;
+  /** A short filtered-noise whoosh over the music. Does nothing unless music is playing. */
+  whoosh(): void;
   status(): MusicStatus;
 }
 
@@ -203,6 +205,29 @@ export const createMusicPlayer = (): MusicPlayer => {
       muted = value;
       if (!ctx || !muteGain) return;
       muteGain.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.02);
+    },
+    whoosh() {
+      if (!ctx || !volumeGain || !playing || muted || ctx.state !== 'running') return;
+      const seconds = 0.24;
+      const now = ctx.currentTime;
+      const length = Math.floor(ctx.sampleRate * seconds);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(500, now);
+      filter.frequency.exponentialRampToValueAtTime(3200, now + seconds * 0.7);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+      source.connect(filter).connect(gain).connect(volumeGain);
+      source.start(now);
+      source.stop(now + seconds);
     },
     status() {
       const bar = Math.floor(step / STEPS_PER_BAR);

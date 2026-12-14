@@ -24,8 +24,11 @@ import {
   UPGRADE_LAYOUT,
 } from './sprites';
 import type { Look, OverlayKey, Ramp, Sprite } from './sprites';
-import { STAFF, dressed as dressedIn, lookFor, personPixels } from './people';
-import type { LegsKey, TorsoKey } from './people';
+import { STAFF, dressed as dressedIn, lookFor, poseKey, posePixels } from './people';
+import type { Pose } from './people';
+import { CLASS_MOVES, loopLength, moveFrame } from './classMoves';
+import type { ClassId } from '../data/classes';
+import { lineFor } from '../data/classLines';
 import { TUNING } from '../data/moments';
 import { levelOf } from '../data/upgrades';
 import type { UpgradeLevels } from '../data/upgrades';
@@ -45,9 +48,15 @@ export interface SceneState {
   phase: 'open' | 'closed';
   // 'live' animates; 'still' draws one frame.
   motion: 'live' | 'still';
-  // The player's own character, standing by the end of the bar, and their crew around the room.
-  player?: Look | null;
-  crew?: readonly Look[];
+  // The player's own character, at the front of the floor, and their crew around the room.
+  player?: SceneFigure | null;
+  crew?: readonly SceneFigure[];
+}
+
+// The owner or a crew member: their look and class, so they do their class move.
+export interface SceneFigure {
+  look: Look;
+  classId: ClassId;
 }
 
 // Moments that change the scene while they are on screen.
@@ -72,6 +81,18 @@ const CREW_SPOTS: readonly { x: number; y: number; flip: boolean }[] = [
   { x: 14, y: 190, flip: false },
   { x: 166, y: 190, flip: true },
 ];
+// Ex-bouncer crew stand at the door instead, nudging the queue back down the street.
+const DOOR_CREW_XS: readonly number[] = [112, 98];
+const QUEUE_SHIFT = 14;
+// Each figure does their class move for a few seconds in every MOVE_CYCLE, staggered.
+const MOVE_CYCLE = 13;
+const MOVE_SECONDS = 3.6;
+// One speech bubble at a time: a new speaker every SAY_CYCLE seconds, shown for SAY_SECONDS.
+const SAY_CYCLE = 17;
+const SAY_START = 5;
+const SAY_SECONDS = 3.2;
+// Keep bubbles below the HUD, tonight's music and the booking note at the top of the scene.
+const SAY_MIN_TOP = 116;
 const BEAT_SECONDS = 0.5;
 const WALK_SPEED = 34;
 const EXIT_SPEED = 48;
@@ -98,12 +119,36 @@ interface Dancer {
   hold: number;
 }
 
-interface Pose {
-  torso: TorsoKey;
-  legs: LegsKey;
+interface Placed {
+  figure: SceneFigure;
+  x: number;
+  y: number;
   flip: boolean;
-  bob: number;
 }
+
+// Where the owner and crew stand: the owner at the front left, ex-bouncers at the door, the rest
+// in the crew spots.
+const placeFigures = (state: SceneState): Placed[] => {
+  if (state.shutDown) return [];
+  const placed: Placed[] = [];
+  if (state.player) placed.push({ figure: state.player, ...PLAYER_SPOT, flip: false });
+  let spot = 0;
+  let door = 0;
+  (state.crew ?? []).forEach((figure) => {
+    const doorX = figure.classId === 'bouncer' ? DOOR_CREW_XS[door] : undefined;
+    if (doorX !== undefined) {
+      door += 1;
+      placed.push({ figure, x: doorX, y: LAYOUT.streetFeetY, flip: false });
+      return;
+    }
+    const at = CREW_SPOTS[spot];
+    spot += 1;
+    if (at) placed.push({ figure, ...at });
+  });
+  return placed;
+};
+
+const doorCrew = (state: SceneState): number => placeFigures(state).filter((p) => p.y === LAYOUT.streetFeetY).length;
 
 const pick = <T>(items: readonly T[], n: number): T => {
   const item = items[((n % items.length) + items.length) % items.length];
@@ -218,12 +263,12 @@ const paintGrid = (g: CanvasRenderingContext2D, grid: Sprite, x: number, y: numb
 
 // Each person frame is built once per look and pose, then copied.
 const spriteCache = new Map<string, HTMLCanvasElement>();
-const personFrame = (look: Look, torso: TorsoKey, legs: LegsKey, flip: boolean, overlays: readonly OverlayKey[]): HTMLCanvasElement => {
-  const key = `${look.key}|${torso}|${legs}|${flip ? 1 : 0}|${overlays.join(',')}`;
+const personFrame = (look: Look, pose: Pose, overlays: readonly OverlayKey[]): HTMLCanvasElement => {
+  const key = `${look.key}|${poseKey(pose)}|${overlays.join(',')}`;
   const cached = spriteCache.get(key);
   if (cached) return cached;
   const [canvas, g] = makeCanvas(PERSON_WIDTH, PERSON_HEIGHT);
-  personPixels(look, torso, legs, flip, overlays).forEach((colour, i) => {
+  posePixels(look, pose, overlays).forEach((colour, i) => {
     if (colour === null) return;
     g.fillStyle = colour;
     g.fillRect(i % PERSON_WIDTH, Math.floor(i / PERSON_WIDTH), 1, 1);
@@ -238,6 +283,12 @@ export const createClubScene = (): ClubScene => {
   canvas.setAttribute('role', 'img');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // The speech bubble, an HTML window over the canvas so the text stays sharp.
+  const bubble = document.createElement('p');
+  bubble.className = 'speech small';
+  bubble.setAttribute('aria-hidden', 'true');
+  bubble.hidden = true;
+  let bubbleKey = '';
   let state: SceneState = {
     upgrades: {},
     crowd: 0,
@@ -672,7 +723,7 @@ export const createClubScene = (): ClubScene => {
   // ---------- Drawing, every frame ----------
 
   const person = (look: Look, pose: Pose, feetX: number, feetY: number, overlays: readonly OverlayKey[] = []): void => {
-    const frame = personFrame(look, pose.torso, pose.legs, pose.flip, overlays);
+    const frame = personFrame(look, pose, overlays);
     ctx.drawImage(frame, Math.round(feetX - PERSON_WIDTH / 2), Math.round(feetY - PERSON_HEIGHT + pose.bob));
   };
 
@@ -828,9 +879,9 @@ export const createClubScene = (): ClubScene => {
     for (let i = 0; i < 7; i += 1) px(LAYOUT.ledLeft + 8 + i * 7, 48, 4, 5, lit ? pick(BEAM_COLOURS, i) : PALETTE.wallMid);
   };
 
-  const drawQueue = (beat: number, count: number): void => {
+  const drawQueue = (beat: number, count: number, shift: number): void => {
     for (let i = 0; i < count; i += 1) {
-      const x = LAYOUT.queueXs[i] ?? 0;
+      const x = (LAYOUT.queueXs[i] ?? 0) - shift;
       const shuffle = (beat + i) % 6 === 0;
       const pose: Pose = { torso: (beat + i * 3) % 8 === 0 ? 'point' : 'idle', legs: shuffle ? 'step' : 'stand', flip: i % 2 === 0, bob: 0 };
       person(lookFor(100 + i * 3), pose, x + (shuffle ? 1 : 0), LAYOUT.streetFeetY);
@@ -1128,7 +1179,7 @@ export const createClubScene = (): ClubScene => {
           },
         });
       });
-    crowd.push({ y: LAYOUT.streetFeetY - 0.5, paint: () => drawQueue(beat, queueTarget(state)) });
+    crowd.push({ y: LAYOUT.streetFeetY - 0.5, paint: () => drawQueue(beat, queueTarget(state), doorCrew(state) * QUEUE_SHIFT) });
     crowd.push({
       y: LAYOUT.streetFeetY,
       paint: () => {
@@ -1156,33 +1207,26 @@ export const createClubScene = (): ClubScene => {
           ),
       });
     }
-    // The player at the front left of the floor, with a small gold marker over their head, and their crew.
-    if (state.player && !shut) {
-      const player = state.player;
+    // The player at the front of the floor, with a small gold marker over their head, and their
+    // crew. Now and then each does their class move; otherwise they hold their prop and bob to the
+    // beat. With Reduce Motion they hold the still pose.
+    placeFigures(state).forEach((p, k) => {
+      const { figure } = p;
       crowd.push({
-        y: PLAYER_SPOT.y,
+        y: p.y,
         paint: () => {
-          const pose: Pose = {
-            torso: musicOn ? (beat % 8 === 4 ? 'point' : beat % 8 === 6 ? 'fist' : 'idle') : 'idle',
-            legs: 'stand',
-            flip: false,
-            bob: musicOn && beatPhase < 0.25 ? 1 : 0,
-          };
-          person(player, pose, PLAYER_SPOT.x, PLAYER_SPOT.y);
-          const top = PLAYER_SPOT.y - PERSON_HEIGHT - 3 + (Math.floor(t * 2) % 2);
-          px(PLAYER_SPOT.x - 2, top, 5, 1, PALETTE.gold);
-          px(PLAYER_SPOT.x - 1, top + 1, 3, 1, PALETTE.gold);
-          px(PLAYER_SPOT.x, top + 2, 1, 1, PALETTE.amberDark);
+          const move = CLASS_MOVES[figure.classId];
+          const phase = (t + k * 3.7) % MOVE_CYCLE;
+          const performing = !reducedMotion.matches && !closed && phase < MOVE_SECONDS;
+          const base = performing ? moveFrame(figure.classId, (phase * 1000) % loopLength(figure.classId)) : move.still;
+          const bob = !performing && musicOn && !reducedMotion.matches && beatPhase < 0.25 ? 1 : base.bob;
+          person(figure.look, { ...base, flip: base.flip !== p.flip, bob }, p.x, p.y);
+          if (k !== 0 || !state.player) return;
+          const top = p.y - PERSON_HEIGHT - 3 + (Math.floor(t * 2) % 2);
+          px(p.x - 2, top, 5, 1, PALETTE.gold);
+          px(p.x - 1, top + 1, 3, 1, PALETTE.gold);
+          px(p.x, top + 2, 1, 1, PALETTE.amberDark);
         },
-      });
-    }
-    (shut ? [] : (state.crew ?? [])).forEach((look, i) => {
-      const spot = CREW_SPOTS[i];
-      if (!spot) return;
-      crowd.push({
-        y: spot.y,
-        paint: () =>
-          person(look, { torso: musicOn && (beat + i) % 4 === 0 ? 'clap' : 'idle', legs: 'stand', flip: spot.flip, bob: 0 }, spot.x, spot.y),
       });
     });
     if (lv('security') >= 1 && !closed) {
@@ -1210,6 +1254,39 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
+  // Once in a while the owner or a crew member says one of their class lines. The speakers take
+  // turns; the bubble shows only on the live night screens, and only where it clears the top bar.
+  const speak = (t: number): void => {
+    const placed = placeFigures(state);
+    const cycle = Math.floor(t / SAY_CYCLE);
+    const into = t - cycle * SAY_CYCLE;
+    const speaker = placed.length > 0 ? placed[cycle % placed.length] : undefined;
+    const slot = canvas.parentElement;
+    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown;
+    if (!speaker || !slot || !live || into < SAY_START || into >= SAY_START + SAY_SECONDS) {
+      if (!bubble.hidden) bubble.hidden = true;
+      bubbleKey = '';
+      return;
+    }
+    const scale = canvas.clientWidth / SCENE_WIDTH;
+    const headX = canvas.offsetLeft + speaker.x * scale;
+    const headY = canvas.offsetTop + (speaker.y - PERSON_HEIGHT + 1) * scale;
+    const text = lineFor(speaker.figure.classId, Math.floor(cycle / Math.max(1, placed.length)));
+    const key = `${text}|${Math.round(headX)}|${Math.round(headY)}|${slot.clientWidth}`;
+    if (key === bubbleKey) return;
+    bubbleKey = key;
+    bubble.textContent = text;
+    bubble.style.top = `${Math.round(headY)}px`;
+    bubble.hidden = false;
+    // Keep the bubble inside the slot, moving the tail to stay over the speaker.
+    const w = bubble.offsetWidth;
+    const h = bubble.offsetHeight;
+    const centre = Math.min(Math.max(headX, w / 2 + 4), slot.clientWidth - w / 2 - 4);
+    bubble.style.left = `${Math.round(centre)}px`;
+    bubble.style.setProperty('--tail', `${Math.round(Math.min(w - 10, Math.max(10, headX - centre + w / 2)))}px`);
+    if (headY - h - 8 < SAY_MIN_TOP) bubble.hidden = true;
+  };
+
   const shouldAnimate = (): boolean =>
     state.motion === 'live' && !document.hidden && canvas.isConnected;
 
@@ -1228,6 +1305,7 @@ export const createClubScene = (): ClubScene => {
       clock += step;
       stepDancers(step);
       draw(clock);
+      speak(clock);
     }
     rafId = shouldAnimate() ? window.requestAnimationFrame(frame) : null;
   };
@@ -1235,6 +1313,7 @@ export const createClubScene = (): ClubScene => {
   const drawStill = (): void => {
     syncDancers(true);
     draw(clock);
+    bubble.hidden = true;
   };
 
   const refresh = (): void => {
@@ -1287,6 +1366,10 @@ export const createClubScene = (): ClubScene => {
         resizeObserver.disconnect();
         slot.appendChild(canvas);
         resizeObserver.observe(slot);
+      }
+      if (bubble.parentElement !== slot) {
+        slot.appendChild(bubble);
+        bubbleKey = '';
       }
       fit();
       refresh();
