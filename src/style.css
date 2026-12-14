@@ -269,6 +269,21 @@ input {
   text-shadow: none;
 }
 
+/* Four or more choices (moments with a stat check): tighter items so the scene keeps its share. */
+.menu:has(> .menu-item:nth-child(4)) {
+  gap: 3px;
+}
+
+.menu:has(> .menu-item:nth-child(4)) > .btn.menu-item {
+  padding-left: 28px;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.menu:has(> .menu-item:nth-child(4)) .hint {
+  font-size: 14px;
+}
+
 .btn.menu-item::before {
   content: '';
   position: absolute;
@@ -932,14 +947,18 @@ input {
 
 .btn.sound-toggle {
   position: absolute;
-  right: 6px;
-  bottom: 12px;
+  right: 4px;
+  bottom: 8px;
   z-index: 2;
-  width: auto;
+  width: var(--tap);
   min-height: var(--tap);
-  padding: 0 10px;
-  font-size: 14px;
+  padding: 0;
+  justify-content: center;
   line-height: 1;
+}
+
+.btn.sound-toggle .px-icon {
+  margin: 0;
 }
 
 /* ---------- Overlays: how to play and tester tools ---------- */

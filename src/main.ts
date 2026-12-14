@@ -98,7 +98,7 @@ const hud = (night: Night): string => {
 };
 
 const soundButton = (): string =>
-  `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}">${musicMuted() ? 'Music off' : 'Music on'}</button>`;
+  `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}" aria-label="${musicMuted() ? 'Music off: turn on' : 'Music on: turn off'}">${icon(musicMuted() ? 'mute' : 'music')}</button>`;
 
 const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
   `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;

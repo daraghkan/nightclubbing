@@ -227,6 +227,18 @@ const ICONS = {
     '.MMMm..mm.',
     '..mm......',
   ],
+  mute: [
+    'RR..DDDDDD',
+    '.RR.DDDDDD',
+    '..RRD....D',
+    '...RR....D',
+    '....RR...D',
+    '....DRRDDD',
+    '..DDD.RRDD',
+    '.DDDD.DRRD',
+    '.DDDD..DRR',
+    '..DD.....R',
+  ],
   pin: [
     '...RRRR...',
     '..RRRRRR..',
