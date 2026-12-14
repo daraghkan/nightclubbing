@@ -20,6 +20,7 @@ export const publicView = (progressJson: string): Record<string, unknown> => {
   return {
     upgrades: p.upgrades ?? {},
     decor: p.decor ?? null,
+    lastStyle: p.lastStyle ?? null,
     credibility: p.credibility ?? 0,
     ownerLook: p.ownerLook ?? null,
     crewLooks: p.crewLooks ?? [],
