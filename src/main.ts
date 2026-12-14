@@ -343,7 +343,7 @@ const levelUpLine = (xpGained: number, levelsGained: number): string => {
   return `
       <div class="totals">${escapeHtml(`${ownerLabel(rpg)} · +${xpGained} XP · ${ownerXpLine(rpg)}`)}</div>
       ${levelsGained > 0 ? `<div class="totals">${escapeHtml(`Level up: you reached level ${levelFor(rpg.xp)}.`)}</div>` : ''}
-      ${owed > 0 ? `<button class="btn primary" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
+      ${owed > 0 ? `<button class="btn secondary" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
 };
 
 const renderSummary = (night: Night, earned: number, credibilityGained: number, xpGained: number, levelsGained: number): string => {
@@ -374,7 +374,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
               .join('')}</ul>`
           : ''
       }
-      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music and DJ added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
+      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
       ${levelUpLine(xpGained, levelsGained)}
       <button class="btn primary" data-action="again">Play another night</button>
