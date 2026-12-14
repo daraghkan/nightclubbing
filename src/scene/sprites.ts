@@ -111,14 +111,14 @@ export const BOTTLE_COLOURS = ['#3cf0a0', PALETTE.amber, PALETTE.red, PALETTE.cy
 export type Sprite = readonly string[];
 
 // ---------- People ----------
-// People are 16-bit console RPG sprites in a 32 x 48 frame, about 2.8 heads tall, built from parts by
+// People are 16-bit console RPG sprites, 20 x 36, about 2.6 heads tall, built from parts by
 // src/scene/people.ts. Light comes from the top left. Every material has a six-step ramp,
 // worked out from one base colour: [outline, deep, shade, base, light, sheen]. Shadows lean
 // towards violet and lights towards gold, and each part is outlined in its own darkest colour.
 export type Shades = readonly [string, string, string, string, string, string];
 
-export const PERSON_WIDTH = 32;
-export const PERSON_HEIGHT = 48;
+export const PERSON_WIDTH = 20;
+export const PERSON_HEIGHT = 36;
 
 const hsl = (hex: string): [number, number, number] => {
   const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -208,22 +208,13 @@ export type Hat = 'none' | 'bucket' | 'police' | 'beanie';
 export type Top = 'tee' | 'mesh' | 'slip' | 'tank' | 'crop' | 'jacket' | 'shirt';
 export type Bottom = 'cargo' | 'trousers' | 'shorts' | 'skirt' | 'dress';
 export type Body = 'slim' | 'mid' | 'broad';
-// A jacket worn open over the top: none, a bomber with ribbed cuffs, or a blazer with lapels.
-export type Outer = 'none' | 'bomber' | 'blazer';
-export type Neck = 'none' | 'chain' | 'choker';
-export type Footwear = 'trainer' | 'boot';
 
 export const HAIR_STYLES: readonly HairStyle[] = ['crop', 'bob', 'afro', 'buns', 'long', 'buzz', 'curtains', 'braids'];
 export const BODIES: readonly Body[] = ['slim', 'mid', 'broad'];
 export const HAT_STYLES: readonly Hat[] = ['none', 'bucket', 'police', 'beanie'];
 export const TOPS: readonly Top[] = ['tee', 'mesh', 'slip', 'tank', 'crop', 'jacket', 'shirt'];
 export const BOTTOMS: readonly Bottom[] = ['cargo', 'trousers', 'shorts', 'skirt', 'dress'];
-export const OUTERS: readonly Outer[] = ['none', 'bomber', 'blazer'];
-export const NECKS: readonly Neck[] = ['none', 'chain', 'choker'];
-export const FOOTWEAR: readonly Footwear[] = ['trainer', 'boot'];
 
-// A person described as data. Each field feeds one or more layers (see LAYER_ORDER in
-// src/scene/people.ts), so an editor can change one field and redraw.
 export interface Look {
   key: string;
   body: Body;
@@ -237,195 +228,149 @@ export interface Look {
   topColour: Shades;
   bottom: Bottom;
   bottomColour: Shades;
-  footwear: Footwear;
   shoes: Shades;
-  // Second colour of the trainers: heel, toe cap and laces.
-  shoeTrim: Shades;
-  outer: Outer;
-  outerColour: Shades;
-  // Extras: a leather harness, a waistcoat, a belt, a wallet chain, a necklace, earrings,
-  // small sunglasses, and a chest print (its colour, or null for a plain top).
+  // Extras: a leather harness, a waistcoat, small sunglasses, a chest print (colour or null).
   harness: boolean;
   vest: boolean;
-  belt: boolean;
-  chain: boolean;
-  neck: Neck;
-  earrings: boolean;
   sunglasses: boolean;
   print: string | null;
 }
 
-// Hair and hats are silhouettes: x marks a pixel. Only the left half (16 columns) is written;
-// it is mirrored for the right half. Shading, strands, curls and highlights are added in
-// src/scene/people.ts. Row 0 is the top of the head, so big hair starts at negative rows.
-// Each entry is [first row, rows].
+// Hair and hats are drawn over the head. Row 0 is the top of the head; rows can start above it
+// (negative) for big hair. Hair: d h H i s = deep, shade, base, light, sheen. Hats: x a A Z =
+// deep, shade, base, light, and k for a black peak. Each part gets an outline in its own
+// darkest colour where it meets clear pixels. Each entry is [first row, rows].
 export const HAIR_FRONT: Readonly<Record<HairStyle, readonly [number, Sprite]>> = {
   crop: [
-    -3,
+    -1,
     [
-      '..............xx',
-      '..........xxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxx.xx',
-      '......xxx.xx...x',
-      '.......xxx......',
-      '.......xx.......',
-      '........x.......',
+      '........hHHh........',
+      '......hHHiiHHh......',
+      '.....hHiisiHHHh.....',
+      '....hHiisiHHHHHh....',
+      '...hHiiHHHHHhHHHh...',
+      '...HiHHHhHHHHhHHh...',
+      '...hHhdHHhdHHhHhd...',
+      '...Hh.dh..hd..hHd...',
+      '...hd..........dh...',
+      '...d............d...',
     ],
   ],
   bob: [
-    -3,
+    -1,
     [
-      '..............xx',
-      '..........xxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxxxx......',
-      '......xxxx......',
+      '........hHHh........',
+      '......hHiiHHHh......',
+      '.....hHisiHHHHh.....',
+      '....hHisiHHHHHHh....',
+      '...hHiiHHHHHHHHHh...',
+      '...HiHHHHHHHHHHHh...',
+      '..hHHHHHHHHHHHHHhh..',
+      '..HHhdddddddddddhd..',
+      '..HHh..........hHd..',
+      '..HiH..........hHd..',
+      '..HHh..........hHd..',
+      '..Hhh..........hhd..',
+      '..hhd..........hdd..',
+      '...dd..........dd...',
     ],
   ],
   afro: [
-    -4,
+    -2,
     [
-      '..........xxxxxx',
-      '.......xxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '....xxxxxxxxxxxx',
-      '...xxxxxxxxxxxxx',
-      '..xxxxxxxxxxxxxx',
-      '..xxxxxxxxxxxxxx',
-      '..xxxxxxxxxxxxxx',
-      '..xxxxxxxxxxxxxx',
-      '..xxxxxxxxxxxxxx',
-      '..xxxxxxxx.x.xxx',
-      '..xxxxxxx.......',
-      '..xxxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxx........',
-      '....xxxx........',
-      '.....xxx........',
+      '......hHHiHHHh......',
+      '....hHHisiHHhHHh....',
+      '...hHiisHHhHHHHHh...',
+      '..hHiiHHhHHHiHHHHh..',
+      '..HisHHHHHHiiHhHHh..',
+      '.hHiHHhHHHHHHHHHhHh.',
+      '.HHHHHHHhHHHHhHHHhd.',
+      '.hHhHHhHHHhHHHHhHhd.',
+      '.hHHhhHhhHHhhHhHhdd.',
+      '.hHh............hdd.',
+      '.dhh............hdd.',
+      '..dh............dd..',
+      '...d............d...',
     ],
   ],
   buns: [
-    -5,
+    -2,
     [
-      '.....xxxx.......',
-      '....xxxxxx......',
-      '....xxxxxx......',
-      '....xxxxxx..xxxx',
-      '.....xxxxxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxx.xx',
-      '......xx..x.....',
-      '......xx........',
-      '.......x........',
-      '.......x........',
-      '.......x........',
+      '..hHHh........hHHh..',
+      '.hHisHh......hHisHh.',
+      '.hHiHHh.hhhh.hHiHHh.',
+      '..hhhhHHiiHHHhhhh...',
+      '....hHisiHHHHHh.....',
+      '...hHiiHHHHHhHHh....',
+      '...HiHHHHHHHHHHHh...',
+      '...HHhHHHhHHHhHHh...',
+      '...Hh.hh..hh..hHd...',
+      '...h............d...',
     ],
   ],
   long: [
-    -3,
+    -1,
     [
-      '..............xx',
-      '..........xxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxx.',
-      '.....xxxxxxxxx..',
-      '.....xxxxxxxx...',
-      '....xxxxxxxx....',
-      '....xxxxxxx.....',
-      '....xxxxx.......',
-      '....xxxxx.......',
-      '....xxxx........',
-      '....xxxx........',
-      '....xxxx........',
-      '....xxxx........',
-      '....xxxx........',
-      '....xxxxx.......',
+      '........hHHh........',
+      '......hHHiHHHh......',
+      '.....hHisiHhHHh.....',
+      '....hHisiHh.hHHh....',
+      '...hHiiHHh..hHHHh...',
+      '...HiHHHh....hHHh...',
+      '..hHiHHh......hHHd..',
+      '..HHiHh........hHd..',
+      '..HHih..........hHd.',
+      '..HHih..........hHd.',
+      '..HHih..........hhd.',
+      '..HHhh..........hhd.',
+      '..Hhhh..........hdd.',
+      '..hhhd..........ddd.',
     ],
   ],
   buzz: [
-    -1,
+    0,
     [
-      '...........xxxxx',
-      '.........xxxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '.......xxxxxxxxx',
-      '.......xxxxxxxxx',
-      '.......xxxxxxxxx',
-      '.......xx.......',
-      '.......xx.......',
+      '......hhhhhhhh......',
+      '.....hHhHhHhHhh.....',
+      '....hHiHhHhHhHhh....',
+      '...hHiHhHhHhHhHhh...',
+      '...dhhhhhhhhhhhhd...',
+      '...d............d...',
     ],
   ],
   curtains: [
-    -3,
+    -1,
     [
-      '..............xx',
-      '..........xxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '......xxxxxxxxx.',
-      '.....xxxxxxxxx..',
-      '.....xxxxxxxx...',
-      '.....xxxxxxx....',
-      '.....xxxxxxx....',
-      '.....xxxxx......',
-      '.....xxxx.......',
-      '.....xxxx.......',
-      '.....xxx........',
-      '......xx........',
+      '........hHHh........',
+      '......hHiHHHHh......',
+      '.....hHisHhHHHh.....',
+      '....hHisHh.hHHHh....',
+      '...hHiHHh...hHHHh...',
+      '...HiHHh.....hHHh...',
+      '..hHiHh.......hHhd..',
+      '..HHHh.........hHd..',
+      '..Hhh...........hd..',
+      '..hd............dd..',
+      '...d............d...',
     ],
   ],
   braids: [
-    -3,
+    -1,
     [
-      '..............xx',
-      '..........xxxxxx',
-      '........xxxxxxxx',
-      '.......xxxxxxxxx',
-      '......xxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '.....xxxxxxxxxxx',
-      '....xxxxxxxxxxx.',
-      '....xxxxxxxxx...',
-      '...xxxxxxxx.....',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
+      '........hHHh........',
+      '......hHhHhHHh......',
+      '.....hHiHhHhHHh.....',
+      '....hHiHhHhHhHHh....',
+      '...hHiHhHhHhHhHHh...',
+      '...HhHhHhHhHhHhHh...',
+      '..hHhHh.hh.hh.hHhd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
     ],
   ],
 };
@@ -433,138 +378,90 @@ export const HAIR_FRONT: Readonly<Record<HairStyle, readonly [number, Sprite]>> 
 // Hair that falls behind the shoulders, drawn before the body.
 export const HAIR_BACK: Readonly<Partial<Record<HairStyle, readonly [number, Sprite]>>> = {
   long: [
-    14,
+    13,
     [
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '....xxxxx.......',
-      '....xxxx........',
-      '.....xx.........',
+      '..HHih..........hHd.',
+      '..HHhh..........hhd.',
+      '..HHhh..........hhd.',
+      '..Hhhh..........hdd.',
+      '..hHhh..........hdd.',
+      '..hhhd..........ddd.',
+      '...hd............d..',
     ],
   ],
   braids: [
-    15,
+    13,
     [
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xxxxxx.......',
-      '...xx.xx........',
-      '...Y..Y.........',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '...Y...........Y....',
     ],
   ],
 };
 
-// How each style's hair is textured: straight locks, curls, close stubble or box braids.
-export const HAIR_TEXTURE: Readonly<Record<HairStyle, 'straight' | 'curls' | 'stubble' | 'braids'>> = {
-  crop: 'straight',
-  bob: 'straight',
-  afro: 'curls',
-  buns: 'straight',
-  long: 'straight',
-  buzz: 'stubble',
-  curtains: 'straight',
-  braids: 'braids',
-};
-
-// Hats, left half only like the hair: c crown, b band or cuff, r brim, k glossy black peak.
 export const HATS: Readonly<Record<Exclude<Hat, 'none'>, readonly [number, Sprite]>> = {
   bucket: [
-    -4,
+    -1,
     [
-      '..........cccccc',
-      '........cccccccc',
-      '.......ccccccccc',
-      '.......ccccccccc',
-      '.......ccccccccc',
-      '.......bbbbbbbbb',
-      '.......ccccccccc',
-      '....rrrrrrrrrrrr',
-      '...rrrrrrrrrrrrr',
+      '......aAAZAAAa......',
+      '.....aAZZAAAAAa.....',
+      '....aAZAAAAAAAAa....',
+      '....aAAAAAAAAAAa....',
+      '....xaaaaaaaaaax....',
+      '....aAAAAAAAAAAa....',
+      '..aAZAAAAAAAAAAAAa..',
+      '..xaaaaaaaaaaaaaax..',
     ],
   ],
   police: [
-    -4,
+    -1,
     [
-      '.......ccccccccc',
-      '......cccccccccc',
-      '......cccccccccc',
-      '.......ccccccccc',
-      '.......bbbbbbbbb',
-      '.......bbbbbbbbb',
-      '......kkkkkkkkkk',
-      '........kkkkkkkk',
+      '.....aAAAAAAAAa.....',
+      '....aAZZAAAAAAAa....',
+      '....aAAAAYYAAAAa....',
+      '....xxxxxxxxxxxx....',
+      '...kkkkkkkkkkkkkk...',
+      '....kkkkkkkkkkkk....',
     ],
   ],
   beanie: [
-    -4,
+    -1,
     [
-      '...........ccccc',
-      '.........ccccccc',
-      '........cccccccc',
-      '.......ccccccccc',
-      '.......ccccccccc',
-      '.......ccccccccc',
-      '......bbbbbbbbbb',
-      '......bbbbbbbbbb',
-      '......bbbbbbbbbb',
+      '......aAAAAAAa......',
+      '.....aAZAAAAAAa.....',
+      '....aAZAAAAAAAAa....',
+      '....aAAAAAAAAAAa....',
+      '....AaAaAaAaAaAa....',
+      '....aAaAaAaAaAaA....',
     ],
   ],
 };
 
 // Headphones for the DJ, small sunglasses and a police badge, drawn last in fixed colours.
-// Full width; row 0 is the head top.
+// Row 0 is the head top.
 export const OVERLAYS = {
   headphones: [
-    -3,
+    -2,
     [
-      '..........KKKKKKKKKKKK..........',
-      '........KKDDDDDDDDDDDDKK........',
-      '.......KDD............DDK.......',
-      '......KD................DK......',
-      '.....KD..................DK.....',
-      '.....KD..................DK.....',
-      '.....KD..................DK.....',
-      '.....KD..................DK.....',
-      '.....KD..................DK.....',
-      '.....KD..................DK.....',
-      '....KKCK................KCKK....',
-      '...KCCcK................KcCCK...',
-      '...KCccK................KccCK...',
-      '...KCccK................KccCK...',
-      '...KcccK................KcccK...',
-      '....KKK..................KKK....',
+      '......KKKKKKKK......',
+      '....KKDDDDDDDDKK....',
+      '...KD..........DK...',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '.KCcK..........KcCK.',
+      '.KCcK..........KcCK.',
+      '.KccK..........KccK.',
+      '..KK............KK..',
     ],
   ],
-  shades: [
-    8,
-    [
-      '........KKKKKKK..KKKKKKK........',
-      '........KWDDDDKKKKWDDDDK........',
-      '........KDWDDDK..KDWDDDK........',
-      '.........KKKKK....KKKKK.........',
-    ],
-  ],
-  badge: [
-    19,
-    [
-      '...........KYK..................',
-      '...........YWY..................',
-      '...........KYK..................',
-    ],
-  ],
+  shades: [7, ['.....KKKKKKKKKK.....', '.....KDKK..KDKK.....']],
+  badge: [16, ['......KYK...........', '.......K............']],
 } as const satisfies Record<string, readonly [number, Sprite]>;
 
 export type OverlayKey = keyof typeof OVERLAYS;
