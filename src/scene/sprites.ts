@@ -145,20 +145,21 @@ const towards = (h: number, target: number, amount: number): number => {
   return (h + diff * amount + 360) % 360;
 };
 
-export const ramp = (base: string): Shades => {
+// muted scales the saturation of the shadows, for materials such as skin that look too vivid when dark.
+export const ramp = (base: string, muted = 1): Shades => {
   const [h, s, l] = hsl(base);
   const sat = (v: number): number => Math.min(1, v);
   return [
     hex(towards(h, 262, 0.3), sat(s * 0.8 + 0.1), Math.max(0.05, l * 0.24)),
-    hex(towards(h, 262, 0.16), sat(s * 0.95 + 0.05), l * 0.5),
-    hex(towards(h, 262, 0.08), sat(s + 0.03), l * 0.74),
+    hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5),
+    hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74),
     base,
     hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38),
     hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72),
   ];
 };
 
-export const SKIN_TONES: readonly Shades[] = ['#fcd8bc', '#f2bd92', '#dca472', '#bc8352', '#91603a', '#643e27'].map(ramp);
+export const SKIN_TONES: readonly Shades[] = ['#fcd8bc', '#f2bd92', '#dca472', '#bc8352', '#91603a', '#643e27'].map((c) => ramp(c, 0.62));
 
 export const HAIR_COLOURS: readonly Shades[] = [
   '#2e2838', // black
@@ -170,7 +171,7 @@ export const HAIR_COLOURS: readonly Shades[] = [
   '#ee5ca4', // dyed pink
   '#2aaab6', // dyed teal
   '#9a7ae0', // dyed lilac
-].map(ramp);
+].map((c) => ramp(c));
 
 export const EYE_COLOURS: readonly string[] = ['#3a2418', '#2a4a9a', '#2a6a3a', '#6a4220', '#6a3a9a'];
 
@@ -210,6 +211,9 @@ export type Body = 'slim' | 'mid' | 'broad';
 
 export const HAIR_STYLES: readonly HairStyle[] = ['crop', 'bob', 'afro', 'buns', 'long', 'buzz', 'curtains', 'braids'];
 export const BODIES: readonly Body[] = ['slim', 'mid', 'broad'];
+export const HAT_STYLES: readonly Hat[] = ['none', 'bucket', 'police', 'beanie'];
+export const TOPS: readonly Top[] = ['tee', 'mesh', 'slip', 'tank', 'crop', 'jacket', 'shirt'];
+export const BOTTOMS: readonly Bottom[] = ['cargo', 'trousers', 'shorts', 'skirt', 'dress'];
 
 export interface Look {
   key: string;

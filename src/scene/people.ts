@@ -24,6 +24,7 @@ import {
   SHOE_COLOURS,
   SKIN_TONES,
 } from './sprites';
+import type { ClassId } from '../data/classes';
 import type { Bottom, ClothKey, Hat, HairStyle, Look, OverlayKey, Shades, Sprite, Top } from './sprites';
 
 export type TorsoKey = 'idle' | 'armsUp' | 'point' | 'clap' | 'crossed' | 'shake' | 'roof' | 'fist';
@@ -120,11 +121,35 @@ const mix = (a: string, b: string, t: number): string => {
   return `#${out.join('')}`;
 };
 
+// The layers a person is drawn in, bottom first. Each layer takes its colours from fields of the
+// look: skin (head, arms, bare legs, face), eyes (face), hairColour (hairBack, hair, brows on the
+// face), topColour (top, sleeves on the arms), bottomColour (legs, skirt), shoes, and hatColour.
+export type LayerKey = 'hairBack' | 'legs' | 'shoes' | 'top' | 'skirt' | 'head' | 'hair' | 'hat' | 'face' | 'arms' | 'prop' | 'accessories';
+export const LAYER_ORDER: readonly LayerKey[] = ['hairBack', 'legs', 'shoes', 'top', 'skirt', 'head', 'hair', 'hat', 'face', 'arms', 'prop', 'accessories'];
+
+// One layer of one frame: a colour, or null where the layer leaves the pixel alone.
+export interface Layer {
+  key: LayerKey;
+  pixels: (string | null)[];
+}
+
 interface Canvas {
   colour: (string | null)[];
   // Ramp of the part that drew each pixel, so details can tell skin from cloth and hair.
   owner: (Shades | null)[];
+  layers: Layer[];
 }
+
+const write = (canvas: Canvas, i: number, colour: string, owner: Shades | null): void => {
+  canvas.colour[i] = colour;
+  canvas.owner[i] = owner;
+  const layer = canvas.layers[canvas.layers.length - 1];
+  if (layer) layer.pixels[i] = colour;
+};
+
+const begin = (canvas: Canvas, key: LayerKey): void => {
+  canvas.layers.push({ key, pixels: Array.from({ length: W * H }, () => null) });
+};
 
 const paint = (canvas: Canvas, part: Part, outline: Outline): void => {
   part.forEach((px, i) => {
@@ -132,16 +157,10 @@ const paint = (canvas: Canvas, part: Part, outline: Outline): void => {
     const neighbours = [x < W - 1 ? i + 1 : -1, x > 0 ? i - 1 : -1, i + W, i - W];
     neighbours.forEach((j) => {
       if (j < 0 || j >= W * H || part.has(j)) return;
-      if (outline === 'full' || canvas.colour[j] === null) {
-        canvas.colour[j] = px.ramp[0];
-        canvas.owner[j] = null;
-      }
+      if (outline === 'full' || canvas.colour[j] === null) write(canvas, j, px.ramp[0], null);
     });
   });
-  part.forEach((px, i) => {
-    canvas.colour[i] = px.ramp[px.step] ?? px.ramp[0];
-    canvas.owner[i] = px.ramp;
-  });
+  part.forEach((px, i) => write(canvas, i, px.ramp[px.step] ?? px.ramp[0], px.ramp));
 };
 
 // ---------- Body geometry ----------
@@ -591,7 +610,7 @@ const faceDetails = (look: Look, canvas: Canvas): void => {
   const set = (x: number, r: number, colour: string): void => {
     const i = cell(x, r);
     if (i === null || canvas.owner[i] !== look.skin) return;
-    canvas.colour[i] = colour;
+    write(canvas, i, colour, look.skin);
   };
   const lash = mix(look.hairColour[0], '#000000', 0.3);
   const irisDeep = mix(look.eyes, '#000000', 0.55);
@@ -601,7 +620,7 @@ const faceDetails = (look: Look, canvas: Canvas): void => {
       const i = cell(x, r);
       const above = cell(x, r - 1);
       if (i === null || above === null) continue;
-      if (canvas.owner[i] === look.skin && canvas.owner[above] === look.hairColour) canvas.colour[i] = look.skin[2];
+      if (canvas.owner[i] === look.skin && canvas.owner[above] === look.hairColour) write(canvas, i, look.skin[2], look.skin);
     }
   }
   // Brows, thick and expressive.
@@ -657,6 +676,87 @@ const inkLetters = (grid: Sprite): Record<string, Px> => {
   return out;
 };
 
+// One frame of a person as separate layers, bottom first. Drawing them in order gives
+// personPixels. A look editor can redraw one layer after changing only the fields it uses.
+export const personLayers = (
+  look: Look,
+  torso: TorsoKey,
+  legs: LegsKey,
+  flip: boolean,
+  overlays: readonly OverlayKey[],
+): Layer[] => {
+  const canvas: Canvas = {
+    colour: Array.from({ length: W * H }, () => null),
+    owner: Array.from({ length: W * H }, () => null),
+    layers: [],
+  };
+  const chest = CHEST[look.body];
+  const shoulder = chest[0] - 2;
+  const hair = hairLetters(look.hairColour);
+  const back = HAIR_BACK[look.hair];
+  begin(canvas, 'hairBack');
+  if (back && look.hat === 'none') paint(canvas, fromGrid(back[0], back[1], { ...hair, ...inkLetters(back[1]) }), 'outer');
+  begin(canvas, 'legs');
+  paint(canvas, lowerBody(look, legs, chest), 'full');
+  begin(canvas, 'shoes');
+  paint(canvas, shoes(look, legs, chest), 'outer');
+  begin(canvas, 'top');
+  paint(canvas, trunk(look, chest), 'full');
+  begin(canvas, 'skirt');
+  const dress = skirt(look, chest);
+  if (dress) paint(canvas, dress, 'outer');
+  begin(canvas, 'head');
+  paint(canvas, head(look), 'full');
+  begin(canvas, 'hair');
+  if (look.hat === 'none' || look.hat === 'bucket') {
+    const style: HairStyle = look.hat === 'bucket' && (look.hair === 'afro' || look.hair === 'buns') ? 'bob' : look.hair;
+    const [top, grid] = HAIR_FRONT[style];
+    paint(canvas, fromGrid(top, grid, hair), 'outer');
+  }
+  begin(canvas, 'hat');
+  if (look.hat !== 'none') {
+    const [top, grid] = HATS[look.hat];
+    paint(canvas, fromGrid(top, grid, hatLetters(look.hatColour)), 'full');
+  }
+  begin(canvas, 'face');
+  faceDetails(look, canvas);
+  begin(canvas, 'arms');
+  const pose = ARMS[torso];
+  paint(canvas, arm(look, pose.left, shoulder, false), 'full');
+  paint(canvas, arm(look, pose.right, shoulder, true), 'full');
+  begin(canvas, 'prop');
+  if (torso === 'shake') {
+    const grid = SHAKER.map((row) => '.'.repeat(W - shoulder - 3) + row);
+    paint(canvas, fromGrid(4, grid, inkLetters(grid)), 'full');
+  }
+  begin(canvas, 'accessories');
+  const drawOverlay = (o: OverlayKey): void => {
+    const [top, grid] = OVERLAYS[o];
+    fromGrid(top, grid, inkLetters(grid)).forEach((px, i) => write(canvas, i, px.ramp[3], null));
+  };
+  if (look.sunglasses && !overlays.includes('shades')) drawOverlay('shades');
+  overlays.forEach(drawOverlay);
+  if (!flip) return canvas.layers;
+  return canvas.layers.map((layer) => ({
+    key: layer.key,
+    pixels: layer.pixels.map((_, i) => {
+      const x = i % W;
+      return layer.pixels[i - x + (W - 1 - x)] ?? null;
+    }),
+  }));
+};
+
+// Draws layers in order into one frame, as a colour (or null for clear) per pixel, row by row.
+export const flatten = (layers: readonly Layer[]): (string | null)[] => {
+  const out: (string | null)[] = Array.from({ length: W * H }, () => null);
+  layers.forEach((layer) =>
+    layer.pixels.forEach((colour, i) => {
+      if (colour !== null) out[i] = colour;
+    }),
+  );
+  return out;
+};
+
 // One frame of a person, as a colour (or null for clear) per pixel, row by row.
 export const personPixels = (
   look: Look,
@@ -664,54 +764,7 @@ export const personPixels = (
   legs: LegsKey,
   flip: boolean,
   overlays: readonly OverlayKey[],
-): (string | null)[] => {
-  const canvas: Canvas = {
-    colour: Array.from({ length: W * H }, () => null),
-    owner: Array.from({ length: W * H }, () => null),
-  };
-  const chest = CHEST[look.body];
-  const shoulder = chest[0] - 2;
-  const hair = hairLetters(look.hairColour);
-  const back = HAIR_BACK[look.hair];
-  if (back && look.hat === 'none') paint(canvas, fromGrid(back[0], back[1], { ...hair, ...inkLetters(back[1]) }), 'outer');
-  paint(canvas, lowerBody(look, legs, chest), 'full');
-  paint(canvas, shoes(look, legs, chest), 'outer');
-  paint(canvas, trunk(look, chest), 'full');
-  const dress = skirt(look, chest);
-  if (dress) paint(canvas, dress, 'outer');
-  paint(canvas, head(look), 'full');
-  if (look.hat === 'none' || look.hat === 'bucket') {
-    const style: HairStyle = look.hat === 'bucket' && (look.hair === 'afro' || look.hair === 'buns') ? 'bob' : look.hair;
-    const [top, grid] = HAIR_FRONT[style];
-    paint(canvas, fromGrid(top, grid, hair), 'outer');
-  }
-  if (look.hat !== 'none') {
-    const [top, grid] = HATS[look.hat];
-    paint(canvas, fromGrid(top, grid, hatLetters(look.hatColour)), 'full');
-  }
-  faceDetails(look, canvas);
-  const pose = ARMS[torso];
-  paint(canvas, arm(look, pose.left, shoulder, false), 'full');
-  paint(canvas, arm(look, pose.right, shoulder, true), 'full');
-  if (torso === 'shake') {
-    const grid = SHAKER.map((row) => '.'.repeat(W - shoulder - 3) + row);
-    paint(canvas, fromGrid(4, grid, inkLetters(grid)), 'full');
-  }
-  const drawOverlay = (o: OverlayKey): void => {
-    const [top, grid] = OVERLAYS[o];
-    fromGrid(top, grid, inkLetters(grid)).forEach((px, i) => {
-      canvas.colour[i] = px.ramp[3];
-    });
-  };
-  if (look.sunglasses && !overlays.includes('shades')) drawOverlay('shades');
-  overlays.forEach(drawOverlay);
-  const colours = canvas.colour;
-  if (!flip) return colours;
-  return colours.map((_, i) => {
-    const x = i % W;
-    return colours[i - x + (W - 1 - x)] ?? null;
-  });
-};
+): (string | null)[] => flatten(personLayers(look, torso, legs, flip, overlays));
 
 // ---------- Looks ----------
 
@@ -817,3 +870,14 @@ export const STAFF = {
 // Staff outfits bought in the shop recolour the door and bar staff.
 export const dressed = (look: Look, topColour: Shades | null, level: number): Look =>
   topColour ? { ...look, key: `${look.key}-outfit${level}`, topColour } : look;
+
+// Each owner class's signature look, for the class pick and a later look editor.
+export const CLASS_LOOKS = {
+  promoter: staff('promoter', { skin: skin(3), hair: 'bob', hairColour: hairOf(6), top: 'jacket', topColour: CLOTH.purple, bottom: 'cargo', bottomColour: CLOTH.black, shoes: SHOE_COLOURS[0] ?? CLOTH.white }),
+  dj: staff('dj', { skin: skin(4), hair: 'braids', hairColour: hairOf(7), top: 'tee', topColour: CLOTH.black, print: PALETTE.lime, bottom: 'cargo', bottomColour: CLOTH.olive, shoes: SHOE_COLOURS[4] ?? CLOTH.white }),
+  bouncer: staff('bouncer', { body: 'broad', skin: skin(5), hair: 'buzz', top: 'jacket', topColour: CLOTH.black, bottom: 'trousers', bottomColour: CLOTH.charcoal, sunglasses: true }),
+  bartender: staff('bartender', { skin: skin(2), hair: 'curtains', hairColour: hairOf(2), top: 'shirt', topColour: CLOTH.white, vest: true, bottom: 'trousers', bottomColour: CLOTH.black }),
+  trustfund: staff('trustfund', { body: 'slim', skin: skin(0), hair: 'long', hairColour: hairOf(4), top: 'slip', topColour: CLOTH.black, bottom: 'dress', shoes: SHOE_COLOURS[3] ?? CLOTH.white }),
+  raver: staff('raver', { body: 'slim', skin: skin(1), hair: 'buns', hairColour: hairOf(7), top: 'mesh', topColour: CLOTH.black, harness: true, bottom: 'cargo', bottomColour: CLOTH.white, shoes: SHOE_COLOURS[4] ?? CLOTH.white }),
+  influencer: staff('influencer', { skin: skin(3), hair: 'long', hairColour: hairOf(8), top: 'crop', topColour: CLOTH.pink, print: PALETTE.white, bottom: 'skirt', bottomColour: CLOTH.silver, shoes: SHOE_COLOURS[0] ?? CLOTH.white, sunglasses: true }),
+} as const satisfies Record<ClassId, Look>;
