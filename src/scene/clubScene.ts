@@ -46,8 +46,9 @@ export interface SceneState {
   risk: number;
   shutDown: boolean;
   reaction: Reaction | null;
-  // 'open': the night is on. 'closed': 3 am, house lights up, everyone gone.
-  phase: 'open' | 'closed';
+  // 'open': the night is on. 'closed': 3 am, house lights up, everyone gone. 'home': between
+  // nights, the club shut, no staff on, a cleaner sweeping the floor.
+  phase: 'open' | 'closed' | 'home';
   // 'live' animates; 'still' draws one frame.
   motion: 'live' | 'still';
   // The player's own character, at the front of the floor, and their crew around the room.
@@ -99,6 +100,17 @@ const SAY_SECONDS = 3.2;
 // Gap kept between a bubble and the HUD, tonight's music and the booking note over the scene.
 const SAY_CLEARANCE = 4;
 const BEAT_SECONDS = 0.5;
+// Between nights the cleaner sweeps a slow lap of the floor, clear of the owner and crew spots.
+// With Reduce Motion they stand still with the broom at CLEANER_STILL.
+const CLEANER_ROUTE: readonly { x: number; y: number }[] = [
+  { x: 56, y: 172 },
+  { x: 124, y: 172 },
+  { x: 132, y: 196 },
+  { x: 48, y: 196 },
+];
+const CLEANER_STILL = { x: 104, y: 184 } as const;
+const CLEANER_SPEED = 9;
+const SWEEP_SECONDS = 0.45;
 const WALK_SPEED = 34;
 const EXIT_SPEED = 48;
 const FRAME_MS = 1000 / 30;
@@ -168,14 +180,14 @@ const spotsFor = (levels: UpgradeLevels): readonly Point[] => [
 
 // Dancers follow the head count, not the share of capacity, so a bigger floor shows more people.
 const dancerTarget = (state: SceneState): number => {
-  if (state.shutDown || state.phase === 'closed') return 0;
+  if (state.shutDown || state.phase !== 'open') return 0;
   if (state.crowd <= 0) return 0;
   const max = MAX_DANCERS + FLOOR_SPOTS.slice(0, levelOf(state.upgrades, 'floor')).flat().length;
   return Math.min(max, Math.max(1, Math.round((state.crowd / TUNING.capacity) * 14)));
 };
 
 const queueTarget = (state: SceneState): number => {
-  if (state.shutDown || state.phase === 'closed') return 0;
+  if (state.shutDown || state.phase !== 'open') return 0;
   if (state.reaction === 'packed') return MAX_QUEUE;
   // Promoters keep a longer queue outside.
   const promoted = levelOf(state.upgrades, 'promoters') > 0 ? 2 : 0;
@@ -186,6 +198,7 @@ const queueTarget = (state: SceneState): number => {
 const describe = (state: SceneState, dancers: number): string => {
   if (state.shutDown) return 'Pixel view of the club: police at the door, lights off, the crowd filing out.';
   if (state.phase === 'closed') return 'Pixel view of the club at closing: house lights up, floor empty.';
+  if (state.phase === 'home') return 'Pixel view of the club, closed: lights down, a cleaner sweeping the empty floor.';
   const parts = [`${dancers} dancer${dancers === 1 ? '' : 's'} on the floor`];
   if (state.reaction === 'dj-missing') parts.push('the DJ booth is empty');
   if (state.reaction === 'fight') parts.push('a scuffle on the dance floor');
@@ -222,6 +235,24 @@ const personFrame = (look: Look, pose: Pose, overlays: readonly OverlayKey[]): H
   });
   spriteCache.set(key, canvas);
   return canvas;
+};
+
+// Where the cleaner is at time t on their lap, and whether they face left.
+const cleanerAt = (t: number): { x: number; y: number; flip: boolean } => {
+  const legs = CLEANER_ROUTE.map((from, i) => {
+    const to = CLEANER_ROUTE[(i + 1) % CLEANER_ROUTE.length] ?? from;
+    return { from, to, length: Math.hypot(to.x - from.x, to.y - from.y) };
+  });
+  const lap = legs.reduce((sum, leg) => sum + leg.length, 0);
+  let along = (t * CLEANER_SPEED) % lap;
+  for (const leg of legs) {
+    if (along <= leg.length) {
+      const k = leg.length === 0 ? 0 : along / leg.length;
+      return { x: leg.from.x + (leg.to.x - leg.from.x) * k, y: leg.from.y + (leg.to.y - leg.from.y) * k, flip: leg.to.x < leg.from.x };
+    }
+    along -= leg.length;
+  }
+  return { ...CLEANER_STILL, flip: false };
 };
 
 export const createClubScene = (): ClubScene => {
@@ -799,7 +830,9 @@ export const createClubScene = (): ClubScene => {
     const beatFloat = t / BEAT_SECONDS;
     const beat = Math.floor(beatFloat);
     const beatPhase = beatFloat - beat;
-    const closed = state.phase === 'closed';
+    // At home the club is shut as at closing, and the staff have gone home too.
+    const home = state.phase === 'home';
+    const closed = state.phase !== 'open';
     const shut = state.shutDown;
     const djHere = state.reaction !== 'dj-missing' && !closed;
     const musicOn = djHere && !shut && !closed;
@@ -817,7 +850,14 @@ export const createClubScene = (): ClubScene => {
     const ledBand = musicOn && lv('strobe') >= 1 ? Math.min(3, band + 1) : band;
 
     ctx.drawImage(backLayer, 0, 0);
-    if (lv('rooftop') >= 1) drawFestoon(t, !shut);
+    // The doorway is a gap in the still layers, so paint it every frame or it keeps old pixels:
+    // full of light when the club is open, a shut door between nights.
+    px(LAYOUT.doorLeft, LAYOUT.ledgeTop, LAYOUT.doorRight - LAYOUT.doorLeft, LAYOUT.ledgeBottom - LAYOUT.ledgeTop, home ? PALETTE.woodDark : PALETTE.white);
+    if (home) {
+      px(LAYOUT.doorLeft, LAYOUT.ledgeTop, LAYOUT.doorRight - LAYOUT.doorLeft, 1, PALETTE.wood);
+      px(LAYOUT.doorX + 4, LAYOUT.ledgeTop + 3, 2, 2, PALETTE.brass);
+    }
+    if (lv('rooftop') >= 1) drawFestoon(t, !shut && !home);
     if (ledWall) drawLedWall(beat, beatPhase, musicOn, ledBand, d);
     drawSpeakerCones(beatPhase, musicOn);
     if (djHere) {
@@ -828,7 +868,9 @@ export const createClubScene = (): ClubScene => {
     // The bartender shakes cocktails on the beat, and wipes down slowly once the music stops.
     const shaking = musicOn ? beat % 4 < 2 : !shut && Math.floor(t / 1.5) % 2 === 0;
     const bartenderPose: Pose = { torso: shaking ? (musicOn ? 'shake' : 'point') : 'idle', legs: 'stand', flip: !musicOn && shaking, bob: 0 };
-    if (lv('bar') >= 2) {
+    if (home) {
+      // Nobody behind the bar between nights.
+    } else if (lv('bar') >= 2) {
       // Bar level 2: a second bartender, shaking on the off beat.
       const [firstX = LAYOUT.bartenderX, secondX = LAYOUT.bartenderX] = U.bartenderXs;
       person(dressed(STAFF.bartender, outfit), bartenderPose, firstX, LAYOUT.counterTop + 12);
@@ -851,9 +893,10 @@ export const createClubScene = (): ClubScene => {
 
     // Room lighting. With a lighting rig: dim at low credibility, the rig doing the work. Without
     // one: plain house lights, the same all night. Darker when the music stops, lights up at closing.
-    if (closed && !shut) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.houseLight, 0.14);
+    // Between nights: dim, with only the plain house lights on.
+    if (closed && !shut) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.houseLight, home ? 0.06 : 0.14);
     const lit = rig ? ([0.34, 0.22, 0.12, 0.04][band] ?? 0) : 0.18;
-    const interiorDark = shut ? 0.62 : closed ? 0 : !djHere ? 0.42 : lit;
+    const interiorDark = shut ? 0.62 : home ? 0.3 : closed ? 0 : !djHere ? 0.42 : lit;
     if (interiorDark > 0) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.ink, interiorDark);
     if (!rig && lv('rooftop') < 1) drawHouseLights(!shut);
 
@@ -871,7 +914,7 @@ export const createClubScene = (): ClubScene => {
 
     // Door light spilling onto the footpath.
     ctx.globalCompositeOperation = 'lighter';
-    wash(LAYOUT.doorLeft, LAYOUT.ledgeTop, LAYOUT.doorRight - LAYOUT.doorLeft, LAYOUT.kerbY - LAYOUT.ledgeTop, PALETTE.doorGlow, shut ? 0.05 : 0.13);
+    wash(LAYOUT.doorLeft, LAYOUT.ledgeTop, LAYOUT.doorRight - LAYOUT.doorLeft, LAYOUT.kerbY - LAYOUT.ledgeTop, PALETTE.doorGlow, shut || home ? 0.05 : 0.13);
     ctx.globalCompositeOperation = 'source-over';
 
     // Everyone, back to front, so a full floor still reads as separate people.
@@ -903,7 +946,9 @@ export const createClubScene = (): ClubScene => {
     crowd.push({
       y: LAYOUT.streetFeetY,
       paint: () => {
-        if (lv('door') >= 3) drawScanner(t);
+        // The ticket scanner's light holds still while the club is shut.
+        if (lv('door') >= 3) drawScanner(home ? 0 : t);
+        if (home) return;
         person(dressed(STAFF.bouncer, outfit), { torso: 'crossed', legs: 'stand', flip: false, bob: 0 }, LAYOUT.bouncerX, LAYOUT.streetFeetY, ['shades']);
         // Door staff: a second bouncer, then a host who waves people in.
         if (lv('door') >= 1)
@@ -937,7 +982,7 @@ export const createClubScene = (): ClubScene => {
         paint: () => {
           const move = CLASS_MOVES[figure.classId];
           const phase = (t + k * 3.7) % MOVE_CYCLE;
-          const performing = !reducedMotion.matches && !closed && phase < MOVE_SECONDS;
+          const performing = !reducedMotion.matches && state.phase !== 'closed' && phase < MOVE_SECONDS;
           const base = performing ? moveFrame(figure.classId, (phase * 1000) % loopLength(figure.classId)) : move.still;
           const bob = !performing && musicOn && !reducedMotion.matches && beatPhase < 0.25 ? 1 : base.bob;
           person(figure.look, { ...base, flip: base.flip !== p.flip, bob }, p.x, p.y);
@@ -949,6 +994,25 @@ export const createClubScene = (): ClubScene => {
         },
       });
     });
+    if (home) {
+      const still = reducedMotion.matches;
+      const at = still ? { ...CLEANER_STILL, flip: false } : cleanerAt(t);
+      const stroke = !still && Math.floor(t / SWEEP_SECONDS) % 2 === 0;
+      crowd.push({
+        y: at.y,
+        paint: () => {
+          person(STAFF.cleaner, { torso: stroke ? 'sweep' : 'sweepIn', legs: stroke ? 'step' : 'stand', flip: at.flip, bob: 0, prop: stroke ? 'broom' : 'broomIn' }, at.x, at.y);
+          // A puff of dust off the end of the broom on each push.
+          if (!stroke) return;
+          const ahead = at.flip ? -1 : 1;
+          ctx.globalAlpha = 0.6;
+          px(at.x + ahead * 11, at.y - 2, 1, 1, PALETTE.grey);
+          px(at.x + ahead * 13, at.y - 3, 1, 1, PALETTE.grey);
+          px(at.x + ahead * 12, at.y - 5, 1, 1, PALETTE.darkGrey);
+          ctx.globalAlpha = 1;
+        },
+      });
+    }
     if (lv('security') >= 1 && !closed) {
       crowd.push({
         y: U.securityY,
@@ -983,7 +1047,7 @@ export const createClubScene = (): ClubScene => {
     const speaker = placed.length > 0 ? placed[cycle % placed.length] : undefined;
     const slot = canvas.parentElement;
     // Not on the shrunken scene of the shop and pre-night screens, where the text would dwarf it.
-    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown && (slot?.dataset.fit ?? 'cover') === 'cover';
+    const live = state.motion === 'live' && state.phase !== 'closed' && !state.shutDown && (slot?.dataset.fit ?? 'cover') === 'cover';
     if (!speaker || !slot || !live || into < SAY_START || into >= SAY_START + SAY_SECONDS) {
       if (!bubble.hidden) bubble.hidden = true;
       bubbleKey = '';
@@ -1115,9 +1179,12 @@ export const createClubScene = (): ClubScene => {
       refresh();
     },
     update: (next) => {
+      // Between nights the floor is already empty, rather than the last of the crowd filing out, and
+      // leaving it the crowd is back in place, as on the screens that show the club running.
+      const leavingHome = state.phase === 'home' && next.phase !== 'home';
       state = next;
       refreshLayers(next.upgrades, next.decor);
-      syncDancers(next.motion === 'still');
+      syncDancers(next.motion === 'still' || next.phase === 'home' || leavingHome);
       canvas.setAttribute('aria-label', describe(next, dancers.filter((d) => !d.leaving).length));
       refresh();
     },

@@ -539,6 +539,22 @@ const nightScene = (night: Night, reaction: SceneState['reaction'], phase: Scene
   motion: 'live',
 });
 
+// The player's club outside a night, with the crowd it would draw.
+const clubAtRest = (): SceneState => ({
+  upgrades: progress.upgrades,
+  decor: progress.decor,
+  player: ownerFigure(progress),
+  crew: crewFigures(progress),
+  crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
+  capacity: clubNumbers(progress.upgrades).capacity,
+  credibility: progress.credibility,
+  risk: 0,
+  shutDown: false,
+  reaction: null,
+  phase: 'open',
+  motion: 'live',
+});
+
 const sceneFor = (current: Screen): SceneState => {
   // A new game's decor step shows the bare club the player is about to open, with them in it.
   if (current.kind === 'create' && current.flow.step === 'decor' && current.flow.purpose === 'new') {
@@ -558,7 +574,9 @@ const sceneFor = (current: Screen): SceneState => {
     };
   }
   switch (current.kind) {
+    // Between nights the club is shut: no crowd or staff, lights down, a cleaner sweeping.
     case 'start':
+      return { ...clubAtRest(), phase: 'home' };
     case 'prenight':
     case 'upgrades':
     case 'staff':
@@ -568,18 +586,8 @@ const sceneFor = (current: Screen): SceneState => {
     case 'create':
     case 'decor':
       return {
-        upgrades: progress.upgrades,
+        ...clubAtRest(),
         decor: current.kind === 'decor' ? current.choice : current.kind === 'create' ? current.flow.decor : progress.decor,
-        player: ownerFigure(progress),
-        crew: crewFigures(progress),
-        crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
-        capacity: clubNumbers(progress.upgrades).capacity,
-        credibility: progress.credibility,
-        risk: 0,
-        shutDown: false,
-        reaction: null,
-        phase: 'open',
-        motion: 'live',
       };
     case 'visit': {
       const club = current.club.progress;

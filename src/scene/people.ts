@@ -40,7 +40,9 @@ export type TorsoKey =
   | 'ear'
   | 'selfie'
   | 'photo'
-  | 'wave';
+  | 'wave'
+  | 'sweep'
+  | 'sweepIn';
 export type LegsKey = 'stand' | 'bend' | 'step' | 'run' | 'heels' | 'toes';
 
 // One frame of a person: arms, legs, a mirror, rows to drop the whole person (a bounce), an
@@ -381,6 +383,32 @@ const ARMS: Readonly<Record<TorsoKey, ArmPose>> = {
       [-2, 11],
       [-2, 7],
       [0, 3],
+    ],
+  },
+  // Both hands on a broom handle at the right hip, the top hand across the body. sweepIn holds it
+  // as the bristles swing back in across the feet.
+  sweep: {
+    left: [
+      [0, 14],
+      [2, 16],
+      [14, 15, 'abs'],
+    ],
+    right: [
+      [0, 14],
+      [0, 18],
+      [3, 20, 'abs'],
+    ],
+  },
+  sweepIn: {
+    left: [
+      [0, 14],
+      [2, 16],
+      [15, 15, 'abs'],
+    ],
+    right: [
+      [0, 14],
+      [0, 18],
+      [4, 20, 'abs'],
     ],
   },
 };
@@ -1135,6 +1163,8 @@ export const STAFF = {
   security: staff('security', { body: 'broad', skin: skin(2), hair: 'buzz', top: 'jacket', topColour: CLOTH.charcoal, hat: 'beanie', hatColour: CLOTH.black }),
   vip1: staff('vip1', { body: 'slim', skin: skin(1), hair: 'long', hairColour: hairOf(3), top: 'slip', topColour: CLOTH.gold, bottom: 'dress', shoes: SHOE_COLOURS[3] ?? CLOTH.white }),
   vip2: staff('vip2', { skin: skin(5), hair: 'afro', hairColour: hairOf(0), top: 'shirt', topColour: CLOTH.black, sunglasses: true }),
+  // Sweeps the empty club between nights, in plain work clothes.
+  cleaner: staff('cleaner', { skin: skin(4), hair: 'bob', hairColour: hairOf(1), hat: 'beanie', hatColour: CLOTH.olive, top: 'tee', topColour: CLOTH.charcoal, bottom: 'cargo', bottomColour: CLOTH.khaki, footwear: 'boot', shoes: SHOE_COLOURS[1] ?? CLOTH.black }),
 } as const satisfies Record<string, Look>;
 
 // Staff outfits bought in the shop recolour the door and bar staff.
