@@ -1,5 +1,7 @@
 import { isClassId } from './data/classes';
 import { TUNING } from './data/moments';
+import { DEFAULT_DOOR, isDoorPolicyId } from './data/doorPolicies';
+import type { DoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import type { StyleId } from './data/styles';
 import { cleanLevels } from './data/upgrades';
@@ -20,6 +22,7 @@ export interface Progress {
   lastStyle: StyleId;
   lastSecondStyle: StyleId | null;
   lastDj: string;
+  lastDoor: DoorPolicyId;
   // Nights each resident has played here (they grow with each gig).
   residentGigs: Readonly<Record<string, number>>;
   // The weekly club night's style and how many club nights have run in it.
@@ -53,6 +56,7 @@ export const defaultProgress = (): Progress => ({
   lastStyle: 'house',
   lastSecondStyle: null,
   lastDj: 'playlist',
+  lastDoor: DEFAULT_DOOR,
   residentGigs: {},
   clubNight: null,
   rpg: null,
@@ -116,6 +120,7 @@ const parseProgress = (value: unknown): Progress | null => {
     lastStyle: isStyleId(v.lastStyle) ? v.lastStyle : 'house',
     lastSecondStyle: isStyleId(v.lastSecondStyle) ? v.lastSecondStyle : null,
     lastDj: typeof v.lastDj === 'string' ? v.lastDj : 'playlist',
+    lastDoor: isDoorPolicyId(v.lastDoor) ? v.lastDoor : DEFAULT_DOOR,
     residentGigs: parseGigs(v.residentGigs),
     clubNight: parseClubNight(v.clubNight),
     rpg,
