@@ -3,11 +3,8 @@
 // the code; see TRADEMARKS.md.
 
 import {
-  BEAM_COLOURS,
-  BOTTLE_COLOURS,
   DANCE_SPOTS,
   FLOOR_SPOTS,
-  INK,
   LAYOUT,
   MAX_DANCERS,
   MAX_QUEUE,
@@ -23,7 +20,10 @@ import {
   TILE_RAMPS,
   UPGRADE_LAYOUT,
 } from './sprites';
-import type { Look, OverlayKey, Ramp, Sprite } from './sprites';
+import type { Look, OverlayKey, Ramp } from './sprites';
+import { decorById } from './decor';
+import type { Decor, DecorId } from './decor';
+import { PENDANT_XS, PENDANT_Y, TILES, dithered, drawBack, drawFronts, inkResolver, paintGrid, pick } from './room';
 import { STAFF, dressed as dressedIn, lookFor, poseKey, posePixels } from './people';
 import type { Pose } from './people';
 import { CLASS_MOVES, loopLength, moveFrame } from './classMoves';
@@ -38,6 +38,8 @@ export type Reaction = 'dj-missing' | 'fight' | 'flicker' | 'police' | 'packed';
 export interface SceneState {
   // Add-on levels, so the club shows what the player has bought.
   upgrades: UpgradeLevels;
+  // The club's decor style: room colours, and how the add-ons are drawn.
+  decor: DecorId;
   crowd: number;
   capacity: number;
   credibility: number;
@@ -72,6 +74,9 @@ export const reactionFor = (momentId: string | undefined): Reaction | null =>
   momentId === undefined ? null : (MOMENT_REACTIONS[momentId] ?? null);
 
 export const POLICE_RISK = 70;
+
+// The part of the scene the decor picker shows.
+const ROOM_VIEW = { top: 26, height: 140 } as const;
 
 // Where the player and up to three crew stand: at the front of the room, where the signs over the
 // top of the scene never cover them.
@@ -150,12 +155,6 @@ const placeFigures = (state: SceneState): Placed[] => {
 
 const doorCrew = (state: SceneState): number => placeFigures(state).filter((p) => p.y === LAYOUT.streetFeetY).length;
 
-const pick = <T>(items: readonly T[], n: number): T => {
-  const item = items[((n % items.length) + items.length) % items.length];
-  if (item === undefined) throw new Error('Cannot pick from an empty list');
-  return item;
-};
-
 // Staff outfits bought in the shop recolour the door and bar staff.
 const dressed = (look: Look, level: number): Look => dressedIn(look, OUTFIT_TOPS[level] ?? null, level);
 
@@ -194,45 +193,6 @@ const describe = (state: SceneState, dancers: number): string => {
   return `Pixel view of the club: ${parts.join(', ')}.`;
 };
 
-// 4 x 4 ordered dither, for smooth gradients in a small palette.
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5] as const;
-const dithered = (x: number, y: number, level: number): boolean => (BAYER[(y % 4) * 4 + (x % 4)] ?? 0) < level * 16;
-
-// Scanline spans of the floor tiles, worked out once.
-interface Span {
-  x: number;
-  y: number;
-  w: number;
-}
-interface Tile {
-  col: number;
-  row: number;
-  spans: Span[];
-}
-
-const floorHalfWidth = (y: number): number =>
-  (LAYOUT.floorHalfWidth * (y - LAYOUT.vanishY)) / (LAYOUT.floorBottom - LAYOUT.vanishY);
-
-const TILES: readonly Tile[] = (() => {
-  const tiles: Tile[] = [];
-  const rows = LAYOUT.floorRows;
-  for (let row = 0; row < rows.length - 1; row += 1) {
-    const top = rows[row] ?? 0;
-    const bottom = (rows[row + 1] ?? top) - 1;
-    for (let col = 0; col < LAYOUT.floorCols; col += 1) {
-      const spans: Span[] = [];
-      for (let y = top; y < bottom; y += 1) {
-        const half = floorHalfWidth(y);
-        const left = Math.round(SCENE_WIDTH / 2 - half + (col * 2 * half) / LAYOUT.floorCols);
-        const right = Math.round(SCENE_WIDTH / 2 - half + ((col + 1) * 2 * half) / LAYOUT.floorCols) - 1;
-        spans.push({ x: left, y, w: right - left });
-      }
-      tiles.push({ col, row, spans });
-    }
-  }
-  return tiles;
-})();
-
 export interface ClubScene {
   mount: (slot: HTMLElement) => void;
   update: (state: SceneState) => void;
@@ -246,19 +206,6 @@ const makeCanvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   if (!context) throw new Error('Canvas 2D is not available');
   context.imageSmoothingEnabled = false;
   return [canvas, context];
-};
-
-type Resolver = (char: string) => string | null;
-
-const paintGrid = (g: CanvasRenderingContext2D, grid: Sprite, x: number, y: number, resolve: Resolver, flip = false): void => {
-  grid.forEach((row, r) => {
-    for (let c = 0; c < row.length; c += 1) {
-      const colour = resolve(row.charAt(flip ? row.length - 1 - c : c));
-      if (colour === null) continue;
-      g.fillStyle = colour;
-      g.fillRect(x + c, y + r, 1, 1);
-    }
-  });
 };
 
 // Each person frame is built once per look and pose, then copied.
@@ -291,6 +238,7 @@ export const createClubScene = (): ClubScene => {
   let bubbleKey = '';
   let state: SceneState = {
     upgrades: {},
+    decor: 'neon',
     crowd: 0,
     capacity: 1,
     credibility: 0,
@@ -319,283 +267,20 @@ export const createClubScene = (): ClubScene => {
     ctx.globalAlpha = 1;
   };
 
-  const inkResolver: Resolver = (char) => {
-    const key = INK[char];
-    return key === undefined ? null : PALETTE[key];
-  };
-
-  // ---------- Still layers, drawn once ----------
-
-  const ditherFill = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ramp: readonly string[]): void => {
-    for (let row = 0; row < h; row += 1) {
-      const pos = (row / Math.max(1, h - 1)) * (ramp.length - 1);
-      const step = Math.min(ramp.length - 2, Math.floor(pos));
-      const level = pos - step;
-      const a = ramp[step] ?? PALETTE.ink;
-      const b = ramp[step + 1] ?? a;
-      for (let col = 0; col < w; col += 1) px(x + col, y + row, 1, 1, dithered(x + col, y + row, level) ? b : a, g);
-    }
-  };
-
-  const drawBack = (g: CanvasRenderingContext2D, levels: UpgradeLevels): void => {
-    const L = LAYOUT;
-    const U = UPGRADE_LAYOUT;
-    const lv = (id: string): number => levelOf(levels, id);
-    // Ceiling and back wall: a dithered gradient from dark to lit near the floor.
-    // With the rooftop terrace, the ceiling opens to a night sky with stars.
-    if (lv('rooftop') >= 1) {
-      ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.policeDark, PALETTE.ink]);
-      for (let i = 0; i < 14; i += 1) px((i * 53 + 7) % SCENE_WIDTH, (i * 17 + 3) % (L.truss - 10), 1, 1, PALETTE.white, g);
-    } else {
-      ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.ink, PALETTE.ceiling]);
-    }
-    ditherFill(g, 0, L.truss, SCENE_WIDTH, L.wainscot - L.truss, [PALETTE.ceiling, PALETTE.wallDark, PALETTE.wall, PALETTE.wallMid]);
-    for (let x = 30; x < SCENE_WIDTH; x += 30) {
-      px(x, L.truss + 4, 1, L.wainscot - L.truss - 4, PALETTE.wallDark, g);
-      px(x + 1, L.truss + 4, 1, L.wainscot - L.truss - 4, PALETTE.wallMid, g);
-    }
-    px(0, L.wainscot, SCENE_WIDTH, 1, PALETTE.wallLight, g);
-    px(0, L.wainscot + 1, SCENE_WIDTH, L.backWallBottom - L.wainscot - 1, PALETTE.wallDark, g);
-    for (let x = 4; x < SCENE_WIDTH; x += 10) px(x, L.wainscot + 2, 1, L.backWallBottom - L.wainscot - 3, PALETTE.wall, g);
-
-    // Lighting truss with lamp housings.
-    px(0, L.truss - 3, SCENE_WIDTH, 1, PALETTE.trussLight, g);
-    px(0, L.truss - 2, SCENE_WIDTH, 2, PALETTE.truss, g);
-    for (let x = 2; x < SCENE_WIDTH; x += 8) {
-      px(x, L.truss - 8, 1, 5, PALETTE.truss, g);
-      px(x + 4, L.truss - 8, 1, 5, PALETTE.truss, g);
-    }
-    px(0, L.truss - 9, SCENE_WIDTH, 1, PALETTE.trussLight, g);
-    [...L.lampXs, ...(lv('lighting') >= 1 ? U.extraLampXs : [])].forEach((x) => {
-      px(x - 3, L.lampY - 4, 7, 5, PALETTE.speaker, g);
-      px(x - 2, L.lampY - 4, 5, 1, PALETTE.darkGrey, g);
-    });
-    // Sound level 2: speakers hung from the truss, curving in at the bottom.
-    if (lv('sound') >= 2) {
-      const boxes = lv('sound') >= 3 ? 6 : 4;
-      U.lineArrayXs.forEach((ax) => {
-        px(ax + 4, L.truss, 1, U.lineArrayTop - L.truss, PALETTE.darkGrey, g);
-        for (let i = 0; i < boxes; i += 1) {
-          const lean = Math.floor((i * i) / 8) * (ax < SCENE_WIDTH / 2 ? 1 : -1);
-          const by = U.lineArrayTop + i * 5;
-          px(ax + lean, by, 10, 4, PALETTE.speaker, g);
-          px(ax + lean, by, 10, 1, PALETTE.speakerEdge, g);
-          px(ax + lean + 2, by + 2, 6, 1, PALETTE.cone, g);
-        }
-      });
-    }
-
-    // Room floor around the dance floor.
-    ditherFill(g, 0, L.backWallBottom, SCENE_WIDTH, L.ledgeTop - L.backWallBottom, [PALETTE.floorDark, PALETTE.floor, PALETTE.floorLight]);
-    px(0, L.backWallBottom, SCENE_WIDTH, 1, PALETTE.outline, g);
-    for (let i = 0; i <= 12; i += 1) {
-      // Floorboards converge on the same point as the tiles.
-      const bottomX = (i * SCENE_WIDTH) / 12;
-      for (let y = L.backWallBottom + 1; y < L.ledgeTop; y += 1) {
-        const t = (y - L.vanishY) / (L.ledgeTop - L.vanishY);
-        px(SCENE_WIDTH / 2 + (bottomX - SCENE_WIDTH / 2) * t, y, 1, 1, PALETTE.floorDark, g);
-      }
-    }
-    // Unlit dance floor tiles, with a rim.
-    TILES.forEach((tile) => {
-      tile.spans.forEach((s, i) => px(s.x, s.y, s.w, 1, i === 0 ? PALETTE.tileEdge : i === tile.spans.length - 1 ? PALETTE.tileShade : PALETTE.tileOff, g));
-    });
-
-    // Bar: mirror and shelves of bottles. Bar level 3 backlights the mirror.
-    ditherFill(
-      g,
-      L.barLeft,
-      84,
-      L.barRight - L.barLeft,
-      30,
-      lv('bar') >= 3 ? [PALETTE.amberDark, PALETTE.amber, PALETTE.amberDark] : [PALETTE.wallMid, PALETTE.wallLight],
-    );
-    px(L.barLeft, 83, L.barRight - L.barLeft, 1, PALETTE.brassDark, g);
-    L.shelfYs.forEach((sy, s) => {
-      for (let x = L.barLeft + 3, i = 0; x < L.barRight - 3; x += 5, i += 1) {
-        const colour = pick(BOTTLE_COLOURS, i * 5 + s * 3 + 1);
-        const tall = (i + s) % 3 !== 0;
-        const bottle = tall ? SPRITES.bottle : SPRITES.bottle.slice(2);
-        paintGrid(g, bottle, x, sy - bottle.length, (c) => (c === 'B' ? colour : c === 'b' ? PALETTE.outline : inkResolver(c)));
-      }
-      px(L.barLeft, sy, L.barRight - L.barLeft, 2, PALETTE.woodLight, g);
-      px(L.barLeft, sy + 2, L.barRight - L.barLeft, 1, PALETTE.woodDark, g);
-    });
-
-    // Speaker stacks either side of the booth.
-    [L.speakerLeftX, L.speakerRightX].forEach((sx) => {
-      px(sx, L.speakerTop, L.speakerWidth, L.boothBottom - L.speakerTop, PALETTE.speaker, g);
-      px(sx, L.speakerTop, L.speakerWidth, 1, PALETTE.speakerEdge, g);
-      px(sx, L.speakerTop + 30, L.speakerWidth, 1, PALETTE.speakerEdge, g);
-      px(sx, L.speakerTop, 1, L.boothBottom - L.speakerTop, PALETTE.speakerEdge, g);
-    });
-
-    // LED wall frame behind the DJ.
-    px(L.ledLeft - 1, L.ledTop - 1, L.ledRight - L.ledLeft + 2, L.ledBottom - L.ledTop + 2, PALETTE.outline, g);
-
-    // Lounge, back right: velvet sofa and a low table.
-    const lx = L.loungeLeft;
-    px(lx + 2, 104, 42, 12, PALETTE.velvet, g);
-    px(lx + 2, 104, 42, 1, PALETTE.velvetLight, g);
-    for (let x = lx + 6; x < lx + 44; x += 8) px(x, 106, 1, 9, PALETTE.pinkDark, g);
-    px(lx, 112, 46, 12, PALETTE.velvetLight, g);
-    px(lx, 112, 46, 1, PALETTE.pinkLight, g);
-    px(lx, 122, 46, 2, PALETTE.pinkDark, g);
-    px(lx + 14, 126, 18, 4, PALETTE.woodLight, g);
-    px(lx + 14, 130, 18, 1, PALETTE.woodDark, g);
-    px(lx + 16, 131, 2, 5, PALETTE.woodDark, g);
-    px(lx + 28, 131, 2, 5, PALETTE.woodDark, g);
-    px(lx + 18, 123, 2, 3, PALETTE.cyan, g);
-    px(lx + 25, 122, 2, 4, PALETTE.amber, g);
-    // VIP level 3: gold trim and a champagne bucket.
-    if (lv('vip') >= 3) {
-      px(lx + 2, 104, 42, 1, PALETTE.gold, g);
-      px(lx, 112, 46, 1, PALETTE.gold, g);
-      px(lx + 20, 121, 6, 5, PALETTE.grey, g);
-      px(lx + 20, 121, 6, 1, PALETTE.white, g);
-      px(lx + 21, 118, 1, 3, PALETTE.limeDark, g);
-      px(lx + 24, 117, 1, 4, PALETTE.limeDark, g);
-    }
-    // VIP level 1: brass posts and a velvet rope in front of the lounge.
-    if (lv('vip') >= 1) {
-      [U.vipRopeLeft, U.vipRopeRight].forEach((x) => {
-        px(x, U.vipRopeY - 10, 2, 10, PALETTE.brass, g);
-        px(x - 1, U.vipRopeY - 11, 4, 2, PALETTE.gold, g);
-        px(x - 1, U.vipRopeY, 4, 1, PALETTE.brassDark, g);
-      });
-      for (let x = U.vipRopeLeft + 2; x < U.vipRopeRight; x += 1) {
-        const t = (x - U.vipRopeLeft) / (U.vipRopeRight - U.vipRopeLeft);
-        const sag = Math.round(Math.sin(t * Math.PI) * 3);
-        px(x, U.vipRopeY - 8 + sag, 1, 2, PALETTE.velvetLight, g);
-      }
-    }
-
-    // Air conditioning units high on the back wall.
-    if (lv('aircon') >= 1) U.airconSpots.forEach((spot) => paintGrid(g, SPRITES.aircon, spot.x, spot.y, inkResolver));
-    // Free water station by the bar.
-    if (lv('water') >= 1) paintGrid(g, SPRITES.cooler, U.coolerX, U.coolerY, inkResolver);
-
-    // Dance floor level 2: podiums at the sides of the floor.
-    if (lv('floor') >= 2) {
-      U.podiums.forEach((p) => {
-        px(p.x, p.top - 2, p.w, 3, PALETTE.boothLight, g);
-        px(p.x, p.top + 1, p.w, 12, PALETTE.booth, g);
-        px(p.x, p.top + 13, p.w, 1, PALETTE.outline, g);
-        px(p.x + 2, p.top + 5, p.w - 4, 1, PALETTE.pinkDark, g);
-      });
-    }
-
-    // Front ledge, cut away so the room shows, with a doorway.
-    for (let y = L.ledgeTop; y < L.ledgeBottom; y += 1) {
-      const colour = y === L.ledgeTop ? PALETTE.brickLight : y === L.ledgeBottom - 1 ? PALETTE.brickDark : PALETTE.brick;
-      px(0, y, L.doorLeft, 1, colour, g);
-      px(L.doorRight, y, SCENE_WIDTH - L.doorRight, 1, colour, g);
-    }
-    for (let x = 6; x < SCENE_WIDTH; x += 12) {
-      if (x > L.doorLeft - 2 && x < L.doorRight) continue;
-      px(x, L.ledgeTop + 1, 1, 3, PALETTE.brickDark, g);
-      px(x + 6, L.ledgeTop + 4, 1, 3, PALETTE.brickDark, g);
-    }
-    px(L.doorLeft - 2, L.ledgeTop - 18, 2, 26, PALETTE.brassDark, g);
-    px(L.doorRight, L.ledgeTop - 18, 2, 26, PALETTE.brassDark, g);
-    px(L.doorLeft - 2, L.ledgeTop - 19, L.doorRight - L.doorLeft + 4, 2, PALETTE.brass, g);
-    // Door staff level 3: a camera over the door.
-    if (lv('door') >= 3) paintGrid(g, SPRITES.camera, U.cameraX, U.cameraY, inkResolver);
-
-    // Footpath and road.
-    ditherFill(g, 0, L.ledgeBottom, SCENE_WIDTH, L.kerbY - L.ledgeBottom, [PALETTE.pavement, PALETTE.pavementLight]);
-    for (let x = 0; x < SCENE_WIDTH; x += 15) px(x, L.ledgeBottom, 1, L.kerbY - L.ledgeBottom, PALETTE.pavement, g);
-    px(0, L.ledgeBottom + 12, SCENE_WIDTH, 1, PALETTE.pavement, g);
-    px(0, L.kerbY, SCENE_WIDTH, 2, PALETTE.kerb, g);
-    px(0, L.kerbY + 2, SCENE_WIDTH, SCENE_HEIGHT - L.kerbY - 2, PALETTE.road, g);
-    for (let x = 4; x < SCENE_WIDTH; x += 24) px(x, SCENE_HEIGHT - 3, 12, 1, PALETTE.brassDark, g);
-
-    // Food truck at the kerb, left of the queue.
-    if (lv('foodtruck') >= 1) {
-      const tx = U.truckX;
-      const ty = U.truckY;
-      px(tx, ty, 17, 18, PALETTE.amber, g);
-      px(tx, ty, 17, 2, PALETTE.amberDark, g);
-      px(tx + 2, ty + 5, 12, 6, PALETTE.ink, g);
-      px(tx + 2, ty + 5, 12, 1, PALETTE.red, g);
-      px(tx + 3, ty + 7, 3, 3, PALETTE.lime, g);
-      px(tx + 8, ty + 7, 4, 2, PALETTE.amberDark, g);
-      px(tx, ty + 12, 17, 1, PALETTE.red, g);
-      px(tx + 2, ty + 18, 4, 3, PALETTE.ink, g);
-      px(tx + 11, ty + 18, 4, 3, PALETTE.ink, g);
-    }
-
-    // Rope line for the queue.
-    const ropeY = L.streetFeetY - 14;
-    [L.queueXs[0] + 9, (L.queueXs[MAX_QUEUE - 1] ?? 20) - 10].forEach((x) => {
-      px(x, ropeY - 1, 2, 15, PALETTE.brass, g);
-      px(x - 1, ropeY - 2, 4, 2, PALETTE.gold, g);
-      px(x - 1, L.streetFeetY, 4, 1, PALETTE.brassDark, g);
-    });
-  };
-
-  // Drawn after the staff behind them: bar counter and booth front.
-  const drawFronts = (g: CanvasRenderingContext2D, levels: UpgradeLevels): void => {
-    const L = LAYOUT;
-    const U = UPGRADE_LAYOUT;
-    const w = L.barRight - L.barLeft;
-    px(L.barLeft, L.counterTop, w, 2, PALETTE.counterLight, g);
-    px(L.barLeft, L.counterTop + 2, w, 3, PALETTE.counterTop, g);
-    px(L.barLeft, L.counterTop + 5, w, 1, PALETTE.woodDark, g);
-    ditherFill(g, L.barLeft, L.counterTop + 6, w, L.counterBottom - L.counterTop - 6, [PALETTE.wood, PALETTE.woodDark]);
-    for (let x = L.barLeft + 5; x < L.barRight; x += 10) {
-      px(x, L.counterTop + 8, 1, L.counterBottom - L.counterTop - 11, PALETTE.woodLight, g);
-      px(x + 1, L.counterTop + 8, 1, L.counterBottom - L.counterTop - 11, PALETTE.woodDark, g);
-    }
-    px(L.barLeft, L.counterBottom - 3, w, 1, PALETTE.brass, g);
-    px(L.barRight, L.counterTop, 1, L.counterBottom - L.counterTop, PALETTE.outline, g);
-    px(L.barLeft + 8, L.counterTop - 3, 2, 3, PALETTE.amber, g);
-    px(L.barLeft + 38, L.counterTop - 4, 3, 4, PALETTE.cyan, g);
-    px(L.barLeft + 38, L.counterTop - 4, 3, 1, PALETTE.white, g);
-    if (levelOf(levels, 'bar') >= 3) px(L.barLeft, L.counterTop, w, 1, PALETTE.gold, g);
-    // Bar level 1: beer taps on the counter.
-    if (levelOf(levels, 'bar') >= 1) {
-      U.taps.forEach((tx, i) => {
-        px(tx, L.counterTop - 6, 1, 6, PALETTE.grey, g);
-        px(tx + 1, L.counterTop - 6, 1, 6, PALETTE.white, g);
-        px(tx - 1, L.counterTop - 10, 3, 4, pick([PALETTE.amber, PALETTE.lime, PALETTE.red], i), g);
-      });
-    }
-
-    // Booth: decks on top, panel in front.
-    const bw = L.boothRight - L.boothLeft;
-    px(L.boothLeft, L.boothTop, bw, 3, PALETTE.boothLight, g);
-    px(L.boothLeft, L.boothTop + 3, bw, 1, PALETTE.outline, g);
-    ditherFill(g, L.boothLeft, L.boothTop + 4, bw, L.boothBottom - L.boothTop - 4, [PALETTE.booth, PALETTE.boothDark]);
-    px(L.boothLeft, L.boothTop, 1, L.boothBottom - L.boothTop, PALETTE.outline, g);
-    px(L.boothRight - 1, L.boothTop, 1, L.boothBottom - L.boothTop, PALETTE.outline, g);
-    [L.boothLeft + 6, L.boothRight - 20].forEach((dx) => {
-      px(dx, L.boothTop - 2, 14, 2, PALETTE.speaker, g);
-      px(dx + 3, L.boothTop - 3, 8, 1, PALETTE.darkGrey, g);
-    });
-    px(L.djX - 4, L.boothTop - 2, 8, 2, PALETTE.darkGrey, g);
-    // Better DJ booth: gold trim and a lit front panel.
-    if (levelOf(levels, 'booth') >= 1) {
-      px(L.boothLeft, L.boothTop, bw, 1, PALETTE.gold, g);
-      px(L.boothLeft + 4, U.boothGlowY, bw - 8, 1, PALETTE.gold, g);
-      px(L.boothLeft + 4, U.boothGlowY + 6, bw - 8, 1, PALETTE.gold, g);
-    }
-  };
-
   // The still layers are redrawn when the club's add-ons change.
   const [backLayer, backCtx] = makeCanvas(SCENE_WIDTH, SCENE_HEIGHT);
   const [frontLayer, frontCtx] = makeCanvas(SCENE_WIDTH, SCENE_HEIGHT);
   let layersKey: string | null = null;
-  const refreshLayers = (levels: UpgradeLevels): void => {
-    const key = JSON.stringify(Object.entries(levels).sort(([a], [b]) => a.localeCompare(b)));
+  const refreshLayers = (levels: UpgradeLevels, decor: DecorId): void => {
+    const key = `${decor}|${JSON.stringify(Object.entries(levels).sort(([a], [b]) => a.localeCompare(b)))}`;
     if (key === layersKey) return;
     layersKey = key;
     backCtx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
     frontCtx.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
-    drawBack(backCtx, levels);
-    drawFronts(frontCtx, levels);
+    drawBack(backCtx, levels, decorById(decor));
+    drawFronts(frontCtx, levels, decorById(decor));
   };
-  refreshLayers(state.upgrades);
+  refreshLayers(state.upgrades, state.decor);
 
   // ---------- Dancers ----------
 
@@ -727,7 +412,7 @@ export const createClubScene = (): ClubScene => {
     ctx.drawImage(frame, Math.round(feetX - PERSON_WIDTH / 2), Math.round(feetY - PERSON_HEIGHT + pose.bob));
   };
 
-  const drawLedWall = (beat: number, beatPhase: number, musicOn: boolean, band: number): void => {
+  const drawLedWall = (beat: number, beatPhase: number, musicOn: boolean, band: number, d: Decor): void => {
     const L = LAYOUT;
     for (let y = L.ledTop; y < L.ledBottom; y += 4) {
       for (let x = L.ledLeft; x < L.ledRight; x += 4) {
@@ -737,7 +422,7 @@ export const createClubScene = (): ClubScene => {
         if (musicOn) {
           const wave = Math.sin(cx * 0.7 + beat * 0.9) * 2 + 5 - cy;
           const ring = Math.abs(Math.hypot(cx - 7, cy - 4.5) - ((beat % 4) + beatPhase) * 2.2) < 0.9;
-          if (ring && band >= 2) colour = pick(BEAM_COLOURS, beat);
+          if (ring && band >= 2) colour = pick(d.beams, beat);
           else if (wave > 0 && band >= 1) colour = pick(TILE_RAMPS, Math.floor(cx / 3) + beat)[0];
           else colour = PALETTE.booth;
         }
@@ -791,7 +476,7 @@ export const createClubScene = (): ClubScene => {
     });
   };
 
-  const drawBeams = (t: number, beat: number, band: number, lightingLevel: number): void => {
+  const drawBeams = (t: number, beat: number, band: number, lightingLevel: number, d: Decor): void => {
     const extraLamps = lightingLevel >= 1;
     const lamps: readonly number[] = extraLamps ? [...LAYOUT.lampXs, ...UPGRADE_LAYOUT.extraLampXs] : LAYOUT.lampXs;
     // Lighting level 3 runs every lamp at once.
@@ -799,7 +484,7 @@ export const createClubScene = (): ClubScene => {
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < beams; i += 1) {
       const lampX = lamps[(i * 3 + 1) % lamps.length] ?? 90;
-      const colour = pick(BEAM_COLOURS, i + Math.floor(beat / 4));
+      const colour = pick(d.beams, i + Math.floor(beat / 4));
       const targetX = 90 + Math.sin(t * 1.1 + i * 1.9) * 56;
       const targetY = 176 + Math.cos(t * 0.9 + i) * 18;
       const top = LAYOUT.lampY;
@@ -828,10 +513,10 @@ export const createClubScene = (): ClubScene => {
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  const drawMirrorBall = (beat: number, band: number, musicOn: boolean, style: number): void => {
+  const drawMirrorBall = (beat: number, band: number, musicOn: boolean, style: number, hungFrom: number): void => {
     const { mirrorBallX: bx, mirrorBallY: by } = LAYOUT;
     const r = style >= 2 ? 9 : 6;
-    px(bx, LAYOUT.truss, 1, by - r - 1 - LAYOUT.truss, PALETTE.darkGrey);
+    px(bx, hungFrom, 1, by - r - 1 - hungFrom, PALETTE.darkGrey);
     const gold = style >= 1;
     const hi = gold ? PALETTE.gold : PALETTE.white;
     const mid = gold ? PALETTE.amber : PALETTE.grey;
@@ -860,7 +545,7 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
-  const drawNeon = (t: number, lit: boolean, look: { sign: string; bar: string }): void => {
+  const drawNeon = (t: number, lit: boolean, look: { sign: string; bar: string }, d: Decor): void => {
     const sign = SPRITES.cocktailSign;
     const x = 18;
     const y = 66;
@@ -871,12 +556,39 @@ export const createClubScene = (): ClubScene => {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
-    paintGrid(ctx, sign, x, y, (c) => (lit ? (c === 'M' ? look.sign : inkResolver(c)) : c === '.' ? null : PALETTE.wallLight));
+    paintGrid(ctx, sign, x, y, (c) => (lit ? (c === 'M' ? look.sign : inkResolver(c)) : c === '.' ? null : d.wainscot[0]));
     // Club name bar above the LED wall, high on the wall where short screens can cut it.
-    const barColour = lit ? look.bar : PALETTE.wallLight;
+    const barColour = lit ? look.bar : d.wainscot[0];
     px(LAYOUT.ledLeft + 4, 44, LAYOUT.ledRight - LAYOUT.ledLeft - 8, 1, barColour);
     px(LAYOUT.ledLeft + 4, 56, LAYOUT.ledRight - LAYOUT.ledLeft - 8, 1, barColour);
-    for (let i = 0; i < 7; i += 1) px(LAYOUT.ledLeft + 8 + i * 7, 48, 4, 5, lit ? pick(BEAM_COLOURS, i) : PALETTE.wallMid);
+    for (let i = 0; i < 7; i += 1) px(LAYOUT.ledLeft + 8 + i * 7, 48, 4, 5, lit ? pick(d.beams, i) : d.wall[3]);
+  };
+
+  // Before the neon sign: the club name painted on a plain board over the booth.
+  const drawPaintedSign = (d: Decor): void => {
+    const left = LAYOUT.ledLeft + 4;
+    const w = LAYOUT.ledRight - LAYOUT.ledLeft - 8;
+    px(left, 44, w, 13, d.wainscot[1]);
+    px(left, 44, w, 1, d.wainscot[0]);
+    px(left, 56, w, 1, PALETTE.outline);
+    for (let i = 0; i < 7; i += 1) px(left + 4 + i * 7, 48, 4, 5, d.wainscot[0]);
+  };
+
+  // Before the lighting rig: the two plain lamps are on, with a soft pool of light under each.
+  const drawHouseLights = (on: boolean): void => {
+    PENDANT_XS.forEach((x) => {
+      px(x - 2, PENDANT_Y + 1, 5, 1, on ? PALETTE.houseLight : PALETTE.darkGrey);
+      if (!on) return;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = PALETTE.houseLight;
+      ctx.globalAlpha = 0.05;
+      for (let y = PENDANT_Y + 2; y < LAYOUT.ledgeTop; y += 2) {
+        const half = 3 + (y - PENDANT_Y) * 0.28;
+        ctx.fillRect(Math.round(x - half), y, Math.round(half * 2), 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    });
   };
 
   const drawQueue = (beat: number, count: number, shift: number): void => {
@@ -975,20 +687,20 @@ export const createClubScene = (): ClubScene => {
     });
   };
 
-  const drawTrussStrip = (beat: number, musicOn: boolean): void => {
+  const drawTrussStrip = (beat: number, musicOn: boolean, d: Decor): void => {
     for (let x = 0; x < SCENE_WIDTH; x += 3) {
-      const colour = musicOn ? pick(BEAM_COLOURS, Math.floor(x / 12) + beat) : PALETTE.trussLight;
+      const colour = musicOn ? pick(d.beams, Math.floor(x / 12) + beat) : d.truss[1];
       px(x, LAYOUT.truss - 3, 2, 1, colour);
     }
   };
 
-  const drawLasers = (t: number): void => {
+  const drawLasers = (t: number, d: Decor): void => {
     const { laserX: lx, laserY: ly } = UPGRADE_LAYOUT;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.55;
     for (let i = 0; i < 6; i += 1) {
       const angle = -Math.PI / 2 + Math.sin(t * 0.8 + i * 0.9) * 1.1;
-      ctx.fillStyle = i % 2 === 0 ? PALETTE.lime : PALETTE.cyan;
+      ctx.fillStyle = i % 2 === 0 ? d.lasers[0] : d.lasers[1];
       for (let r = 4; r < 140; r += 1) {
         const x = Math.round(lx + Math.cos(angle) * r);
         const y = Math.round(ly + Math.sin(angle) * r);
@@ -998,16 +710,16 @@ export const createClubScene = (): ClubScene => {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    px(lx - 3, ly - 2, 6, 2, PALETTE.lime);
+    px(lx - 3, ly - 2, 6, 2, d.lasers[0]);
   };
 
   // Lights chase around the rim of the dance floor.
-  const drawFloorEdge = (beat: number, level: number): void => {
+  const drawFloorEdge = (beat: number, level: number, d: Decor): void => {
     const y = LAYOUT.floorBottom - 1;
     const half = LAYOUT.floorHalfWidth;
     for (let x = SCENE_WIDTH / 2 - half, i = 0; x < SCENE_WIDTH / 2 + half; x += 4, i += 1) {
       const lit = (i + beat) % 3 === 0;
-      px(x, y, 2, 1, lit ? PALETTE.white : level >= 3 ? PALETTE.pink : PALETTE.violet);
+      px(x, y, 2, 1, lit ? PALETTE.white : level >= 3 ? d.neon.sign : d.edge);
     }
   };
 
@@ -1097,13 +809,16 @@ export const createClubScene = (): ClubScene => {
     const interiorH = LAYOUT.ledgeTop;
     const lv = (id: string): number => levelOf(state.upgrades, id);
     const U = UPGRADE_LAYOUT;
+    const d = decorById(state.decor);
     const outfit = lv('outfits');
-    // The strobe and LED wall add-on runs the LED wall one light band brighter.
+    const rig = lv('rig') >= 1;
+    const ledWall = lv('ledwall') >= 1;
+    // The strobe add-on runs the LED wall one light band brighter.
     const ledBand = musicOn && lv('strobe') >= 1 ? Math.min(3, band + 1) : band;
 
     ctx.drawImage(backLayer, 0, 0);
     if (lv('rooftop') >= 1) drawFestoon(t, !shut);
-    drawLedWall(beat, beatPhase, musicOn, ledBand);
+    if (ledWall) drawLedWall(beat, beatPhase, musicOn, ledBand, d);
     drawSpeakerCones(beatPhase, musicOn);
     if (djHere) {
       const nod = musicOn && beatPhase < 0.25 ? 1 : 0;
@@ -1131,23 +846,28 @@ export const createClubScene = (): ClubScene => {
     }
     ctx.drawImage(frontLayer, 0, 0);
     if (lv('sound') >= 1) drawSubs(beatPhase, musicOn);
-    drawBoothLeds(beat, musicOn, band);
+    // The LED wall add-on also puts lights along the booth.
+    if (ledWall) drawBoothLeds(beat, musicOn, band);
 
-    // Room lighting: dim at low credibility, darker when the music stops, house lights at closing.
+    // Room lighting. With a lighting rig: dim at low credibility, the rig doing the work. Without
+    // one: plain house lights, the same all night. Darker when the music stops, lights up at closing.
     if (closed && !shut) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.houseLight, 0.14);
-    const interiorDark = shut ? 0.62 : closed ? 0 : !djHere ? 0.42 : [0.34, 0.22, 0.12, 0.04][band] ?? 0;
+    const lit = rig ? ([0.34, 0.22, 0.12, 0.04][band] ?? 0) : 0.18;
+    const interiorDark = shut ? 0.62 : closed ? 0 : !djHere ? 0.42 : lit;
     if (interiorDark > 0) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.ink, interiorDark);
+    if (!rig && lv('rooftop') < 1) drawHouseLights(!shut);
 
     if (musicOn) {
-      drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band, lv('tiles'));
-      if (band >= 1 || lv('lighting') >= 1) drawBeams(t, beat, band, lv('lighting'));
+      if (lv('ledfloor') >= 1) drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band, lv('tiles'));
+      if (rig) drawBeams(t, beat, band, lv('lighting'), d);
     }
-    if (lv('lighting') >= 2) drawTrussStrip(beat, musicOn);
-    if (lv('floor') >= 1 && musicOn) drawFloorEdge(beat, lv('floor'));
-    drawNeon(t, !shut && !closed, NEON_LOOKS[lv('neon')] ?? { sign: PALETTE.pink, bar: PALETTE.cyan });
+    if (lv('lighting') >= 2) drawTrussStrip(beat, musicOn, d);
+    if (lv('floor') >= 1 && musicOn) drawFloorEdge(beat, lv('floor'), d);
+    if (lv('sign') >= 1) drawNeon(t, !shut && !closed, lv('neon') >= 1 ? (NEON_LOOKS[lv('neon')] ?? d.neon) : d.neon, d);
+    else drawPaintedSign(d);
     if (lv('vip') >= 2) drawVipSign(t, !shut && !closed);
     if (lv('mascot') >= 1 && !shut && !closed) drawMascot(beat, musicOn);
-    drawMirrorBall(beat, band, musicOn, lv('ball'));
+    if (lv('mirrorball') >= 1) drawMirrorBall(beat, band, musicOn, lv('ball'), rig ? LAYOUT.truss : lv('rooftop') >= 1 ? 6 : 0);
 
     // Door light spilling onto the footpath.
     ctx.globalCompositeOperation = 'lighter';
@@ -1240,8 +960,8 @@ export const createClubScene = (): ClubScene => {
 
     if (shut) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.ink, 0.3);
     if (fight) drawScuffle(t);
-    if (musicOn && band >= 2) drawSparkles(beat, band);
-    if (musicOn && lv('fog') >= 1) drawLasers(t);
+    if (musicOn && band >= 2 && lv('mirrorball') >= 1) drawSparkles(beat, band);
+    if (musicOn && lv('fog') >= 1) drawLasers(t, d);
     if (musicOn && lv('photographer') >= 1) drawCameraFlash(t);
     // Strobe: a white flash on every eighth beat, slowed right down with Reduce Motion.
     if (musicOn && lv('strobe') >= 1 && !reducedMotion.matches && beat % 8 === 0 && beatPhase < 0.12) {
@@ -1263,7 +983,7 @@ export const createClubScene = (): ClubScene => {
     const speaker = placed.length > 0 ? placed[cycle % placed.length] : undefined;
     const slot = canvas.parentElement;
     // Not on the shrunken scene of the shop and pre-night screens, where the text would dwarf it.
-    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown && slot?.dataset.fit !== 'contain';
+    const live = state.motion === 'live' && state.phase === 'open' && !state.shutDown && (slot?.dataset.fit ?? 'cover') === 'cover';
     if (!speaker || !slot || !live || into < SAY_START || into >= SAY_START + SAY_SECONDS) {
       if (!bubble.hidden) bubble.hidden = true;
       bubbleKey = '';
@@ -1346,6 +1066,19 @@ export const createClubScene = (): ClubScene => {
     const slot = canvas.parentElement;
     if (!slot) return;
     const ratio = window.devicePixelRatio || 1;
+    // A slot marked data-fit="room" (the decor picker) shows the room from the ceiling down to the
+    // middle of the dance floor, at whole pixels, no taller than a third of the screen.
+    if (slot.dataset.fit === 'room') {
+      const byWidth = Math.floor((slot.clientWidth * ratio) / SCENE_WIDTH);
+      const byHeight = Math.floor((window.innerHeight * 0.34 * ratio) / ROOM_VIEW.height);
+      const cssScale = Math.max(1, Math.min(byWidth, byHeight)) / ratio;
+      canvas.style.width = `${SCENE_WIDTH * cssScale}px`;
+      canvas.style.height = `${SCENE_HEIGHT * cssScale}px`;
+      canvas.style.marginTop = `${-ROOM_VIEW.top * cssScale}px`;
+      slot.style.height = `${ROOM_VIEW.height * cssScale}px`;
+      return;
+    }
+    canvas.style.marginTop = '';
     // A slot marked data-fit="contain" (the upgrade shop) shows the whole club, scaled down to fit.
     if (slot.dataset.fit === 'contain') {
       const cssScale = Math.min(slot.clientWidth / SCENE_WIDTH, slot.clientHeight / SCENE_HEIGHT);
@@ -1383,7 +1116,7 @@ export const createClubScene = (): ClubScene => {
     },
     update: (next) => {
       state = next;
-      refreshLayers(next.upgrades);
+      refreshLayers(next.upgrades, next.decor);
       syncDancers(next.motion === 'still');
       canvas.setAttribute('aria-label', describe(next, dancers.filter((d) => !d.leaving).length));
       refresh();

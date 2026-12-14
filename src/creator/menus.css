@@ -559,3 +559,101 @@
   width: auto;
   padding: 0 10px;
 }
+
+/* ---------- Decor picker ---------- */
+
+#app.screen-decor {
+  background: var(--c-night);
+}
+
+/* The room in the style picked, at whole pixels; the canvas is moved up so the ceiling to the
+   front of the dance floor shows. */
+.scene-slot.decor-stage {
+  flex: none;
+  min-height: 0;
+  align-items: flex-start;
+  border: var(--px) solid var(--c-outline);
+}
+
+.decor-info {
+  padding: 2px 4px;
+}
+
+.decor-info p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.decor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.decor-option {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: var(--tap);
+  padding: 3px 2px 4px;
+  border: var(--px) solid var(--c-slot-edge);
+  clip-path: var(--notch);
+  background: var(--c-slot);
+  color: var(--c-muted);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.decor-option.on {
+  border-color: var(--c-select);
+  color: var(--c-select);
+  background: var(--c-wall);
+}
+
+.decor-option:focus-visible {
+  outline: var(--px) solid var(--c-select);
+  outline-offset: 2px;
+}
+
+.decor-swatch {
+  display: block;
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  border: var(--px) solid var(--c-outline);
+}
+
+.decor-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+/* Upgrade screen: the decor in use, with a button to change it. */
+.decor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  font-size: 16px;
+}
+
+.decor-row span {
+  color: var(--c-muted);
+}
+
+.decor-row b {
+  flex: 1;
+  min-width: 0;
+}
+
+.decor-row .btn {
+  width: auto;
+  padding: 0 12px;
+}

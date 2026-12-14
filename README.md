@@ -19,7 +19,7 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
 
 ## How to play
 
-1. **Start a new game.** Pick your owner class on the turning stage, change your look (skin, build, eyes, hair, hat, clothes, outer layer, footwear and extras), then name yourself and your club. You stand in the club from then on, and you can change your look between nights with **Your look**. There are three save slots: **Load game** on the title screen lists them, and you can delete one there.
+1. **Start a new game.** Pick your owner class on the turning stage, change your look (skin, build, eyes, hair, hat, clothes, outer layer, footwear and extras), then name yourself and your club and pick its decor: warehouse, bunker, neon retro, velvet lounge, tropical or art deco. Decor is looks only, and you can change it free from the upgrade screen. Your club opens bare, with house lights and a plain floor. You stand in the club from then on, and you can change your look between nights with **Your look**. There are three save slots: **Load game** on the title screen lists them, and you can delete one there.
 2. **Pick a choice for each moment.** Choices marked 🎲 are a gamble; the number is your chance of it paying off.
 3. **Watch the four numbers** in the bar at the top:
    - 💵 **Cash** pays for everything, and the bar earns more the fuller the room.
@@ -28,10 +28,10 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
    - 🚨 **Risk**: if it reaches 100, the police close you down for the night and you lose credibility.
 4. **Upgrade the club between nights.** Upgrades are grouped in the shop, and most show up in the club scene:
    - **Rooms and spaces:** a bigger dance floor, a VIP area, a rooftop terrace (until it rains), a second room, a smoking courtyard, a cloakroom and a chill-out room.
-   - **Gear:** sound, lighting, fog and lasers (which can set off the fire alarm), a strobe and LED wall, a better DJ booth and air conditioning.
+   - **Gear:** a starter kit of basic lighting, a light-up dance floor and an LED wall; then sound, more lighting, fog and lasers (which can set off the fire alarm), a strobe, a better DJ booth and air conditioning.
    - **Staff:** door staff, a security team that stops fights, promoters, a mixologist, a photographer and a coat check.
    - **Bar and food:** bar upgrades, a cocktail menu, bottle service, a late-night food truck and a free water station.
-   - **Looks:** neon colours, floor tile patterns, mirror balls, staff outfits and a mascot. These change only how the club looks.
+   - **Looks:** a neon sign and its colours, a mirror ball and bigger ones, floor tile patterns, staff outfits and a mascot. These change only how the club looks.
    - **Bigger unlocks:** grow from a bar to a club, a superclub and a festival stage; get a late licence to stay open until 5 am; start a weekly club night.
 
    Each one changes the numbers (capacity, bar takings, arrivals, credibility or risk), or which moments can come up. Some need another upgrade first.

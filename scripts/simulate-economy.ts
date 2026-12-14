@@ -11,7 +11,7 @@ import { TUNING } from '../src/data/moments.ts';
 import type { Choice, Effect } from '../src/data/moments.ts';
 import { STYLES } from '../src/data/styles.ts';
 import type { MusicStyle } from '../src/data/styles.ts';
-import { UPGRADES, clubNumbers, levelOf, missingPrerequisites, nextLevel } from '../src/data/upgrades.ts';
+import { STARTER_KIT, UPGRADES, clubNumbers, levelOf, missingPrerequisites, nextLevel, upgradeById } from '../src/data/upgrades.ts';
 import type { UpgradeLevels } from '../src/data/upgrades.ts';
 import { advance, choose, isOver, startNight } from '../src/game.ts';
 import type { Night } from '../src/game.ts';
@@ -42,7 +42,10 @@ const resident = bookableById('laneway-lou');
 // careful: best expected choice, roster sized to the crowd, buys above a rent reserve.
 // random: random choices, keeps the starting roster, same reserve.
 // spender: random choices, and spends every dollar on add-ons with no reserve.
-type Policy = 'careful' | 'random' | 'spender';
+// careful-kit: careful, but buys the looks-only starter kit first, still above the reserve.
+// careful-kit-now: careful, but buys the whole starter kit as soon as it can pay, ignoring the reserve.
+type Policy = 'careful' | 'random' | 'spender' | 'careful-kit' | 'careful-kit-now';
+const isCareful = (policy: Policy): boolean => policy === 'careful' || policy === 'careful-kit' || policy === 'careful-kit-now';
 
 // Expected value of a choice for a careful player: cash, plus credibility and crowd, minus risk that
 // weighs more the closer the night is to a shutdown.
@@ -58,7 +61,7 @@ const choiceValue = (choice: Choice, night: Night): number => {
 const pickChoice = (night: Night, policy: Policy): number => {
   const choices = night.current?.choices ?? [];
   const open = choices.flatMap((c, i) => (meetsCheck(c, night.skills) && hasStaffFor(c, night.club.staff) ? [i] : []));
-  if (policy !== 'careful') return open[Math.floor(Math.random() * open.length)] ?? 0;
+  if (!isCareful(policy)) return open[Math.floor(Math.random() * open.length)] ?? 0;
   return open.reduce((best, i) => {
     const a = choices[best];
     const b = choices[i];
@@ -102,10 +105,26 @@ const rosterFor = (peak: number, roster: Roster): Roster => ({
 
 const nonCosmetic = UPGRADES.filter((u) => !u.cosmetic && u.id !== 'second-room' && u.id !== 'clubnight');
 
-// Buys the cheapest add-on it can, keeping a reserve for rent and a few nights of wages.
-const shop = (cash: number, levels: UpgradeLevels, reserve: number): { cash: number; levels: UpgradeLevels } => {
+// The starter kit's items still to buy, in the order of STARTER_KIT.
+const kitLeft = (levels: UpgradeLevels): { id: string; cost: number }[] =>
+  STARTER_KIT.flatMap((id) => {
+    const u = upgradeById(id);
+    const next = u ? nextLevel(u, levels) : null;
+    return next ? [{ id, cost: next.cost }] : [];
+  });
+
+// Buys the cheapest add-on it can, keeping a reserve for rent and a few nights of wages. With kit,
+// the starter kit comes first: with kitReserve as its own reserve.
+const shop = (cash: number, levels: UpgradeLevels, reserve: number, kit: boolean, kitReserve: number): { cash: number; levels: UpgradeLevels } => {
   let money = cash;
   let owned = levels;
+  if (kit) {
+    for (const item of kitLeft(owned)) {
+      if (money - item.cost < kitReserve) return { cash: money, levels: owned };
+      money -= item.cost;
+      owned = { ...owned, [item.id]: 1 };
+    }
+  }
   for (;;) {
     const options = nonCosmetic
       .flatMap((u) => {
@@ -151,10 +170,11 @@ const run = (policy: Policy): RunStats => {
       credibility = Math.max(0, night.stats.credibility - settled.credibilityHit);
       if (settled.owed > 0) owedEver = true;
       if (settled.credibilityHit > 0) hits += 1;
-      if (policy === 'careful') roster = rosterFor(night.crowdPeak, roster);
+      if (isCareful(policy)) roster = rosterFor(night.crowdPeak, roster);
       const reserve = policy === 'spender' ? 0 : rentFor(levels) + 3 * wagesFor(levels, roster, 0);
       if (ledger.owed === 0) {
-        const bought = shop(ledger.cash, levels, reserve);
+        const kit = policy === 'careful-kit' || policy === 'careful-kit-now';
+        const bought = shop(ledger.cash, levels, reserve, kit, policy === 'careful-kit-now' ? 0 : reserve);
         ledger = { ...ledger, cash: bought.cash };
         levels = bought.levels;
       }
@@ -184,9 +204,11 @@ const POLICY_NAMES: Readonly<Record<Policy, string>> = {
   careful: 'Careful player',
   random: 'Random choices, starting roster kept',
   spender: 'Random choices, spends every dollar on add-ons',
+  'careful-kit': 'Careful player who buys the starter kit first, above the rent reserve',
+  'careful-kit-now': 'Careful player who buys the starter kit as soon as cash allows, no reserve',
 };
 
-(['careful', 'random', 'spender'] as const).forEach((policy) => {
+(['careful', 'careful-kit', 'careful-kit-now', 'random', 'spender'] as const).forEach((policy) => {
   const s = run(policy);
   console.log(`=== ${POLICY_NAMES[policy]} ===`);
   console.log(`  First rent paid in full: ${pct(s.firstRentPaid / RUNS)} of runs`);
