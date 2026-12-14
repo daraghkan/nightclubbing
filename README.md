@@ -62,6 +62,12 @@ Test links still save progress, so use a private window.
 
 **Tester tools** work in any build, including the live site. Open the game with `?tester=1` to show a "Tester tools" button on the start and upgrade screens; it sets cash and credibility and resets progress. The browser remembers it; `?tester=0` turns it off.
 
+**Check-in testing:** with tester mode on, the "Check in at a real club" screen also has a pretend clock (11 pm tonight, +20 minutes, real time) and a "Pretend to be at" venue picker, so check-ins can be tried outside club hours and away from a club. Real check-ins still need location over HTTPS.
+
+### Real club check-ins
+
+An optional bonus: between 9 pm and 5 am Melbourne time, a player at a real Melbourne nightclub can check in for credibility and a stamp. Location is read once, on the tap, and never stored; only the venue id and time are kept. Rules are in `src/checkin/rules.ts`, the screens in `src/checkin/ui.ts`, and the venue list and its licence in [docs/DATA.md](docs/DATA.md).
+
 ### The club scene
 
 The club is drawn on a 180 x 260 canvas and scaled by whole device pixels, so it stays sharp. On short screens the ceiling is cut off first. The palette, sprites and layout are in `src/scene/sprites.ts`; drawing and animation are in `src/scene/clubScene.ts`.
@@ -70,6 +76,10 @@ The club is drawn on a 180 x 260 canvas and scaled by whole device pixels, so it
 
 - **Code:** [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only). If you run a changed version for other people over a network, you must share your source code with them.
 - **Name, logo and art: all rights reserved.** The name "Nightclubbing", the icons and the pixel art are not covered by the AGPL. The art is drawn in code, so `src/scene/sprites.ts`, `src/scene/clubScene.ts` and `scripts/make-icons.ts` are artwork, marked as such at the top of each file. See [TRADEMARKS.md](TRADEMARKS.md) for what you can and cannot do with them.
+
+## Credits
+
+- Venue data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database Licence. See [docs/DATA.md](docs/DATA.md).
 
 ## Contributing
 
