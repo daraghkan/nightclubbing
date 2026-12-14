@@ -7,7 +7,7 @@
 
 import { PALETTE } from './sprites';
 
-export type DecorId = 'warehouse' | 'bunker' | 'neon' | 'velvet' | 'tropical' | 'deco';
+export type DecorId = 'warehouse' | 'bunker' | 'neon' | 'velvet' | 'tropical' | 'deco' | 'afterparty';
 
 export type WallPattern = 'panels' | 'brick' | 'concrete' | 'drapes' | 'bamboo' | 'deco';
 export type FloorPattern = 'boards' | 'concrete' | 'carpet' | 'decking' | 'checker';
@@ -16,6 +16,8 @@ export interface Decor {
   id: DecorId;
   name: string;
   blurb: string;
+  // Shown in the picker only once earned by inviting a friend (src/online/invites.ts).
+  friendsOnly?: boolean;
   // Top of the ceiling, then where it meets the wall.
   ceiling: readonly [string, string];
   // Back wall, top to bottom.
@@ -228,6 +230,34 @@ export const DECORS: readonly Decor[] = [
     edge: PALETTE.gold,
     beams: [PALETTE.gold, PALETTE.white, PALETTE.cyan, PALETTE.amber],
     lasers: [PALETTE.cyan, PALETTE.gold],
+  },
+  {
+    id: 'afterparty',
+    name: 'Afterparty',
+    friendsOnly: true,
+    blurb: 'Friends only. Mirror tiles, violet panels and a pink-lit floor.',
+    ceiling: ['#06040c', '#100a1e'],
+    wall: ['#100a1e', '#1e1036', '#2a1650', '#381e66'],
+    wallLine: ['#140a28', '#7a5ab8'],
+    wallPattern: 'panels',
+    wainscot: ['#c8c4dc', '#1e1036', '#2e1c4e'],
+    floor: ['#120a20', '#1c1030', '#261640'],
+    floorLine: '#5a2a7a',
+    floorPattern: 'checker',
+    tiles: ['#6a4a8a', '#4a2e6a', '#2a1a40'],
+    mirror: ['#8a86a8', '#c8c4dc'],
+    backlight: [PALETTE.pinkDark, PALETTE.pink, PALETTE.pinkDark],
+    shelf: ['#c8c4dc', '#6a6688'],
+    counter: { topLight: '#e8e6f2', top: '#c8c4dc', edge: '#0a0614', front: ['#2a1650', '#160c2c'], lines: ['#7a5ab8', '#0a0614'] },
+    booth: ['#3a2a5a', '#1e1036', '#0a0614'],
+    seat: ['#7a1e5a', '#a02e78', '#3a0e2a', '#a02e78', '#d85aa8', '#3a0e2a'],
+    ledge: ['#3a2a5a', '#1e1036', '#0a0614'],
+    truss: ['#3a2a5a', '#6a5a8a'],
+    trim: ['#e8e6f2', '#a8a4c0', '#5a5670'],
+    neon: { sign: PALETTE.pink, bar: PALETTE.violet },
+    edge: PALETTE.pinkLight,
+    beams: [PALETTE.pink, PALETTE.white, PALETTE.violet, PALETTE.cyan],
+    lasers: [PALETTE.pink, PALETTE.cyan],
   },
 ];
 

@@ -8,6 +8,7 @@ import { authenticate, newAccountId } from '../../_lib/auth';
 import { check, MAX_SAVE_BYTES, parseSave, parseSlot, STARTING } from '../../_lib/clubs';
 import type { Checked } from '../../_lib/clubs';
 import { ApiError, json, readJson } from '../../_lib/http';
+import { grantInviteRewards, unclaimedCount } from '../../_lib/invites';
 import { publicName } from '../../_lib/names';
 import { hit } from '../../_lib/rateLimit';
 import { route } from '../../_lib/route';
@@ -49,7 +50,7 @@ export const onRequestPut = route(async ({ request, db, params }) => {
           checked.nights, checked.credibility, checked.tier, heatOf(checked), save.nights, now, now,
         ),
     ]);
-    return json({ clubId: id, checked, heat: heatOf(checked) }, 201);
+    return json({ clubId: id, checked, heat: heatOf(checked), rewards: await unclaimedCount(db, accountId) }, 201);
   }
 
   // Nights only ever grow within one club, so fewer nights than before means a new game in this slot.
@@ -67,7 +68,8 @@ export const onRequestPut = route(async ({ request, db, params }) => {
       checked.nights, checked.credibility, checked.tier, heatOf(checked), save.nights, now, stored.id,
     )
     .run();
-  return json({ clubId: stored.id, checked, heat: heatOf(checked) });
+  await grantInviteRewards(db, accountId);
+  return json({ clubId: stored.id, checked, heat: heatOf(checked), rewards: await unclaimedCount(db, accountId) });
 });
 
 export const onRequestDelete = route(async ({ request, db, params }) => {

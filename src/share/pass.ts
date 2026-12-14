@@ -1,14 +1,15 @@
 // The free entry pass: a ticket to your club that shares the game. A friend can scan its QR code
-// or open the link. The link is always the production game, never the build it was made on,
-// and it carries no club or owner name: those show on the pass only.
+// or open the link. The link is always the production game, never the build it was made on. It
+// carries your invite code once the server has given one (src/online/invites.ts), so you both earn
+// rewards when the friend plays, and no club or owner name: those show on the pass only.
 
 import { lookImage } from '../creator/sprite';
 import { ownerLook } from '../creator/menus';
 import { board, playerRank } from '../hottest';
 import type { Progress } from '../storage';
+import { inviteLink } from '../online/invites';
 import { qrModules } from './qr';
 
-export const GAME_URL = 'https://nightclubbing.pages.dev/';
 
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -41,7 +42,7 @@ export const renderPass = (progress: Progress, status: string): string => {
           <p class="pass-host">${host ? `Guest of ${escapeHtml(host)}` : 'Guest of the owner'} · Admit one</p>
         </div>
         <div class="pass-stub">
-          <p>Scan the code, or send the link.</p>
+          <p>Scan the code, or send the link. When your friend runs their first night, you both get a gift.</p>
           <button class="btn primary" data-action="pass-share">Share link</button>
           <p class="pass-status" aria-live="polite">${escapeHtml(status)}</p>
           <button class="btn ghost small" data-action="pass-close">Close</button>
@@ -55,7 +56,7 @@ export const mountPass = (root: HTMLElement): void => {
   const canvas = root.querySelector<HTMLCanvasElement>('.pass-qr');
   const g = canvas?.getContext('2d');
   if (!canvas || !g) return;
-  const modules = qrModules(GAME_URL);
+  const modules = qrModules(inviteLink());
   const scale = 4;
   const quiet = 4;
   const size = (modules.length + quiet * 2) * scale;
@@ -73,7 +74,7 @@ export const mountPass = (root: HTMLElement): void => {
 
 // Opens the phone's share sheet, or copies the link where there is none. Returns a line for the pass.
 export const sharePass = async (progress: Progress): Promise<string> => {
-  const data = { title: 'Nightclubbing', text: shareText(progress), url: GAME_URL };
+  const data = { title: 'Nightclubbing', text: shareText(progress), url: inviteLink() };
   if (typeof navigator.share === 'function' && (navigator.canShare?.(data) ?? true)) {
     try {
       await navigator.share(data);
@@ -84,10 +85,10 @@ export const sharePass = async (progress: Progress): Promise<string> => {
     }
   }
   try {
-    await navigator.clipboard.writeText(`${shareText(progress)} ${GAME_URL}`);
+    await navigator.clipboard.writeText(`${shareText(progress)} ${inviteLink()}`);
     return 'Link copied. Paste it to a friend.';
   } catch (error: unknown) {
     console.warn('Could not copy the pass link.', error);
-    return `Copy this link: ${GAME_URL}`;
+    return `Copy this link: ${inviteLink()}`;
   }
 };

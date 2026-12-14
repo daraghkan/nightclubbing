@@ -5,6 +5,7 @@ import { listSlots } from '../storage';
 import { request } from './api';
 import type { Credentials } from './api';
 import { ensureAccount, readAccount } from './identity';
+import { forgetInviteCode, startInvites } from './invites';
 import { adoptAccount } from './sync';
 import type { ServerClub } from './sync';
 
@@ -143,6 +144,8 @@ export const handleAccount = async (action: string, root: HTMLElement): Promise<
       }
       if (panel?.view !== 'switch') return 'stay';
       adoptAccount(panel.account, panel.clubs);
+      forgetInviteCode();
+      void startInvites();
       panel = { view: 'message', title: 'Signed in', text: `This phone now plays the clubs of ${panel.email}.` };
       return 'reload';
     }

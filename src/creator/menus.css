@@ -606,6 +606,11 @@
   gap: 6px;
 }
 
+/* With a friends-only style earned there are seven: four a row keeps it to two rows at 360 x 640. */
+.decor-grid-wide {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .decor-option {
   appearance: none;
   display: flex;
