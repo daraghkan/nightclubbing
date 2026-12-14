@@ -21,6 +21,17 @@ The careful player picks the choice with the best expected value, sizes the rost
 | Random choices, starting roster | 100% | 0% | $1,922 | $3,986 | $6,899 |
 | Random choices, spends every dollar | 70% | 60% | $150 | $1,079 | $3,368 |
 
+### The bare start and the starter kit (2026-12-14)
+
+A new game opens bare. The looks-only starter kit (basic lighting $200, light-up dance floor $350, LED wall $400, mirror ball $250, neon sign $150: $1,350 in all) changes no numbers, so the rows above leave it out. Two more careful players buy it before any other add-on:
+
+| Player | First rent paid | Ever owed | Cash at night 7 | Night 30 | Night 60 |
+| :--- | :---: | :---: | ---: | ---: | ---: |
+| Careful, kit first, above the rent reserve | 100% | 0% | $3,340 | $8,503 | $169,175 (Festival stage) |
+| Careful, kit as soon as cash allows, no reserve | 100% | 0% | $3,322 | $8,380 | $168,133 (Festival stage) |
+
+A careful player never owes rent from the bare start, even buying the whole kit with no reserve. The kit costs about a night and a half of takings, and slows the climb a little (night 60 about $35,000 lower than without it, from the later start on the money-making add-ons).
+
 Cash is the median, less anything owed. No run took a credibility hit for late rent: players who overspend fall behind, then catch up within the week.
 
 ## Costs at each end (careful choices, 1,000 nights a line)
