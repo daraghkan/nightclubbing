@@ -4,6 +4,7 @@
 
 import { lookImage } from '../creator/sprite';
 import { ownerLook } from '../creator/menus';
+import { board, playerRank } from '../hottest';
 import type { Progress } from '../storage';
 import { qrModules } from './qr';
 
@@ -12,12 +13,19 @@ export const GAME_URL = 'https://nightclubbing.pages.dev/';
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
-const shareText = (progress: Progress): string =>
-  `Free entry to ${progress.clubName}. Come and run your own club in Nightclubbing.`;
+// The club's place on the hottest clubs board (src/hottest.ts), for the pass and the share message.
+const streetRank = (progress: Progress): number | null => playerRank(board(progress, null))?.rank ?? null;
+
+const shareText = (progress: Progress): string => {
+  const rank = streetRank(progress);
+  const hot = rank === null ? '' : ` It is the number ${rank} hottest club on my street.`;
+  return `Free entry to ${progress.clubName}.${hot} Come and run your own club in Nightclubbing.`;
+};
 
 export const renderPass = (progress: Progress, status: string): string => {
   const look = ownerLook(progress);
   const host = progress.ownerName.trim();
+  const rank = streetRank(progress);
   return `
     <div class="pass-overlay" role="dialog" aria-modal="true" aria-labelledby="pass-title">
       <div class="pass">
@@ -25,6 +33,7 @@ export const renderPass = (progress: Progress, status: string): string => {
           <p class="pass-kicker">Nightclubbing</p>
           <h2 class="pass-title" id="pass-title">Free entry</h2>
           <p class="pass-club">${escapeHtml(progress.clubName)}</p>
+          ${rank === null ? '' : `<p class="pass-rank">#${rank} hottest on the street</p>`}
           <div class="pass-body">
             ${look ? `<img class="pass-owner" src="${lookImage(look, 3)}" alt="" />` : ''}
             <canvas class="pass-qr" role="img" aria-label="QR code for the game link"></canvas>

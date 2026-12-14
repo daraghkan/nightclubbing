@@ -322,7 +322,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
-    <button class="btn secondary" data-action="pass-open">${icon('vip')}Invite a friend: free entry</button>
+    <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
     <button class="btn secondary" data-action="board-open">${icon('trophy')}Hottest clubs${rankTag()}</button>
     <div class="row">
       <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
@@ -421,7 +421,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
       ${streetLine()}
       <button class="btn primary" data-action="again">Play another night</button>
       <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
-      <button class="btn secondary" data-action="pass-open">${icon('vip')}Invite a friend: free entry</button>
+      <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
 };

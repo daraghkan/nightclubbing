@@ -1151,6 +1151,11 @@ input {
   color: var(--c-white);
 }
 
+.pass-rank {
+  font-size: 13px;
+  color: var(--c-amber);
+}
+
 .pass-body {
   display: flex;
   align-items: flex-end;
@@ -1195,6 +1200,8 @@ input {
   .pass {
     animation: none;
   }
+}
+
 /* Hottest clubs: a ranked list over the street. */
 .board-overlay {
   position: fixed;

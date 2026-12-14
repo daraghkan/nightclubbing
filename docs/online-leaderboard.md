@@ -1,6 +1,12 @@
 # Online hottest clubs: plan
 
-Status: proposed, not built. The board in the game today ranks your club against made-up rival clubs (`src/hottest.ts`). This plan puts real players on it.
+Status: not built. Player accounts and a server were approved as the next job (2026-12-14), so the online board comes with them (phase 3), and phases 1 and 2 are only needed if real players should see each other sooner.
+
+## What exists today
+
+- **No server and no stored scores.** The board in the game (`src/hottest.ts`) ranks your club against nine made-up rival clubs. Your heat is worked out from your save each time the board opens; the rivals' heat is worked out from your night count. Nothing is sent anywhere.
+- **No player id.** A club is a save slot in the browser's local storage (`nightclubbing:slot:1` to `3`, `src/storage.ts`). The same person on another phone, or after clearing site data, is a new club.
+- **The free entry pass** (`src/share/pass.ts`) shares the plain game link, `https://nightclubbing.pages.dev/`. It carries no club, owner or player id, so the game cannot tell who invited whom yet.
 
 ## The problem to solve first
 
@@ -14,8 +20,14 @@ Every club lives only in its own browser. A server that accepts a score from a b
 
 Rival clubs stay on the board until there are enough real players to fill it, so a new street never looks empty.
 
+## For the accounts job
+
+- Give each club a server id, and add it to the pass link (for example `?invite=<id>`) so invite rewards can find the friend who sent it.
+- Move heat into the server's own record of each night, with the same formula as `playerHeat` in `src/hottest.ts`.
+- Keep the rivals as filler until a street has enough real clubs.
+
 ## Decisions for the owner
 
-- Ship phase 1 as a toy, or wait for accounts and go straight to phase 3.
+- Whether phase 1 (an unchecked board) is worth shipping before accounts.
 - Which club names are allowed (any text, or picked from a list).
 - Whether the board is global or one street per city.
