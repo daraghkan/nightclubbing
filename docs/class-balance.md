@@ -6,7 +6,7 @@ The first, simple RPG layer. Every number is in `src/data/classes.ts`; the rules
 
 ## How it works
 
-- **Classes.** The player picks an owner class when starting a club. A save from before classes asks once, the next time the player opens for the night. Seven are playable: Promoter, DJ, Ex-bouncer, Bartender, Trust-fund kid, Underground raver and Influencer. Twelve more (sound engineer, drag host, record label boss and others) are in the data as locked and show as "Coming later" on the pick screen.
+- **Classes.** The player picks an owner class when starting a club. A save from before classes asks once, the next time the player opens for the night. Seven are playable: Promoter, DJ, Ex-bouncer, Bartender, Trust-fund kid, Underground raver and Influencer.
 - **Stats.** Charm, Ear, Nerve, Hustle and Style, from 1 to 10. The class sets the starting stats. Perks and crew add to them.
 - **Odds.** 19 of the 21 gamble choices are tagged with a stat (`stat` on the gamble in `src/data/moments.ts`). Each point above 5 adds 4 percentage points to the chance, and each point below takes 4 off, between 5% and 95%. The choice shows the stat and the chance after it: "Nerve 71%". "Hope it holds" and "Take the money" stay pure luck.
 - **Stat checks.** Seven moments have an extra choice that needs a stat of 7 (`check` on the choice): VIP at the door (Charm), the DJ is late (Ear), a fight (Nerve), noise complaint (Charm), music critic (Style), rival promo night (Style), last drinks (Hustle). Below 7 the choice shows "Needs Nerve 7" and cannot be picked.

@@ -2,9 +2,8 @@
 // This file is artwork drawn in code. It is not covered by the AGPL-3.0 licence of the rest of
 // the code; see TRADEMARKS.md.
 
-// The class pick: the seven classes stand in a circle on a turning stage, with the locked classes
-// as dark silhouettes in a ring behind them. Swipe, drag, tap the arrows or use the arrow keys to
-// turn it. With Reduce Motion the stage snaps one place at a time instead of spinning.
+// The class pick: the seven classes stand in a circle on a turning stage. Swipe, drag, tap the
+// arrows or use the arrow keys to turn it. With Reduce Motion the stage snaps one place at a time instead of spinning.
 
 import { CLASS_LOOKS } from '../scene/people';
 import type { Look } from '../scene/sprites';
@@ -19,7 +18,6 @@ export interface Carousel {
 
 interface Options {
   classes: readonly ClassId[];
-  lockedCount: number;
   start: number;
   // Called whenever a different class comes to the front.
   onFront: (index: number) => void;
@@ -27,10 +25,9 @@ interface Options {
 
 // Canvas size in pixels; shown at one canvas pixel per CSS pixel, so the art stays sharp.
 const WIDTH = 360;
-const HEIGHT = 232;
+const HEIGHT = 200;
 const CX = WIDTH / 2;
-const RING = { rx: 132, ry: 30, feetY: 196 };
-const BACK = { rx: 172, ry: 12, feetY: 112 };
+const RING = { rx: 132, ry: 30, feetY: 164 };
 const FRONT_SCALE = 3;
 // Pixels of drag that turn the stage by one place.
 const DRAG_STEP = 70;
@@ -74,9 +71,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   const drawStage = (turn: number): void => {
     // Back wall, dark, with a soft band of light.
     px(0, 0, WIDTH, HEIGHT, '#0a0614');
-    for (let y = 40; y < 150; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#150b26' : '#120a1c');
-    // The far ring's platform.
-    ellipse(CX, BACK.feetY + 2, BACK.rx + 14, BACK.ry + 4, '#150b26');
+    for (let y = 20; y < 130; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#150b26' : '#120a1c');
     // The turning stage: rim, top and lights round the edge that move with it.
     ellipse(CX, RING.feetY + 6, RING.rx + 30, RING.ry + 12, '#120a1c');
     ellipse(CX, RING.feetY + 2, RING.rx + 26, RING.ry + 10, '#3f2668');
@@ -100,38 +95,9 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     g.globalAlpha = 1;
   };
 
-  const lock = (x: number, y: number): void => {
-    // A small padlock over a silhouette.
-    px(x - 2, y - 4, 4, 1, '#a8a2c0');
-    px(x - 3, y - 3, 1, 3, '#a8a2c0');
-    px(x + 2, y - 3, 1, 3, '#a8a2c0');
-    px(x - 4, y, 8, 6, '#ffd23f');
-    px(x - 4, y + 5, 8, 1, '#a8601a');
-    px(x - 1, y + 2, 2, 2, '#120a1c');
-  };
-
   const draw = (now: number): void => {
     const beat = Math.floor(now / 380);
     drawStage(angle);
-    // Locked classes: a ring of silhouettes behind, turning the other way, slower.
-    const backs: { depth: number; paint: () => void }[] = [];
-    for (let i = 0; i < options.lockedCount; i += 1) {
-      const a = ((i + angle * 0.5) * Math.PI * 2) / options.lockedCount + Math.PI;
-      const depth = (Math.cos(a) + 1) / 2;
-      const x = CX + BACK.rx * Math.sin(a);
-      const y = BACK.feetY + BACK.ry * Math.cos(a);
-      const scale = 1 + depth * 0.5;
-      const look = looks[i % count] ?? CLASS_LOOKS.promoter;
-      backs.push({
-        depth,
-        paint: () => {
-          drawPerson(g, look, STILL, x, y, scale, { kind: 'silhouette' });
-          if (depth > 0.25) lock(x, y - 36 * scale - 6);
-        },
-      });
-    }
-    backs.sort((p, q) => p.depth - q.depth).forEach((b) => b.paint());
-
     // The seven classes, back to front.
     const people = looks.map((look, i) => {
       const a = ((i - angle) * Math.PI * 2) / count;

@@ -70,14 +70,6 @@ export interface OwnerClass {
   perks: readonly Perk[];
 }
 
-export interface LockedClass {
-  id: string;
-  name: string;
-  blurb: string;
-  // How it will unlock, once that exists. Not playable yet.
-  unlock: string;
-}
-
 export const CLASSES: readonly OwnerClass[] = [
   {
     id: 'promoter',
@@ -191,22 +183,6 @@ export const CLASSES: readonly OwnerClass[] = [
       { id: 'security-detail', name: 'Security detail', blurb: '−6 starting risk.', bonus: { club: { startRisk: -6 } } },
     ],
   },
-];
-
-// Class ideas for later. In the data so the pick screen can show them as coming soon; not playable.
-export const LOCKED_CLASSES: readonly LockedClass[] = [
-  { id: 'sound-engineer', name: 'Sound engineer', blurb: 'Hears a blown tweeter from the car park.', unlock: 'Coming later' },
-  { id: 'drag-host', name: 'Drag host', blurb: 'Runs the room from the stage, in heels.', unlock: 'Coming later' },
-  { id: 'label-boss', name: 'Record label boss', blurb: 'Signs the DJs before anyone else has heard of them.', unlock: 'Coming later' },
-  { id: 'event-planner', name: 'Event planner', blurb: 'Has a spreadsheet for the spreadsheet.', unlock: 'Coming later' },
-  { id: 'publican', name: 'Old-school publican', blurb: 'Ran the corner pub for thirty years. Knows every regular by name.', unlock: 'Coming later' },
-  { id: 'fixer', name: 'Fixer', blurb: 'Can get anything by Friday. Do not ask how.', unlock: 'Coming later' },
-  { id: 'paramedic', name: 'Paramedic', blurb: 'Seen every way a night can go wrong.', unlock: 'Coming later' },
-  { id: 'student', name: 'Student', blurb: 'Broke, keen, and knows where the whole campus is going tonight.', unlock: 'Coming later' },
-  { id: 'tour-manager', name: 'Tour manager', blurb: 'Gets the act on stage on time, every time.', unlock: 'Coming later' },
-  { id: 'tech-founder', name: 'Tech founder', blurb: 'Wants to disrupt the dance floor. Has an app for the queue.', unlock: 'Coming later' },
-  { id: 'vj', name: 'VJ', blurb: 'Turns the walls into a light show.', unlock: 'Coming later' },
-  { id: 'chef', name: 'Chef', blurb: 'The late-night menu is the reason half the crowd came.', unlock: 'Coming later' },
 ];
 
 // Once a class's own perks are all taken, each level offers one point of training in any stat.

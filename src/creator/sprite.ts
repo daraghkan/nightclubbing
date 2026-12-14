@@ -38,14 +38,16 @@ const dim = (hex: string, amount: number): string => {
   return `#${mixC(r, night[0])}${mixC(g, night[1])}${mixC(b, night[2])}`;
 };
 
-export type Shade = { kind: 'dim'; level: number } | { kind: 'silhouette' };
+export interface Shade {
+  kind: 'dim';
+  level: number;
+}
 
 const cache = new Map<string, HTMLCanvasElement>();
 
 // One frame at one art pixel per canvas pixel. dim levels run 0 (full colour) to 5 (darkest).
 export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', level: 0 }): HTMLCanvasElement => {
-  const shadeKey = shade.kind === 'dim' ? `d${shade.level}` : 's';
-  const key = `${look.key}|${pose.torso}|${pose.legs}|${pose.flip ? 1 : 0}|${shadeKey}`;
+  const key = `${look.key}|${pose.torso}|${pose.legs}|${pose.flip ? 1 : 0}|d${shade.level}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const canvas = document.createElement('canvas');
@@ -58,13 +60,7 @@ export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', leve
     if (colour === null) return;
     const x = i % PERSON_WIDTH;
     const y = Math.floor(i / PERSON_WIDTH);
-    if (shade.kind === 'silhouette') {
-      // A dark shape with a faint rim where it meets clear pixels.
-      const edge = [i - 1, i + 1, i - PERSON_WIDTH, i + PERSON_WIDTH].some((j) => pixels[j] === null || pixels[j] === undefined);
-      g.fillStyle = edge ? '#3f2668' : '#150b26';
-    } else {
-      g.fillStyle = shade.level === 0 ? colour : dim(colour, shade.level * 0.13);
-    }
+    g.fillStyle = shade.level === 0 ? colour : dim(colour, shade.level * 0.13);
     g.fillRect(x, y, 1, 1);
   });
   cache.set(key, canvas);

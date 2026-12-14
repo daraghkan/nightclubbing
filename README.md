@@ -12,7 +12,7 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
   <img src="docs/screenshots/howto-1-390x844.png" alt="The first how-to-play card over the start screen" width="240" />
 </p>
 <p>
-  <img src="docs/screenshots/class-carousel.gif" alt="The seven owner classes turning on a round stage, with locked classes as silhouettes behind" width="240" />
+  <img src="docs/screenshots/class-carousel.gif" alt="The seven owner classes turning on a round stage" width="240" />
   <img src="docs/screenshots/look-editor-clothes-390x844.png" alt="The look editor: a big dancing preview above tabs, options and colour swatches" width="240" />
   <img src="docs/screenshots/load-game-390x844.png" alt="Load game: three save slots with club, class, level, nights, cash and last played date" width="240" />
 </p>

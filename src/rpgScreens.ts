@@ -1,7 +1,7 @@
 // The owner and crew screens: pick a class, see stats and level, pick a perk on level-up, hire crew
 // and change class between nights. Markup reuses the upgrade screen's classes, like src/preNight.ts.
 
-import { CLASSES, CREW, LEVELS, LOCKED_CLASSES, STATS, classById, isClassId } from './data/classes';
+import { CLASSES, CREW, LEVELS, STATS, classById, isClassId } from './data/classes';
 import type { Bonus, OwnerClass } from './data/classes';
 import {
   classChangeFee,
@@ -91,19 +91,6 @@ const classCard = (cls: OwnerClass, action: string, button: string, disabled = f
     <p class="up-next"><span>Weakness</span>${chip(cls.weakness, 'down')}</p>
   </li>`;
 
-const lockedList = (): string => `
-  <h3>More owners, coming later</h3>
-  <ul class="upgrade-list">${LOCKED_CLASSES.map(
-    (c) => `
-    <li class="upgrade is-locked">
-      <div class="up-head">
-        <div class="up-title"><b>${escapeHtml(c.name)}</b></div>
-        <span class="locked">${escapeHtml(c.unlock)}</span>
-      </div>
-      <p class="up-blurb">${escapeHtml(c.blurb)}</p>
-    </li>`,
-  ).join('')}</ul>`;
-
 const renderPickClass = (view: { then: 'open' | 'start' }, progress: Progress): string => {
   const intro =
     progress.nightsPlayed > 0
@@ -112,8 +99,7 @@ const renderPickClass = (view: { then: 'open' | 'start' }, progress: Progress): 
   return `
     ${head('Pick your owner', view.then === 'open' ? 'rpg-cancel-open' : 'rpg-cancel-start')}
     <p class="up-blurb">${intro}</p>
-    <ul class="upgrade-list">${CLASSES.map((c) => classCard(c, 'rpg-pick-class', 'Pick')).join('')}</ul>
-    ${lockedList()}`;
+    <ul class="upgrade-list">${CLASSES.map((c) => classCard(c, 'rpg-pick-class', 'Pick')).join('')}</ul>`;
 };
 
 const xpLine = (rpg: RpgState): string => {
