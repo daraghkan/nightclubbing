@@ -85,6 +85,7 @@ The club is drawn on a 180 x 260 canvas and scaled by whole device pixels, so it
 
 ## Credits
 
+- Font: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by Stefie Justprince, Copyright 2021 The Pixelify Sans Project Authors, under the [SIL Open Font License 1.1](public/fonts/PixelifySans-OFL.txt).
 - Venue data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database Licence. See [docs/DATA.md](docs/DATA.md).
 
 ## Contributing

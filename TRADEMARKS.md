@@ -9,7 +9,13 @@ The following are **not** covered by that licence. They are copyright Daragh Kan
 - **The pixel art.** In this game the art is drawn in code, so these files are artwork, not AGPL code:
   - `src/scene/sprites.ts`: the palette, sprites and scene layout.
   - `src/scene/clubScene.ts`: the drawing of the club, its people and its animation.
+  - `src/scene/people.ts`: the people, built from layers (hair, face, clothes, shoes and accessories).
+  - `src/ui/icons.ts`: the pixel icons for stats, add-ons and moments.
 - **Screenshots and GIFs** in `docs/screenshots/`.
+
+## Third-party font
+
+The pixel font, Pixelify Sans (`public/fonts/PixelifySans.woff2`), is not ours. It is Copyright 2021 The Pixelify Sans Project Authors and licensed under the [SIL Open Font License 1.1](public/fonts/PixelifySans-OFL.txt). It is free to use, change and share under that licence.
 
 ## What you may do
 

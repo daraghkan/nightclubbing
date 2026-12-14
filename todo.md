@@ -1,5 +1,6 @@
 | Summary | Instructions & Context | Urgency | Effort | Impact | Risk | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| Fit four-choice moments on small phones | At 360 x 640 the six moments with a stat-check choice (vip-door, dj-late, fight, noise, blogger, rival-promo) show the scene at 56% of the height, below the 60% target; three-choice moments are at 61%. Main was at 51–53% before the restyle. Options: shorter choice labels, or a two-by-two choice grid when there are four. | 4 | 2 | 4 | 1 | Open |
 | Connect Cloudflare Pages to GitHub | Owner step: Wrangler is signed out and Pages needs a browser to link GitHub. Steps in the release report. Build command `pnpm build`, output `dist`, branch `main`. | 9 | 1 | 9 | 1 | Open |
 | Play-test and tune one night | Owner plays several nights on a phone. Adjust numbers in `src/data/moments.ts` (`TUNING` and effects). A random-choice simulation gives about $900 a night and a 14% shutdown rate. | 8 | 2 | 8 | 1 | Open |
 | Pre-night door policy | The pre-night screen (`src/preNight.ts`) now picks the music and books a DJ. Add a door policy choice there (strict, normal, free entry) that shifts risk and crowd for the night. | 6 | 3 | 7 | 2 | Open |
