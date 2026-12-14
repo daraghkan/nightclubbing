@@ -114,7 +114,7 @@ const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 const money = (value: number): string => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-AU')}`;
-// The night HUD has one line at 360 px, so cash from $10,000 shows as $12.3k, $245k or $1.23m there.
+// Short cash for tight spots: $12.3k, $245k or $1.23m. The night HUD uses it from $10,000.
 const shortMoney = (value: number): string => {
   const size = Math.abs(value);
   const sign = value < 0 ? '−' : '';
@@ -379,7 +379,8 @@ const menuProps = (): CommandMenuProps => {
     ownerLevel: progress.rpg ? ownerLabel(progress.rpg) : 'No owner yet',
     xpLabel: xp ? `${xp.label}: ${xp.value}` : '',
     xpShare: xpShare(),
-    cash: money(progress.cash),
+    // The panel fits $999,999; past that it shows $1.23m.
+    cash: Math.abs(progress.cash) < 1_000_000 ? money(progress.cash) : shortMoney(progress.cash),
     credibility: progress.credibility,
     rentWhen: due.nights <= 1 ? 'due tonight' : `in ${due.nights} nights`,
     rentAmount: money(due.amount),
