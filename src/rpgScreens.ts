@@ -16,6 +16,7 @@ import {
   xpForLevel,
 } from './rpg';
 import type { RpgState } from './rpg';
+import { classSpec } from './looks';
 import type { Progress } from './storage';
 import './rpg.css';
 
@@ -301,14 +302,24 @@ export const handleRpg = (action: string, target: HTMLElement, view: RpgView, pr
       if (!rpg || !isClassId(id)) return { progress, next: { view: 'owner' } };
       if (rpg.crew.length >= crewSlots(levelFor(rpg.xp)) || CREW.hireFee > progress.cash) return { progress, next: { view: 'owner' } };
       return {
-        progress: { ...withRpg(progress, { ...rpg, crew: [...rpg.crew, id] }), cash: progress.cash - CREW.hireFee },
+        progress: {
+          ...withRpg(progress, { ...rpg, crew: [...rpg.crew, id] }),
+          crewLooks: [...progress.crewLooks, classSpec(id)],
+          cash: progress.cash - CREW.hireFee,
+        },
         next: { view: 'owner' },
       };
     }
     case 'rpg-crew-release': {
       const slot = Number(target.dataset.slot);
       if (!rpg || !Number.isInteger(slot)) return { progress, next: view };
-      return { progress: withRpg(progress, { ...rpg, crew: rpg.crew.filter((_, i) => i !== slot) }), next: { view: 'owner' } };
+      return {
+        progress: {
+          ...withRpg(progress, { ...rpg, crew: rpg.crew.filter((_, i) => i !== slot) }),
+          crewLooks: progress.crewLooks.filter((_, i) => i !== slot),
+        },
+        next: { view: 'owner' },
+      };
     }
     case 'rpg-change-open':
       return { progress, next: { view: 'change-class' } };

@@ -5,6 +5,8 @@ import type { StyleId } from './data/styles';
 import { cleanLevels } from './data/upgrades';
 import type { UpgradeLevels } from './data/upgrades';
 import type { RpgState } from './rpg';
+import { classSpec, parseSpec } from './looks';
+import type { LookSpec } from './looks';
 
 export interface Progress {
   clubName: string;
@@ -24,10 +26,20 @@ export interface Progress {
   clubNight: { style: StyleId; held: number } | null;
   // The owner's class, XP, perks and crew. Null until the player picks a class (older saves too).
   rpg: RpgState | null;
+  // The player's name and look. The look is null until it is made (older saves use the class look).
+  ownerName: string;
+  ownerLook: LookSpec | null;
+  // One look per crew member, in the same order as rpg.crew.
+  crewLooks: readonly LookSpec[];
 }
 
+// Three save slots, each under its own key, plus the slot in play.
+export const SLOT_COUNT = 3;
+const slotKey = (slot: number): string => `nightclubbing:slot:${slot}`;
+const ACTIVE_KEY = 'nightclubbing:active-slot';
+// The single save from before slots. Moved into slot 1 once, then removed.
 const KEY = 'nightclubbing:progress:v2';
-// Saves from before the game was renamed. Read once, then saved under the new key.
+// Saves from before the game was renamed.
 const OLD_KEYS = ['last-call:progress:v1'];
 
 export const defaultProgress = (): Progress => ({
@@ -44,6 +56,9 @@ export const defaultProgress = (): Progress => ({
   residentGigs: {},
   clubNight: null,
   rpg: null,
+  ownerName: '',
+  ownerLook: null,
+  crewLooks: [],
 });
 
 const parseGigs = (value: unknown): Record<string, number> => {
@@ -87,6 +102,8 @@ const parseProgress = (value: unknown): Progress | null => {
     return null;
   }
   const upgrades = typeof v.upgrades === 'object' && v.upgrades !== null ? cleanLevels(v.upgrades as Record<string, unknown>) : {};
+  const rpg = parseRpg(v.rpg);
+  const savedCrew = Array.isArray(v.crewLooks) ? (v.crewLooks as unknown[]) : [];
   return {
     clubName: v.clubName,
     cash: v.cash,
@@ -101,7 +118,10 @@ const parseProgress = (value: unknown): Progress | null => {
     lastDj: typeof v.lastDj === 'string' ? v.lastDj : 'playlist',
     residentGigs: parseGigs(v.residentGigs),
     clubNight: parseClubNight(v.clubNight),
-    rpg: parseRpg(v.rpg),
+    rpg,
+    ownerName: typeof v.ownerName === 'string' ? v.ownerName.slice(0, 20) : '',
+    ownerLook: rpg && v.ownerLook !== null && v.ownerLook !== undefined ? parseSpec(v.ownerLook, classSpec(rpg.ownerClass)) : null,
+    crewLooks: rpg ? rpg.crew.map((id, i) => parseSpec(savedCrew[i], classSpec(id))) : [],
   };
 };
 
@@ -113,35 +133,115 @@ const readKey = (key: string): Progress | null => {
   return parsed;
 };
 
-export const loadProgress = (): Progress => {
+export interface Slot {
+  progress: Progress;
+  // When this slot was last saved, as an ISO time.
+  lastPlayed: string;
+}
+
+const readSlot = (slot: number): Slot | null => {
+  const raw = window.localStorage.getItem(slotKey(slot));
+  if (raw === null) return null;
+  const value = JSON.parse(raw) as unknown;
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const progress = parseProgress(v.progress);
+  if (progress === null) {
+    console.warn(`Save slot ${slot} had an unexpected shape; ignoring it.`);
+    return null;
+  }
+  return { progress, lastPlayed: typeof v.lastPlayed === 'string' ? v.lastPlayed : new Date(0).toISOString() };
+};
+
+const writeSlot = (slot: number, progress: Progress): void => {
+  const value: Slot = { progress, lastPlayed: new Date().toISOString() };
+  window.localStorage.setItem(slotKey(slot), JSON.stringify(value));
+};
+
+// Moves the single save from before slots into slot 1 (or the first empty slot). The old keys are removed only once the
+// slot is written, so this runs once and a deleted slot 1 never comes back.
+const migrateOldSave = (): void => {
   try {
-    const current = readKey(KEY);
-    if (current) return current;
-    for (const key of OLD_KEYS) {
-      const old = readKey(key);
-      if (old) return old;
-    }
-    return defaultProgress();
+    const old = [KEY, ...OLD_KEYS].map((key) => (window.localStorage.getItem(key) === null ? null : readKey(key))).find((p) => p !== null);
+    if (!old) return;
+    const empty = Array.from({ length: SLOT_COUNT }, (_, i) => i + 1).find((n) => window.localStorage.getItem(slotKey(n)) === null);
+    // With every slot full, leave the old save where it is.
+    if (empty === undefined) return;
+    writeSlot(empty, old);
+    window.localStorage.setItem(ACTIVE_KEY, String(empty));
+    [KEY, ...OLD_KEYS].forEach((key) => window.localStorage.removeItem(key));
   } catch (error: unknown) {
-    console.warn('Could not load saved progress; starting fresh.', error);
-    return defaultProgress();
+    console.warn('Could not move the old save into slot 1.', error);
   }
 };
 
+migrateOldSave();
+
+const readActive = (): number => {
+  try {
+    const n = Number(window.localStorage.getItem(ACTIVE_KEY));
+    return Number.isInteger(n) && n >= 1 && n <= SLOT_COUNT ? n : 1;
+  } catch (error: unknown) {
+    console.warn('Could not read the save slot in use.', error);
+    return 1;
+  }
+};
+
+// The slot that saveProgress writes to.
+let activeSlot = readActive();
+
+export const currentSlot = (): number => activeSlot;
+
+export const useSlot = (slot: number): void => {
+  activeSlot = slot;
+  try {
+    window.localStorage.setItem(ACTIVE_KEY, String(slot));
+  } catch (error: unknown) {
+    console.warn('Could not remember the save slot in use.', error);
+  }
+};
+
+// Every slot, 1 to SLOT_COUNT, with null for an empty one.
+export const listSlots = (): (Slot | null)[] =>
+  Array.from({ length: SLOT_COUNT }, (_, i) => {
+    try {
+      return readSlot(i + 1);
+    } catch (error: unknown) {
+      console.warn(`Could not read save slot ${i + 1}.`, error);
+      return null;
+    }
+  });
+
+export const hasSaves = (): boolean => listSlots().some((s) => s !== null);
+
+// The first empty slot, or null when all are full.
+export const freeSlot = (): number | null => {
+  const index = listSlots().findIndex((s) => s === null);
+  return index < 0 ? null : index + 1;
+};
+
+export const loadSlot = (slot: number): Progress | null => listSlots()[slot - 1]?.progress ?? null;
+
+export const deleteSlot = (slot: number): void => {
+  try {
+    window.localStorage.removeItem(slotKey(slot));
+  } catch (error: unknown) {
+    console.warn(`Could not delete save slot ${slot}.`, error);
+  }
+};
+
+export const loadProgress = (): Progress => loadSlot(activeSlot) ?? defaultProgress();
+
 export const saveProgress = (progress: Progress): void => {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(progress));
+    writeSlot(activeSlot, progress);
   } catch (error: unknown) {
     console.warn('Could not save progress; it will last until this tab closes.', error);
   }
 };
 
+// Starts the slot in play again from nothing.
 export const resetProgress = (keepSeenHowTo: boolean): Progress => {
-  try {
-    window.localStorage.removeItem(KEY);
-    OLD_KEYS.forEach((key) => window.localStorage.removeItem(key));
-  } catch (error: unknown) {
-    console.warn('Could not clear saved progress.', error);
-  }
+  deleteSlot(activeSlot);
   return { ...defaultProgress(), seenHowTo: keepSeenHowTo };
 };
