@@ -83,6 +83,9 @@ export const djAt = (dj: Dj, gigsPlayed: number): DjNumbers => {
   };
 };
 
+// What the club pays to book a DJ after a class discount (feeShare from feeShareFor in src/rpg.ts).
+export const feeAfterCut = (fee: number, feeShare: number): number => Math.round(fee * feeShare);
+
 // The Better DJ booth add-on keeps every DJ on time.
 export const lateChanceAt = (dj: Dj, levels: UpgradeLevels): number => (levelOf(levels, 'booth') > 0 ? 0 : dj.lateChance);
 
@@ -111,12 +114,16 @@ export interface BookingInput {
   secondStyle: MusicStyle | null;
   // Used only with the Club night add-on.
   clubNight: ClubNightState | null;
+  // Share of the DJ's fee the club pays: 1 by default, less for a DJ owner or DJ crew (src/rpg.ts).
+  feeShare?: number;
 }
 
 export interface BookedNight {
   club: ClubNumbers;
   // Cash paid for the DJ, after any refund.
   fee: number;
+  // The booking fee before any refund, after a class discount.
+  fullFee: number;
   // Credibility change before the night starts (a cancellation).
   credibilityNow: number;
   playsFavourite: boolean;
@@ -154,7 +161,8 @@ export const bookNight = (input: BookingInput): BookedNight => {
   const clubNightCred = isClubNight ? CLUB_NIGHT.credibilityPerNight : 0;
   const clubNightRisk = isClubNight ? CLUB_NIGHT.startRisk : 0;
 
-  const fee = cancelled ? (dj.kind === 'guest' ? numbers.fee * GUEST_CANCEL_KEEP : 0) : numbers.fee;
+  const fullFee = feeAfterCut(numbers.fee, input.feeShare ?? 1);
+  const fee = cancelled ? (dj.kind === 'guest' ? fullFee * GUEST_CANCEL_KEEP : 0) : fullFee;
   // The late-DJ moment comes up only when the booked DJ really is late (src/main.ts makes it the first moment).
   const djLate = late && dj.fee > 0;
   const blockedMoments = djLate ? club.blockedMoments : new Set([...club.blockedMoments, DJ_LATE_MOMENT]);
@@ -174,6 +182,7 @@ export const bookNight = (input: BookingInput): BookedNight => {
       blockedMoments,
     },
     fee: Math.round(fee),
+    fullFee,
     credibilityNow: cancelled ? -CANCEL_CREDIBILITY[dj.kind] : 0,
     playsFavourite,
     isClubNight,

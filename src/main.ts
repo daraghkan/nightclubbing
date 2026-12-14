@@ -3,6 +3,7 @@ import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
 import { openCheckIn } from './checkin/ui';
+import { isClassId } from './data/classes';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
@@ -14,6 +15,9 @@ import { arrivalNote, bookTonight, hasSecondRoom, renderPreNight, startPreNight,
 import type { PreNight, Tonight } from './preNight';
 import { cueMusic, musicMuted, toggleMusicMute, unlockMusic } from './soundtrack';
 import type { MusicCue } from './soundtrack';
+import { OWN_SET_ID, applyBonus, chanceFor, levelFor, meetsCheck, partyBonus, partyStats, perksOwed, statName, xpForNight } from './rpg';
+import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rpgScreens';
+import type { RpgView } from './rpgScreens';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 
@@ -22,8 +26,9 @@ type Screen =
   | { kind: 'prenight'; plan: PreNight }
   | { kind: 'moment'; night: Night }
   | { kind: 'result'; night: Night; resolution: Resolution }
-  | { kind: 'summary'; night: Night; earned: number; credibilityGained: number }
-  | { kind: 'upgrades'; from: 'start' | 'summary' };
+  | { kind: 'summary'; night: Night; earned: number; credibilityGained: number; xpGained: number; levelsGained: number }
+  | { kind: 'upgrades'; from: 'start' | 'summary' }
+  | { kind: 'rpg'; view: RpgView };
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing #app root element');
@@ -94,10 +99,19 @@ const soundButton = (): string =>
 const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
   `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;
 
-const choiceHint = (choice: Choice): string =>
-  'gamble' in choice
-    ? `<span class="hint" aria-label="${Math.round(choice.gamble.chance * 100)}% chance">🎲 ${Math.round(choice.gamble.chance * 100)}%</span>`
-    : '';
+// A gamble shows its chance after the owner's stats, with the stat's name when one applies.
+const choiceHint = (choice: Choice, night: Night): string => {
+  if (choice.check) {
+    const label = `${statName(choice.check.stat)} ${choice.check.min}`;
+    return meetsCheck(choice, night.skills)
+      ? `<span class="hint" aria-label="Stat check passed: ${label}">${label}</span>`
+      : `<span class="hint" aria-label="Needs ${label}">Needs ${label}</span>`;
+  }
+  if (!('gamble' in choice)) return '';
+  const chance = Math.round(chanceFor(choice.gamble, night.skills) * 100);
+  const stat = choice.gamble.stat ? `${statName(choice.gamble.stat)} ` : '';
+  return `<span class="hint" aria-label="${stat}${chance}% chance">🎲 ${stat}${chance}%</span>`;
+};
 
 const affordable = (): number =>
   UPGRADES.filter((u) => {
@@ -260,6 +274,7 @@ const renderStart = (): string => `
       <div><span>⭐ Credibility</span><b>${progress.credibility}</b></div>
       <div><span>🌙 Nights run</span><b>${progress.nightsPlayed}</b></div>
       ${progress.nightsPlayed > 0 ? `<div><span>🏆 Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
+      ${progress.rpg ? `<div><span>Owner</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
     </div>
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
@@ -267,6 +282,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="howto">❓ How to play</button>
     </div>
     <button class="btn secondary" data-action="checkin">Check in at a real club</button>
+    <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
     ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
     ${testerButton()}
   </main>`;
@@ -287,7 +303,7 @@ const renderMoment = (night: Night): string => {
         ${moment.choices
           .map(
             (c, i) =>
-              `<button class="btn choice" data-action="choose" data-index="${i}"><span>${escapeHtml(c.label)}</span>${choiceHint(c)}</button>`,
+              `<button class="btn choice" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
           )
           .join('')}
       </div>
@@ -320,7 +336,17 @@ const renderResult = (night: Night, resolution: Resolution): string => {
     </main>`;
 };
 
-const renderSummary = (night: Night, earned: number, credibilityGained: number): string => {
+const levelUpLine = (xpGained: number, levelsGained: number): string => {
+  const rpg = progress.rpg;
+  if (!rpg) return '';
+  const owed = perksOwed(rpg);
+  return `
+      <div class="totals">${escapeHtml(`${ownerLabel(rpg)} · +${xpGained} XP · ${ownerXpLine(rpg)}`)}</div>
+      ${levelsGained > 0 ? `<div class="totals">${escapeHtml(`Level up: you reached level ${levelFor(rpg.xp)}.`)}</div>` : ''}
+      ${owed > 0 ? `<button class="btn secondary" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
+};
+
+const renderSummary = (night: Night, earned: number, credibilityGained: number, xpGained: number, levelsGained: number): string => {
   const hl = highlights(night);
   return `
     ${stage(`
@@ -348,8 +374,9 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number):
               .join('')}</ul>`
           : ''
       }
-      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music and DJ added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
+      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
+      ${levelUpLine(xpGained, levelsGained)}
       <button class="btn primary" data-action="again">Play another night</button>
       <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
@@ -373,6 +400,7 @@ const sceneFor = (current: Screen): SceneState => {
     case 'start':
     case 'prenight':
     case 'upgrades':
+    case 'rpg':
       return {
         upgrades: progress.upgrades,
         crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
@@ -404,9 +432,11 @@ const screenHtml = (current: Screen): string => {
     case 'result':
       return renderResult(current.night, current.resolution);
     case 'summary':
-      return renderSummary(current.night, current.earned, current.credibilityGained);
+      return renderSummary(current.night, current.earned, current.credibilityGained, current.xpGained, current.levelsGained);
     case 'upgrades':
       return renderUpgrades();
+    case 'rpg':
+      return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
   }
 };
 
@@ -426,6 +456,7 @@ const musicCueFor = (current: Screen): MusicCue => {
     case 'start':
     case 'upgrades':
     case 'summary':
+    case 'rpg':
       return { style: null, intensity: 0 };
   }
 };
@@ -444,7 +475,10 @@ const finishNight = (night: Night): void => {
   const earned = night.stats.cash - night.startCash;
   const credibilityGained = night.stats.credibility - night.startCredibility;
   const booking = tonight;
-  const djPlayed = booking !== null && booking.arrival !== 'cancelled' && booking.dj.kind === 'resident';
+  const djPlayed = booking !== null && booking.arrival !== 'cancelled' && booking.dj.kind === 'resident' && booking.dj.id !== OWN_SET_ID;
+  const xpGained = progress.rpg ? xpForNight({ earned, credibilityGained, shutDown: night.shutDown }) : 0;
+  const levelBefore = progress.rpg ? levelFor(progress.rpg.xp) : 1;
+  const rpg = progress.rpg ? { ...progress.rpg, xp: progress.rpg.xp + xpGained } : null;
   const gigs = djPlayed ? (progress.residentGigs[booking.dj.id] ?? 0) + 1 : 0;
   progress = {
     ...progress,
@@ -457,9 +491,11 @@ const finishNight = (night: Night): void => {
       booking?.booked.isClubNight && progress.clubNight
         ? { ...progress.clubNight, held: progress.clubNight.held + 1 }
         : progress.clubNight,
+    rpg,
   };
   saveProgress(progress);
-  screen = { kind: 'summary', night, earned, credibilityGained };
+  const levelsGained = rpg ? levelFor(rpg.xp) - levelBefore : 0;
+  screen = { kind: 'summary', night, earned, credibilityGained, xpGained, levelsGained };
   lastSummary = screen;
 };
 
@@ -513,10 +549,11 @@ const testLink: TestLink | null = import.meta.env.DEV ? readTestLink() : null;
 // night's takings and credibility, so the summary shows them.
 const openNight = (booking: Tonight | null): void => {
   tonight = booking;
-  const club = booking ? booking.booked.club : clubNumbers(progress.upgrades);
+  // The owner's class, perks and crew add to the club after the booking (src/rpg.ts).
+  const club = applyBonus(booking ? booking.booked.club : clubNumbers(progress.upgrades), partyBonus(progress.rpg));
   const fee = booking ? booking.booked.fee : 0;
   const credibility = Math.min(100, Math.max(0, progress.credibility + (booking ? booking.booked.credibilityNow : 0)));
-  const night = startNight(progress.cash - fee, credibility, club);
+  const night = startNight(progress.cash - fee, credibility, club, partyStats(progress.rpg));
   night.startCash = progress.cash;
   night.startCredibility = progress.credibility;
   if (testLink?.preset) night.stats = { ...night.stats, ...testLink.preset };
@@ -534,7 +571,14 @@ const handle = (action: string, target: HTMLElement): void => {
   switch (action) {
     case 'open':
     case 'again':
-      screen = { kind: 'prenight', plan: startPreNight(progress) };
+      // A new club, or a save from before classes: pick an owner once, then carry on to the night.
+      screen = progress.rpg ? { kind: 'prenight', plan: startPreNight(progress) } : { kind: 'rpg', view: { view: 'pick-class', then: 'open' } };
+      break;
+    case 'owner':
+      screen = { kind: 'rpg', view: progress.rpg ? { view: 'owner' } : { view: 'pick-class', then: 'start' } };
+      break;
+    case 'perk':
+      screen = { kind: 'rpg', view: { view: 'perk' } };
       break;
     case 'prenight-home':
       screen = { kind: 'start' };
@@ -672,8 +716,21 @@ const handle = (action: string, target: HTMLElement): void => {
       else screen = { kind: 'moment', night };
       break;
     }
-    default:
-      return;
+    default: {
+      if (screen.kind !== 'rpg') return;
+      const result = handleRpg(action, target, screen.view, progress);
+      if (!result) return;
+      if (result.progress !== progress) {
+        progress = result.progress;
+        saveProgress(progress);
+      }
+      screen = result.next
+        ? { kind: 'rpg', view: result.next }
+        : result.leaveTo === 'open'
+          ? { kind: 'prenight', plan: startPreNight(progress) }
+          : { kind: 'start' };
+      break;
+    }
   }
   render();
   window.scrollTo({ top: 0 });
@@ -701,6 +758,30 @@ app.addEventListener('change', (event) => {
 if (testLink?.maxUpgrades) {
   progress = { ...progress, upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, u.levels.length])), seenHowTo: true };
   howTo = null;
+}
+// Development only: ?owner=<class id from src/data/classes.ts>&xp=<number>&crew=<class ids, comma-separated>
+// sets the owner for this visit, and ?rpg=pick|owner|perk|crew|change opens that owner screen.
+if (import.meta.env.DEV) {
+  const params = new URLSearchParams(window.location.search);
+  const owner = params.get('owner');
+  if (isClassId(owner)) {
+    const xp = Number(params.get('xp') ?? 0);
+    const crew = (params.get('crew') ?? '').split(',').filter(isClassId);
+    progress = { ...progress, rpg: { ownerClass: owner, xp: Number.isFinite(xp) ? xp : 0, perks: [], crew }, seenHowTo: true };
+    howTo = null;
+  }
+  const views: Readonly<Record<string, RpgView>> = {
+    pick: { view: 'pick-class', then: 'open' },
+    owner: { view: 'owner' },
+    perk: { view: 'perk' },
+    crew: { view: 'crew' },
+    change: { view: 'change-class' },
+  };
+  const view = views[params.get('rpg') ?? ''];
+  if (view) {
+    screen = { kind: 'rpg', view };
+    howTo = null;
+  }
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();

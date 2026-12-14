@@ -2,6 +2,8 @@
 // cash: dollars. credibility: 0–100, carries between nights. crowd: people inside (0–hardCap).
 // risk: 0–100, the night ends early if it reaches 100.
 
+import type { StatId } from './classes';
+
 export type Stat = 'cash' | 'credibility' | 'crowd' | 'risk';
 
 export type Effect = Partial<Record<Stat, number>>;
@@ -13,13 +15,19 @@ export interface Outcome {
 
 export interface Gamble {
   chance: number;
+  // The owner's stat that shifts this chance (src/rpg.ts, odds in src/data/classes.ts). None: pure luck.
+  stat?: StatId;
   win: Outcome;
   lose: Outcome;
 }
 
-export type Choice =
-  | { label: string; outcome: Outcome }
-  | { label: string; gamble: Gamble };
+// A choice only the owner and crew can take with this stat or higher. Shown as "Needs Charm 7".
+export interface StatCheck {
+  stat: StatId;
+  min: number;
+}
+
+export type Choice = ({ label: string; outcome: Outcome } | { label: string; gamble: Gamble }) & { check?: StatCheck };
 
 export interface Requirement {
   minCrowd?: number;
@@ -77,6 +85,7 @@ export const MOMENTS: Moment[] = [
         label: 'Cover charge like everyone',
         gamble: {
           chance: 0.5,
+          stat: 'charm',
           win: { text: 'They pay up and post about your "strict door".', effect: { credibility: 8, cash: 140, crowd: 7 } },
           lose: { text: 'They storm off to the place down the street.', effect: { credibility: -4 } },
         },
@@ -84,6 +93,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Sorry, full tonight',
         outcome: { text: 'Exclusive. Or rude. People are split.', effect: { credibility: 2, crowd: -5 } },
+      },
+      {
+        label: 'Sell them a VIP table',
+        check: { stat: 'charm', min: 7 },
+        outcome: { text: 'They love being recognised. Bottles, photos, a big tab.', effect: { credibility: 6, crowd: 7, cash: 180 } },
       },
     ],
   },
@@ -102,6 +116,7 @@ export const MOMENTS: Moment[] = [
         label: 'Have a quiet word',
         gamble: {
           chance: 0.7,
+          stat: 'charm',
           win: { text: 'They settle down and tip the bar staff.', effect: { cash: 40, risk: -4 } },
           lose: { text: 'Offended, they leave and take their mates.', effect: { crowd: -15, credibility: -3 } },
         },
@@ -123,6 +138,7 @@ export const MOMENTS: Moment[] = [
         label: 'Bartender takes the decks',
         gamble: {
           chance: 0.4,
+          stat: 'ear',
           win: { text: 'Turns out Mel was a DJ in another life. Legendary.', effect: { credibility: 10, crowd: 15 } },
           lose: { text: 'Three ABBA songs in a row. People drift out.', effect: { credibility: -6, crowd: -12 } },
         },
@@ -134,6 +150,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Free entry until they arrive',
         outcome: { text: 'Cheap crowd, but a crowd.', effect: { crowd: 20, cash: -80 } },
+      },
+      {
+        label: 'Take the decks yourself',
+        check: { stat: 'ear', min: 7 },
+        outcome: { text: 'You read the room perfectly. Nobody wants the headliner now.', effect: { credibility: 8, crowd: 12 } },
       },
     ],
   },
@@ -156,6 +177,7 @@ export const MOMENTS: Moment[] = [
         label: '"Room temp is the new trend"',
         gamble: {
           chance: 0.3,
+          stat: 'style',
           win: { text: 'Somehow it works. A food blogger calls it bold.', effect: { credibility: 6 } },
           lose: { text: 'Nobody buys it. Tab totals drop.', effect: { cash: -40, credibility: -4 } },
         },
@@ -178,6 +200,7 @@ export const MOMENTS: Moment[] = [
         label: 'Talk them down yourself',
         gamble: {
           chance: 0.55,
+          stat: 'nerve',
           win: { text: 'Hugs all round. You buy them a water each.', effect: { risk: -12, credibility: 4 } },
           lose: { text: 'You catch an elbow. Now it is a brawl.', effect: { risk: 18, crowd: -10, credibility: -5 } },
         },
@@ -185,6 +208,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Turn the music up',
         outcome: { text: 'Out of sight, out of mind. For now.', effect: { risk: 14 } },
+      },
+      {
+        label: 'Stare them down',
+        check: { stat: 'nerve', min: 7 },
+        outcome: { text: 'One look and they both remember they have work tomorrow.', effect: { risk: -14, credibility: 3 } },
       },
     ],
   },
@@ -199,6 +227,7 @@ export const MOMENTS: Moment[] = [
         label: 'Deal',
         gamble: {
           chance: 0.6,
+          stat: 'style',
           win: { text: 'The story lands. Your line doubles.', effect: { credibility: 9, crowd: 18, cash: -70 } },
           lose: { text: 'The followers are bots. You are out $70.', effect: { cash: -70 } },
         },
@@ -250,6 +279,7 @@ export const MOMENTS: Moment[] = [
         label: 'Offer free drinks for life',
         gamble: {
           chance: 0.5,
+          stat: 'charm',
           win: { text: 'They take the deal and join the dance floor.', effect: { risk: -10, cash: -30, credibility: 3 } },
           lose: { text: 'Teetotal. Council is called.', effect: { risk: 15 } },
         },
@@ -257,6 +287,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Ignore them',
         outcome: { text: 'The bass keeps thumping. So does the risk.', effect: { risk: 16, credibility: 2 } },
+      },
+      {
+        label: 'Talk the neighbour round',
+        check: { stat: 'charm', min: 7 },
+        outcome: { text: 'Ten minutes on the step. They leave with a free pass and a smile.', effect: { risk: -10, credibility: 2 } },
       },
     ],
   },
@@ -296,6 +331,7 @@ export const MOMENTS: Moment[] = [
         label: 'Ask the DJ to go deep',
         gamble: {
           chance: 0.5,
+          stat: 'ear',
           win: { text: '"The best room in town right now."', effect: { credibility: 14, crowd: -6 } },
           lose: { text: 'The floor empties for the deep cuts.', effect: { crowd: -15, credibility: 2 } },
         },
@@ -303,6 +339,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Leave them be',
         outcome: { text: 'Whatever they write, they write.', effect: {} },
+      },
+      {
+        label: 'Give them the tour',
+        check: { stat: 'style', min: 7 },
+        outcome: { text: 'The lighting, the booth, the back bar. They love the details.', effect: { credibility: 10, cash: -20 } },
       },
     ],
   },
@@ -342,6 +383,7 @@ export const MOMENTS: Moment[] = [
         label: 'Throw a dance-off with a prize',
         gamble: {
           chance: 0.6,
+          stat: 'style',
           win: { text: 'Absolute scenes. Nobody leaves.', effect: { credibility: 7, crowd: 10, cash: -30 } },
           lose: { text: 'Nobody enters. Awkward.', effect: { credibility: -4, crowd: -8 } },
         },
@@ -349,6 +391,11 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Do nothing',
         outcome: { text: 'A chunk of the room wanders off.', effect: { crowd: -18 } },
+      },
+      {
+        label: 'Turn it into a theme night',
+        check: { stat: 'style', min: 7 },
+        outcome: { text: 'Costumes appear from nowhere. Their $5 drinks look sad next to this.', effect: { credibility: 6, crowd: 12 } },
       },
     ],
   },
@@ -423,6 +470,7 @@ export const MOMENTS: Moment[] = [
         label: 'Give them the decks',
         gamble: {
           chance: 0.75,
+          stat: 'ear',
           win: { text: 'The room explodes. Clips everywhere.', effect: { credibility: 16, crowd: 20 } },
           lose: { text: 'They play a 20-minute ambient piece.', effect: { credibility: -3, crowd: -12 } },
         },
@@ -449,6 +497,7 @@ export const MOMENTS: Moment[] = [
         label: 'Mop around the dancers',
         gamble: {
           chance: 0.7,
+          stat: 'hustle',
           win: { text: 'Smooth work from the glassie.', effect: { risk: -3 } },
           lose: { text: 'Someone goes down hard. Ambulance called.', effect: { risk: 15, credibility: -4 } },
         },
@@ -470,6 +519,7 @@ export const MOMENTS: Moment[] = [
         label: 'Offer them a soft drink',
         gamble: {
           chance: 0.5,
+          stat: 'nerve',
           win: { text: 'Friendly chat about footy. All good.', effect: { risk: -10 } },
           lose: { text: 'They take it the wrong way and look harder.', effect: { risk: 12 } },
         },
@@ -491,6 +541,11 @@ export const MOMENTS: Moment[] = [
         label: 'Keep pouring',
         outcome: { text: 'Big final hour at the bar.', effect: { cash: 140, risk: 10 } },
       },
+      {
+        label: 'Push the top shelf',
+        check: { stat: 'hustle', min: 7 },
+        outcome: { text: 'Last call for the good stuff. The till rings all the way to close.', effect: { cash: 200, risk: 4 } },
+      },
     ],
   },
   {
@@ -505,6 +560,7 @@ export const MOMENTS: Moment[] = [
         label: 'Lock-in for the loyal',
         gamble: {
           chance: 0.5,
+          stat: 'nerve',
           win: { text: 'The stuff of legend. Word spreads all week.', effect: { credibility: 12, cash: 80 } },
           lose: { text: 'Council inspector walking their dog notices.', effect: { risk: 25 } },
         },
@@ -557,6 +613,7 @@ export const MOMENTS: Moment[] = [
         label: 'Check the cameras',
         gamble: {
           chance: 0.5,
+          stat: 'hustle',
           win: { text: 'Caught on camera. Jacket returned, phone and all.', effect: { credibility: 4 } },
           lose: { text: 'Nothing on tape. They post about it.', effect: { credibility: -4, risk: 3 } },
         },
@@ -583,6 +640,7 @@ export const MOMENTS: Moment[] = [
         label: 'Keep it open, call it a rain party',
         gamble: {
           chance: 0.45,
+          stat: 'style',
           win: { text: 'Dancing in the rain. The photos go everywhere.', effect: { credibility: 8, crowd: 10 } },
           lose: { text: 'Soaked guests leave, and someone slips on the stairs.', effect: { crowd: -25, risk: 10, credibility: -3 } },
         },
@@ -605,6 +663,7 @@ export const MOMENTS: Moment[] = [
         label: 'Send a staffer out to hush them',
         gamble: {
           chance: 0.65,
+          stat: 'nerve',
           win: { text: 'Polite and firm. The courtyard calms down.', effect: { risk: -2 } },
           lose: { text: 'A neighbour calls council anyway.', effect: { risk: 12, credibility: -2 } },
         },
@@ -627,6 +686,7 @@ export const MOMENTS: Moment[] = [
         label: 'Kill the fog and reset the panel',
         gamble: {
           chance: 0.6,
+          stat: 'nerve',
           win: { text: 'Reset in time. Hardly anyone noticed.', effect: { risk: 2 } },
           lose: { text: 'The brigade turns up anyway, and they are not happy.', effect: { risk: 22, credibility: -4, crowd: -15 } },
         },
@@ -649,6 +709,7 @@ export const MOMENTS: Moment[] = [
         label: 'Full price, but sparklers on top',
         gamble: {
           chance: 0.6,
+          stat: 'hustle',
           win: { text: 'Everyone wants the one with sparklers.', effect: { cash: 220, credibility: 3 } },
           lose: { text: 'A sparkler lands in a napkin. Small fire, big fuss.', effect: { risk: 9, cash: -40 } },
         },
@@ -671,6 +732,7 @@ export const MOMENTS: Moment[] = [
         label: 'Let them put on a show',
         gamble: {
           chance: 0.75,
+          stat: 'hustle',
           win: { text: 'Gasps, cheers and a queue for the flaming drink.', effect: { cash: 260, credibility: 5 } },
           lose: { text: 'Eyebrows singed. Security takes the lighter away.', effect: { risk: 10, credibility: -2 } },
         },

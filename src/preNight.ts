@@ -1,7 +1,7 @@
 // The pre-night screen: pick tonight's music style (and the second room's, with that add-on),
 // then book a DJ. Markup reuses the upgrade screen's classes so a restyle reaches it too.
 
-import { CLUB_NIGHT, TIER_NAMES, bookNight, djAt, lateChanceAt, lockReason, regularsFor, rollArrival } from './booking';
+import { CLUB_NIGHT, TIER_NAMES, bookNight, djAt, feeAfterCut, lateChanceAt, lockReason, regularsFor, rollArrival } from './booking';
 import type { Arrival, BookedNight, LockReason } from './booking';
 import { GUESTS, PLAYLIST, RESIDENTS, bookableById } from './data/djs';
 import type { Dj } from './data/djs';
@@ -9,6 +9,7 @@ import { STYLES, styleById } from './data/styles';
 import type { MusicStyle, StyleId } from './data/styles';
 import { clubNumbers, levelOf } from './data/upgrades';
 import type { ClubNumbers } from './data/upgrades';
+import { OWN_SET_ID, canPlayOwnSet, feeShareFor, ownSetDj, partyStats } from './rpg';
 import type { Progress } from './storage';
 
 export type PreNightStep = 'style' | 'second' | 'dj';
@@ -117,29 +118,32 @@ const lockText = (reason: LockReason, credibility: number): string => {
 };
 
 const djCard = (dj: Dj, state: PreNight, progress: Progress): string => {
-  const gigs = progress.residentGigs[dj.id] ?? 0;
+  const gigs = dj.id === OWN_SET_ID ? 0 : (progress.residentGigs[dj.id] ?? 0);
   const numbers = djAt(dj, gigs);
+  const feeShare = feeShareFor(progress.rpg);
+  const fee = feeAfterCut(numbers.fee, feeShare);
   const reason = lockReason(dj, progress.credibility, progress.upgrades);
   const favourite = dj.styles.includes(state.style);
-  const affordable = numbers.fee === 0 || numbers.fee <= progress.cash;
+  const affordable = fee === 0 || fee <= progress.cash;
   const late = lateChanceAt(dj, progress.upgrades);
   const action =
     reason !== null
       ? `<span class="locked">${escapeHtml(lockText(reason, progress.credibility))}</span>`
       : !affordable
-        ? `<span class="locked">Costs ${money(numbers.fee)}. You have ${money(progress.cash)}.</span>`
-        : `<button class="btn buy" data-action="book-dj" data-id="${dj.id}">${numbers.fee > 0 ? `Book ${money(numbers.fee)}` : 'Free'}</button>`;
-  const kind = dj.id === PLAYLIST.id ? 'No DJ' : dj.kind === 'resident' ? 'Local resident' : 'International guest';
-  const plays =
-    dj.id === PLAYLIST.id ? 'Plays anything' : `Plays ${dj.styles.map((s) => styleName(s)).join(', ')}`;
+        ? `<span class="locked">Costs ${money(fee)}. You have ${money(progress.cash)}.</span>`
+        : `<button class="btn buy" data-action="book-dj" data-id="${dj.id}">${fee > 0 ? `Book ${money(fee)}` : 'Free'}</button>`;
+  const ownSet = dj.id === OWN_SET_ID;
+  const kind = dj.id === PLAYLIST.id ? 'No DJ' : ownSet ? 'You, the owner' : dj.kind === 'resident' ? 'Local resident' : 'International guest';
+  const plays = dj.id === PLAYLIST.id || ownSet ? 'Plays anything' : `Plays ${dj.styles.map((s) => styleName(s)).join(', ')}`;
   const chips: string[] = [];
+  if (numbers.fee > 0 && fee < numbers.fee) chips.push(chip(`Mates rates: ${percent(1 - feeShare)} off ${money(numbers.fee)}`, 'up'));
   if (!favourite) chips.push(chip(`Not their style: half the effect`, 'down'));
   if (numbers.openingDraw) chips.push(chip(`+${numbers.openingDraw} at opening`, 'up'));
   if (numbers.draw) chips.push(chip(`+${Math.round(numbers.draw * 10) / 10} guests a moment`, 'up'));
   if (numbers.spendPerHead) chips.push(chip(`${cents(numbers.spendPerHead)} a head`, 'up'));
   if (numbers.credibility)
     chips.push(chip(`${signed(Math.round(numbers.credibility * 10) / 10)} credibility`, numbers.credibility > 0 ? 'up' : 'down'));
-  if (dj.id !== PLAYLIST.id) chips.push(chip(`Late ${percent(late)} · cancels ${percent(dj.cancelChance)}`));
+  if (dj.id !== PLAYLIST.id && !ownSet) chips.push(chip(`Late ${percent(late)} · cancels ${percent(dj.cancelChance)}`));
   if (dj.kind === 'resident' && gigs > 0 && dj.id !== PLAYLIST.id) chips.push(chip(`Played here ${gigs} times`));
   return `
     <li class="upgrade${reason !== null ? ' is-locked' : ''}">
@@ -178,7 +182,9 @@ const renderDjStep = (state: PreNight, progress: Progress): string => {
     <p class="up-blurb">${rooms} Residents are cheap and reliable. Guests cost more, pull a bigger crowd and can turn up late or cancel.</p>
     ${clubNightPanel(state, progress)}
     <h3>Residents</h3>
-    <ul class="upgrade-list">${[PLAYLIST, ...byFit(RESIDENTS, state.style)].map((dj) => djCard(dj, state, progress)).join('')}</ul>
+    <ul class="upgrade-list">${[PLAYLIST, ...(canPlayOwnSet(progress.rpg) ? [ownSetDj(partyStats(progress.rpg))] : []), ...byFit(RESIDENTS, state.style)]
+      .map((dj) => djCard(dj, state, progress))
+      .join('')}</ul>
     <h3>Guests</h3>
     <ul class="upgrade-list">${byFit(GUESTS, state.style).map((dj) => djCard(dj, state, progress)).join('')}</ul>`;
 };
@@ -196,11 +202,13 @@ export const renderPreNight = (state: PreNight, progress: Progress): string => {
 // Rolls whether the DJ turns up and works out tonight's numbers. Returns null if the DJ cannot be booked.
 export const bookTonight = (state: PreNight, djId: string, progress: Progress, random: () => number): Tonight | null => {
   const style = styleById(state.style);
-  const dj = bookableById(djId);
+  const ownSet = djId === OWN_SET_ID && canPlayOwnSet(progress.rpg);
+  const dj = ownSet ? ownSetDj(partyStats(progress.rpg)) : bookableById(djId);
   if (!style || !dj) return null;
-  const gigs = progress.residentGigs[dj.id] ?? 0;
+  const gigs = ownSet ? 0 : (progress.residentGigs[dj.id] ?? 0);
   if (lockReason(dj, progress.credibility, progress.upgrades) !== null) return null;
-  const fee = djAt(dj, gigs).fee;
+  const feeShare = feeShareFor(progress.rpg);
+  const fee = feeAfterCut(djAt(dj, gigs).fee, feeShare);
   if (fee > 0 && fee > progress.cash) return null;
   const secondStyle = state.secondStyle && hasSecondRoom(progress) ? (styleById(state.secondStyle) ?? null) : null;
   const club: ClubNumbers = clubNumbers(progress.upgrades);
@@ -215,13 +223,15 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
     arrival,
     secondStyle,
     clubNight: hasClubNight(progress) ? progress.clubNight : null,
+    feeShare,
   });
   return { style, secondStyle: booked.secondStyle, dj, arrival, booked };
 };
 
 // One line naming tonight's music and DJ, for the night screens.
 export const tonightLine = (tonight: Tonight): string => {
-  const who = tonight.arrival === 'cancelled' || tonight.dj.id === PLAYLIST.id ? 'the playlist' : tonight.dj.name;
+  const who =
+    tonight.arrival === 'cancelled' || tonight.dj.id === PLAYLIST.id ? 'the playlist' : tonight.dj.id === OWN_SET_ID ? 'you on the decks' : tonight.dj.name;
   const second = tonight.secondStyle ? ` · Second room: ${tonight.secondStyle.name}` : '';
   const clubNight = tonight.booked.isClubNight ? ' · Club night' : '';
   return `<p class="tonight">${escapeHtml(`${tonight.style.name} with ${who}${second}${clubNight}`)}</p>`;
@@ -231,7 +241,8 @@ export const tonightLine = (tonight: Tonight): string => {
 export const arrivalNote = (tonight: Tonight): string => {
   const { dj, arrival, booked } = tonight;
   if (dj.id === PLAYLIST.id) return '';
-  const fullFee = djAt(dj, 0).fee;
+  if (dj.id === OWN_SET_ID) return `<div class="booking-note on-time">${escapeHtml('You are in the booth tonight.')}</div>`;
+  const fullFee = booked.fullFee;
   const text =
     arrival === 'cancelled'
       ? dj.kind === 'guest'
