@@ -221,7 +221,7 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
 
 // One line naming tonight's music and DJ, for the night screens.
 export const tonightLine = (tonight: Tonight): string => {
-  const who = tonight.arrival === 'cancelled' ? 'the house playlist' : tonight.dj.name;
+  const who = tonight.arrival === 'cancelled' || tonight.dj.id === PLAYLIST.id ? 'the playlist' : tonight.dj.name;
   const second = tonight.secondStyle ? ` · Second room: ${tonight.secondStyle.name}` : '';
   const clubNight = tonight.booked.isClubNight ? ' · Club night' : '';
   return `<p class="tonight">${escapeHtml(`${tonight.style.name} with ${who}${second}${clubNight}`)}</p>`;
