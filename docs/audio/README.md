@@ -9,8 +9,12 @@ Background music for Nightclubbing, made in code with the Web Audio API (`src/au
 | [disco.wav](disco.wav) | Disco | 118 BPM | about 16.3 s |
 | [dnb.wav](dnb.wav) | Drum and bass | 174 BPM | about 11 s, and again near 22 s |
 | [hiphop.wav](hiphop.wav) | Hip hop | 90 BPM | about 21.3 s |
+| [minimal.wav](minimal.wav) | Minimal | 124 BPM | about 15.5 s |
+| [trance.wav](trance.wav) | Trance and hard dance | 138 BPM | about 13.9 s |
 
 Each recording raises the crowd intensity from 0.15 to 1 over its first 20 seconds or so, so you hear layers come in: drums and bass first, then hats, chords, lead and extra percussion. Each style has three 8-bar variations that rotate through the night.
+
+In the game, the music is the style booked on the pre-night screen. It starts after the player's first tap (phones block sound before one), gets busier as the room fills, stops at closing or a police shutdown, and has a Music on/off button over the scene that is remembered in this browser.
 
 ## Listening live
 

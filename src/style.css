@@ -839,3 +839,72 @@ body {
   font-size: 0.95rem;
   line-height: 1.2;
 }
+
+/* Pre-night booking: laid out like the upgrade shop, with a short scene and a scrolling list. */
+#app.screen-prenight {
+  height: 100dvh;
+}
+
+.screen-prenight .scene-slot {
+  flex: none;
+  height: 30dvh;
+  align-items: center;
+}
+
+.panel.prenight h3 {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.up-kind {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.upgrade.selected {
+  border-color: var(--cyan);
+}
+
+.upgrade.is-locked {
+  opacity: 0.6;
+}
+
+/* Tonight's music and DJ, and what happened to the booking, above a moment. */
+.tonight {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.booking-note {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.booking-note.late {
+  border-color: var(--amber);
+}
+
+.booking-note.cancelled {
+  border-color: var(--red);
+}
+
+.btn.sound-toggle {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 2;
+  width: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  line-height: 1;
+  background: rgba(7, 4, 13, 0.75);
+}

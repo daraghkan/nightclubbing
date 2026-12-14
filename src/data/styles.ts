@@ -104,7 +104,7 @@ export const STYLES: readonly MusicStyle[] = [
     drawPerMoment: 1,
     barSpendPerHead: 0,
     spendPerTenCredibility: 0,
-    cashPerMoment: 50,
+    cashPerMoment: 35,
     credibilityPerNight: 0,
     riskPerMoment: 0,
     startRisk: 4,

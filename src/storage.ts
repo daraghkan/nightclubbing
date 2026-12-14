@@ -1,4 +1,6 @@
 import { TUNING } from './data/moments';
+import { isStyleId } from './data/styles';
+import type { StyleId } from './data/styles';
 import { cleanLevels } from './data/upgrades';
 import type { UpgradeLevels } from './data/upgrades';
 
@@ -10,6 +12,14 @@ export interface Progress {
   bestNight: number;
   upgrades: UpgradeLevels;
   seenHowTo: boolean;
+  // Tonight's booking choices, kept so the pre-night screen opens on last night's picks.
+  lastStyle: StyleId;
+  lastSecondStyle: StyleId | null;
+  lastDj: string;
+  // Nights each resident has played here (they grow with each gig).
+  residentGigs: Readonly<Record<string, number>>;
+  // The weekly club night's style and how many club nights have run in it.
+  clubNight: { style: StyleId; held: number } | null;
 }
 
 const KEY = 'nightclubbing:progress:v2';
@@ -24,7 +34,29 @@ export const defaultProgress = (): Progress => ({
   bestNight: 0,
   upgrades: {},
   seenHowTo: false,
+  lastStyle: 'house',
+  lastSecondStyle: null,
+  lastDj: 'playlist',
+  residentGigs: {},
+  clubNight: null,
 });
+
+const parseGigs = (value: unknown): Record<string, number> => {
+  if (typeof value !== 'object' || value === null) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter(
+      (entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isInteger(entry[1]) && entry[1] > 0,
+    ),
+  );
+};
+
+const parseClubNight = (value: unknown): Progress['clubNight'] => {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!isStyleId(v.style)) return null;
+  const held = typeof v.held === 'number' && Number.isInteger(v.held) && v.held > 0 ? v.held : 0;
+  return { style: v.style, held };
+};
 
 // Accepts any older save shape: fields it lacks take their default.
 const parseProgress = (value: unknown): Progress | null => {
@@ -49,6 +81,11 @@ const parseProgress = (value: unknown): Progress | null => {
     upgrades,
     // Players with an older save have already played, so they skip the how-to.
     seenHowTo: typeof v.seenHowTo === 'boolean' ? v.seenHowTo : v.nightsPlayed > 0,
+    lastStyle: isStyleId(v.lastStyle) ? v.lastStyle : 'house',
+    lastSecondStyle: isStyleId(v.lastSecondStyle) ? v.lastSecondStyle : null,
+    lastDj: typeof v.lastDj === 'string' ? v.lastDj : 'playlist',
+    residentGigs: parseGigs(v.residentGigs),
+    clubNight: parseClubNight(v.clubNight),
   };
 };
 

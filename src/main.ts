@@ -1,17 +1,23 @@
 import './style.css';
 import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
+import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
 import { advance, choose, clockLabel, highlights, isOver, nightProgress, startNight } from './game';
 import type { Night, Resolution, Stats } from './game';
 import { createClubScene, reactionFor } from './scene/clubScene';
 import type { SceneState } from './scene/clubScene';
+import { arrivalNote, bookTonight, hasSecondRoom, renderPreNight, startPreNight, tonightLine } from './preNight';
+import type { PreNight, Tonight } from './preNight';
+import { cueMusic, musicMuted, toggleMusicMute, unlockMusic } from './soundtrack';
+import type { MusicCue } from './soundtrack';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 
 type Screen =
   | { kind: 'start' }
+  | { kind: 'prenight'; plan: PreNight }
   | { kind: 'moment'; night: Night }
   | { kind: 'result'; night: Night; resolution: Resolution }
   | { kind: 'summary'; night: Night; earned: number; credibilityGained: number }
@@ -26,6 +32,8 @@ let screen: Screen = { kind: 'start' };
 // The how-to-play card on show, or null when the overlay is closed.
 let howTo: number | null = progress.seenHowTo ? null : 0;
 let lastSummary: Screen | null = null;
+// Tonight's booking while a night is on, from the pre-night screen.
+let tonight: Tonight | null = null;
 
 // Tester tools: turned on with ?tester=1 and off with ?tester=0, remembered in this browser.
 // They work in production builds too, for play-testing upgrades. Remove once there are accounts.
@@ -78,8 +86,11 @@ const hud = (night: Night): string => {
     </header>`;
 };
 
+const soundButton = (): string =>
+  `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}">${musicMuted() ? 'Music off' : 'Music on'}</button>`;
+
 const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
-  `<div class="scene-slot" data-fit="${fit}">${overlay}</div>`;
+  `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;
 
 const choiceHint = (choice: Choice): string =>
   'gamble' in choice
@@ -129,7 +140,7 @@ const upgradeCard = (upgrade: Upgrade): string => {
       <p class="up-blurb">${current ? `Now: ${escapeHtml(current.name)}. ` : ''}${escapeHtml(upgrade.blurb)}</p>
       ${
         next
-          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic ? ['🎨 Looks only'] : effectLines(next.effect))
+          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic ? ['🎨 Looks only'] : [...effectLines(next.effect), ...(next.notes ?? [])])
               .map((line) => `<span class="chip">${escapeHtml(line)}</span>`)
               .join('')}</p>`
           : ''
@@ -263,6 +274,8 @@ const renderMoment = (night: Night): string => {
   return `
     ${stage(hud(night))}
     <main class="panel moment">
+      ${tonight ? tonightLine(tonight) : ''}
+      ${tonight && night.index === 0 ? arrivalNote(tonight) : ''}
       <div class="story">
         <h2><span class="title-emoji">${moment.emoji}</span> ${escapeHtml(moment.title)}</h2>
         <p>${escapeHtml(moment.text)}</p>
@@ -293,6 +306,7 @@ const renderResult = (night: Night, resolution: Resolution): string => {
   return `
     ${stage(hud(night))}
     <main class="panel result">
+      ${tonight ? tonightLine(tonight) : ''}
       <div class="story">
         <div class="picked">${entry.emoji} ${escapeHtml(entry.choiceLabel)}</div>
         <p>${escapeHtml(entry.text)}</p>
@@ -318,7 +332,9 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number):
         <div><span>⭐ Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
         <div><span>👥 Crowd peak</span><b>${night.crowdPeak}</b></div>
         <div><span>🍸 Bar takings</span><b>${money(night.takings)}</b></div>
+        ${tonight && tonight.booked.fee > 0 ? `<div><span>DJ fee</span><b class="down">${money(-tonight.booked.fee)}</b></div>` : ''}
       </div>
+      ${tonight ? tonightLine(tonight) : ''}
       ${
         hl.length > 0
           ? `<h3>Highlights</h3><ul class="highlights">${hl
@@ -329,7 +345,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number):
               .join('')}</ul>`
           : ''
       }
-      ${night.upgradeCredibility > 0 ? `<div class="totals">Your upgrades added ⭐ ${night.upgradeCredibility} at closing.</div>` : ''}
+      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music and DJ added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
       <button class="btn primary" data-action="again">Play another night</button>
       <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
@@ -352,6 +368,7 @@ const nightScene = (night: Night, reaction: SceneState['reaction'], phase: Scene
 const sceneFor = (current: Screen): SceneState => {
   switch (current.kind) {
     case 'start':
+    case 'prenight':
     case 'upgrades':
       return {
         upgrades: progress.upgrades,
@@ -377,6 +394,8 @@ const screenHtml = (current: Screen): string => {
   switch (current.kind) {
     case 'start':
       return renderStart();
+    case 'prenight':
+      return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderPreNight(current.plan, progress)}`;
     case 'moment':
       return renderMoment(current.night);
     case 'result':
@@ -388,6 +407,26 @@ const screenHtml = (current: Screen): string => {
   }
 };
 
+// Music follows the night: the booked style, busier as the room fills and the night goes on.
+const nightCue = (night: Night): MusicCue => ({
+  style: night.shutDown || !tonight ? null : tonight.style.id,
+  intensity: 0.2 + 0.6 * Math.min(1, night.stats.crowd / Math.max(1, night.club.capacity)) + 0.25 * nightProgress(night.index, night.club),
+});
+
+const musicCueFor = (current: Screen): MusicCue => {
+  switch (current.kind) {
+    case 'prenight':
+      return { style: current.plan.step === 'dj' ? current.plan.style : null, intensity: 0.3 };
+    case 'moment':
+    case 'result':
+      return nightCue(current.night);
+    case 'start':
+    case 'upgrades':
+    case 'summary':
+      return { style: null, intensity: 0 };
+  }
+};
+
 const render = (): void => {
   app.className = `screen-${screen.kind}`;
   app.innerHTML =
@@ -395,17 +434,26 @@ const render = (): void => {
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
+  cueMusic(musicCueFor(screen));
 };
 
 const finishNight = (night: Night): void => {
   const earned = night.stats.cash - night.startCash;
   const credibilityGained = night.stats.credibility - night.startCredibility;
+  const booking = tonight;
+  const djPlayed = booking !== null && booking.arrival !== 'cancelled' && booking.dj.kind === 'resident';
+  const gigs = djPlayed ? (progress.residentGigs[booking.dj.id] ?? 0) + 1 : 0;
   progress = {
     ...progress,
     cash: night.stats.cash,
     credibility: night.stats.credibility,
     nightsPlayed: progress.nightsPlayed + 1,
     bestNight: Math.max(progress.bestNight, earned),
+    residentGigs: djPlayed ? { ...progress.residentGigs, [booking.dj.id]: gigs } : progress.residentGigs,
+    clubNight:
+      booking?.booked.isClubNight && progress.clubNight
+        ? { ...progress.clubNight, held: progress.clubNight.held + 1 }
+        : progress.clubNight,
   };
   saveProgress(progress);
   screen = { kind: 'summary', night, earned, credibilityGained };
@@ -458,8 +506,16 @@ const readTestLink = (): TestLink | null => {
 
 const testLink: TestLink | null = import.meta.env.DEV ? readTestLink() : null;
 
-const openNight = (): void => {
-  const night = startNight(progress.cash, progress.credibility, clubNumbers(progress.upgrades));
+// Starts the night with tonight's booking applied. The DJ fee and any cancellation count in the
+// night's takings and credibility, so the summary shows them.
+const openNight = (booking: Tonight | null): void => {
+  tonight = booking;
+  const club = booking ? booking.booked.club : clubNumbers(progress.upgrades);
+  const fee = booking ? booking.booked.fee : 0;
+  const credibility = Math.min(100, Math.max(0, progress.credibility + (booking ? booking.booked.credibilityNow : 0)));
+  const night = startNight(progress.cash - fee, credibility, club);
+  night.startCash = progress.cash;
+  night.startCredibility = progress.credibility;
   if (testLink?.preset) night.stats = { ...night.stats, ...testLink.preset };
   const firstMoment = testLink?.moment;
   if (firstMoment) {
@@ -474,8 +530,48 @@ const handle = (action: string, target: HTMLElement): void => {
   switch (action) {
     case 'open':
     case 'again':
-      openNight();
+      screen = { kind: 'prenight', plan: startPreNight(progress) };
       break;
+    case 'prenight-home':
+      screen = { kind: 'start' };
+      break;
+    case 'prenight-style':
+    case 'prenight-second':
+      if (screen.kind !== 'prenight') return;
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: action === 'prenight-style' ? 'style' : 'second' } };
+      break;
+    case 'pick-style': {
+      const id = target.dataset.id;
+      if (screen.kind !== 'prenight' || !isStyleId(id)) return;
+      const second = screen.plan.secondStyle === id ? null : screen.plan.secondStyle;
+      screen = { kind: 'prenight', plan: { step: hasSecondRoom(progress) ? 'second' : 'dj', style: id, secondStyle: second } };
+      break;
+    }
+    case 'pick-second': {
+      const id = target.dataset.id;
+      if (screen.kind !== 'prenight') return;
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'dj', secondStyle: isStyleId(id) ? id : null } };
+      break;
+    }
+    case 'set-club-night':
+      if (screen.kind !== 'prenight') return;
+      progress = { ...progress, clubNight: { style: screen.plan.style, held: 0 } };
+      saveProgress(progress);
+      break;
+    case 'book-dj': {
+      const id = target.dataset.id;
+      if (screen.kind !== 'prenight' || id === undefined) return;
+      const booking = bookTonight(screen.plan, id, progress, Math.random);
+      if (!booking) return;
+      progress = { ...progress, lastStyle: screen.plan.style, lastSecondStyle: screen.plan.secondStyle, lastDj: id };
+      saveProgress(progress);
+      openNight(booking);
+      break;
+    }
+    case 'music-mute':
+      toggleMusicMute();
+      target.outerHTML = soundButton();
+      return;
     case 'home':
       screen = { kind: 'start' };
       break;
@@ -569,6 +665,10 @@ const handle = (action: string, target: HTMLElement): void => {
   window.scrollTo({ top: 0 });
 };
 
+// Phones allow sound only after a tap, so the first tap anywhere lets the music start.
+document.addEventListener('pointerdown', unlockMusic, { capture: true });
+document.addEventListener('click', unlockMusic, { capture: true });
+
 app.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
   const action = target?.dataset.action;
@@ -588,5 +688,5 @@ if (testLink?.maxUpgrades) {
   progress = { ...progress, upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, u.levels.length])), seenHowTo: true };
   howTo = null;
 }
-if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight();
+if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();

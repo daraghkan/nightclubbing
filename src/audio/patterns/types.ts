@@ -1,4 +1,4 @@
-export type StyleId = 'house' | 'techno' | 'disco' | 'dnb' | 'hiphop';
+export type StyleId = 'house' | 'techno' | 'disco' | 'dnb' | 'hiphop' | 'minimal' | 'trance';
 
 /** Oscillator shapes. Pulse waves with a narrow duty cycle give the 16-bit console sound. */
 export type Wave = 'pulse12' | 'pulse25' | 'square' | 'triangle' | 'saw' | 'sine';
