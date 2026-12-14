@@ -1,8 +1,10 @@
+import { isClassId } from './data/classes';
 import { TUNING } from './data/moments';
 import { isStyleId } from './data/styles';
 import type { StyleId } from './data/styles';
 import { cleanLevels } from './data/upgrades';
 import type { UpgradeLevels } from './data/upgrades';
+import type { RpgState } from './rpg';
 
 export interface Progress {
   clubName: string;
@@ -20,6 +22,8 @@ export interface Progress {
   residentGigs: Readonly<Record<string, number>>;
   // The weekly club night's style and how many club nights have run in it.
   clubNight: { style: StyleId; held: number } | null;
+  // The owner's class, XP, perks and crew. Null until the player picks a class (older saves too).
+  rpg: RpgState | null;
 }
 
 const KEY = 'nightclubbing:progress:v2';
@@ -39,6 +43,7 @@ export const defaultProgress = (): Progress => ({
   lastDj: 'playlist',
   residentGigs: {},
   clubNight: null,
+  rpg: null,
 });
 
 const parseGigs = (value: unknown): Record<string, number> => {
@@ -56,6 +61,16 @@ const parseClubNight = (value: unknown): Progress['clubNight'] => {
   if (!isStyleId(v.style)) return null;
   const held = typeof v.held === 'number' && Number.isInteger(v.held) && v.held > 0 ? v.held : 0;
   return { style: v.style, held };
+};
+
+const parseRpg = (value: unknown): RpgState | null => {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!isClassId(v.ownerClass)) return null;
+  const xp = typeof v.xp === 'number' && Number.isFinite(v.xp) && v.xp > 0 ? Math.floor(v.xp) : 0;
+  const perks = Array.isArray(v.perks) ? v.perks.filter((p): p is string => typeof p === 'string') : [];
+  const crew = Array.isArray(v.crew) ? v.crew.filter(isClassId) : [];
+  return { ownerClass: v.ownerClass, xp, perks, crew };
 };
 
 // Accepts any older save shape: fields it lacks take their default.
@@ -86,6 +101,7 @@ const parseProgress = (value: unknown): Progress | null => {
     lastDj: typeof v.lastDj === 'string' ? v.lastDj : 'playlist',
     residentGigs: parseGigs(v.residentGigs),
     clubNight: parseClubNight(v.clubNight),
+    rpg: parseRpg(v.rpg),
   };
 };
 

@@ -420,7 +420,7 @@ export const UPGRADES: readonly Upgrade[] = [
       {
         cost: 40000,
         name: 'Festival stage',
-        effect: { capacity: 250, crowdDriftPerMoment: 10, riskCreepPerMoment: 2, credibilityPerNight: 3 },
+        effect: { capacity: 250, crowdDriftPerMoment: 10, riskCreepPerMoment: 1, credibilityPerNight: 3 },
         requires: [
           { id: 'floor', level: 3 },
           { id: 'sound', level: 3 },

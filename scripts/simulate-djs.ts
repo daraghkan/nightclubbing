@@ -11,6 +11,7 @@ import type { MusicStyle } from '../src/data/styles.ts';
 import { UPGRADES, clubNumbers } from '../src/data/upgrades.ts';
 import type { ClubNumbers, UpgradeLevels } from '../src/data/upgrades.ts';
 import { advance, choose, isOver, startNight } from '../src/game.ts';
+import { meetsCheck } from '../src/rpg.ts';
 
 const NIGHTS = Number(process.argv[2] ?? 3000);
 const SEED = Number(process.argv[3] ?? 20261214);
@@ -66,8 +67,9 @@ interface Result {
 const playNight = (cash: number, credibility: number, club: ClubNumbers): { cash: number; credibility: number; shutDown: boolean } => {
   const night = startNight(cash, credibility, club);
   while (!isOver(night)) {
-    const options = night.current?.choices.length ?? 1;
-    choose(night, Math.floor(Math.random() * options));
+    // Choices behind a stat check (src/rpg.ts) are skipped: this run has no owner class.
+    const open = (night.current?.choices ?? []).flatMap((c, i) => (meetsCheck(c, night.skills) ? [i] : []));
+    choose(night, open[Math.floor(Math.random() * open.length)] ?? 0);
     advance(night);
   }
   return { cash: night.stats.cash, credibility: night.stats.credibility, shutDown: night.shutDown };

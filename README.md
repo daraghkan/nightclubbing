@@ -31,7 +31,9 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
 
    Each one changes the numbers (capacity, bar takings, arrivals, credibility or risk), or which moments can come up. Some need another upgrade first.
 
-Costs and effects are in `src/data/upgrades.ts`. Progress is saved in your browser.
+5. **Pick who runs the club.** Seven owner classes: Promoter, DJ, Ex-bouncer, Bartender, Trust-fund kid, Underground raver and Influencer. Each has a strength, a weakness and five stats: Charm, Ear, Nerve, Hustle and Style. Stats change the odds on gambles ("Nerve 71%"), and some choices need a stat of 7. Every night earns XP; each level brings a perk, and levels 2, 4 and 6 open a crew slot. Crew bring a smaller share of their class's bonus. A DJ owner pays less for DJs and can play their own set. Change class between nights from Owner and crew.
+
+Costs and effects are in `src/data/upgrades.ts`, and classes, stats, perks and XP in `src/data/classes.ts` ([docs/class-balance.md](docs/class-balance.md)). Progress is saved in your browser.
 
 **Add it to your home screen** to play it like an app: in Safari, tap Share, then Add to Home Screen; in Chrome on Android, tap the menu, then Install app.
 
@@ -45,18 +47,22 @@ pnpm dev                     # dev server on port 5173, open to your local netwo
 pnpm build                   # type check, then build into dist/
 pnpm preview                 # serve the build on port 4173
 pnpm icons                   # redraw the app icons into public/icons/
+pnpm simulate-djs            # balance check for music styles and DJs
+pnpm simulate-classes        # balance check for owner classes
 ```
 
-Game data lives in two files:
+Game data lives in these files:
 
-- `src/data/moments.ts`: the moments, their choices and effects, and the `TUNING` block.
+- `src/data/moments.ts`: the moments, their choices and effects (with the stat each gamble uses), and the `TUNING` block.
 - `src/data/upgrades.ts`: the upgrades, their costs, effects, prerequisites and how each shows in the scene.
+- `src/data/classes.ts`: owner classes, stats, odds, perks, crew, XP and levels.
 
 Test links open a night straight away, for checking the scene. They only work under `pnpm dev`:
 
 - `?scene=quiet`, `?scene=packed`, `?scene=heat` or `?scene=raid` set the starting numbers.
 - `?moment=<id>` makes that moment the first one, for example `?moment=fight`.
 - `?upgrades=max` gives the club every upgrade at the top level.
+- `?owner=<class id>&xp=<n>&crew=<ids>` sets the owner (ids in `src/data/classes.ts`, for example `?owner=bouncer&moment=fight` shows a stat check), and `?rpg=pick`, `owner`, `perk`, `crew` or `change` opens that owner screen.
 
 Test links still save progress, so use a private window.
 

@@ -1,6 +1,8 @@
 import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment, Outcome, Phase, Requirement } from './data/moments';
 import type { ClubNumbers } from './data/upgrades';
+import type { StatBlock } from './data/classes';
+import { NEUTRAL_STATS, chanceFor, meetsCheck } from './rpg';
 
 export interface Stats {
   cash: number;
@@ -32,6 +34,8 @@ export interface Night {
   shutDown: boolean;
   // Credibility the club's upgrades added at closing time.
   upgradeCredibility: number;
+  // The owner's and crew's stats (src/rpg.ts): they shift gamble odds and open stat checks.
+  skills: StatBlock;
 }
 
 export interface Resolution {
@@ -84,7 +88,7 @@ const drawMoment = (night: Night): Moment | null => {
   return pickRandom(inPhase) ?? pickRandom(eligible) ?? pickRandom(unused) ?? null;
 };
 
-export const startNight = (cash: number, credibility: number, club: ClubNumbers): Night => {
+export const startNight = (cash: number, credibility: number, club: ClubNumbers, skills: StatBlock = NEUTRAL_STATS): Night => {
   const crowd = Math.round(TUNING.startCrowdBase + credibility * TUNING.startCrowdPerCredibility) + club.startCrowd;
   const night: Night = {
     club,
@@ -99,6 +103,7 @@ export const startNight = (cash: number, credibility: number, club: ClubNumbers)
     log: [],
     shutDown: false,
     upgradeCredibility: 0,
+    skills,
   };
   night.current = drawMoment(night);
   if (night.current) night.used.add(night.current.id);
@@ -112,18 +117,18 @@ const applyEffect = (stats: Stats, effect: Effect, hardCap: number): Stats => ({
   risk: clamp(stats.risk + (effect.risk ?? 0), 0, TUNING.riskShutdown),
 });
 
-const resolveChoice = (choice: Choice): { outcome: Outcome; gamble: 'win' | 'lose' | null } => {
+const resolveChoice = (choice: Choice, skills: StatBlock): { outcome: Outcome; gamble: 'win' | 'lose' | null } => {
   if ('outcome' in choice) return { outcome: choice.outcome, gamble: null };
-  const won = Math.random() < choice.gamble.chance;
+  const won = Math.random() < chanceFor(choice.gamble, skills);
   return won ? { outcome: choice.gamble.win, gamble: 'win' } : { outcome: choice.gamble.lose, gamble: 'lose' };
 };
 
 export const choose = (night: Night, choiceIndex: number): Resolution | null => {
   const moment = night.current;
   const choice = moment?.choices[choiceIndex];
-  if (!moment || !choice) return null;
+  if (!moment || !choice || !meetsCheck(choice, night.skills)) return null;
 
-  const { outcome, gamble } = resolveChoice(choice);
+  const { outcome, gamble } = resolveChoice(choice, night.skills);
   const { club } = night;
   night.stats = applyEffect(night.stats, outcome.effect, club.hardCap);
 
