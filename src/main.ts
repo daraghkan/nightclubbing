@@ -31,6 +31,7 @@ import type { DecorId } from './scene/decor';
 import type { MenuScreen } from './creator/menus';
 import { mountPass, renderPass, sharePass } from './share/pass';
 import { board, playerHeat, playerRank, renderBoard } from './hottest';
+import { finishSignIn, handleAccount, renderAccountPanel, takeSignInToken } from './online/accountPanel';
 import { refreshBoard } from './online/board';
 import { startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
@@ -629,7 +630,8 @@ const render = (): void => {
     (howTo === null ? '' : renderHowTo(howTo)) +
     (passStatus === null ? '' : renderPass(progress, passStatus)) +
     (boardOpen ? renderBoard(board(progress, previousHeat())) : '') +
-    (testerOn && testerOpen ? renderTester() : '');
+    (testerOn && testerOpen ? renderTester() : '') +
+    renderAccountPanel();
   if (passStatus !== null) mountPass(app);
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
@@ -752,6 +754,19 @@ const openNight = (booking: Tonight | null): void => {
 };
 
 const handle = (action: string, target: HTMLElement): void => {
+  if (action.startsWith('account-')) {
+    // The account window: the first render shows it at once, the second once the server has answered.
+    void handleAccount(action, app).then((outcome) => {
+      if (outcome === 'reload') {
+        progress = loadProgress();
+        lastSummary = null;
+        screen = { kind: 'title' };
+      }
+      render();
+    });
+    render();
+    return;
+  }
   switch (action) {
     case 'open':
     case 'again':
@@ -1092,5 +1107,11 @@ if (import.meta.env.DEV) {
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
 startSync();
+// A sign-in link from an email opens the game with ?sign-in=<token>.
+const signInToken = takeSignInToken();
+if (signInToken !== null) {
+  void finishSignIn(signInToken).then(render);
+  render();
+}
 // Loads the online board in the background, so the street screen's place uses it from the next screen on.
 window.setTimeout(() => void refreshBoard(), 4_000);

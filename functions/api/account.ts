@@ -2,7 +2,7 @@
 // Returns the account id and its device secret once; only the secret's hash is kept.
 
 import { json } from '../_lib/http';
-import { newAccountId, newSecret, sha256 } from '../_lib/auth';
+import { authenticate, newAccountId, newSecret, sha256 } from '../_lib/auth';
 import { hit, networkKey, pruneExpired } from '../_lib/rateLimit';
 import { route } from '../_lib/route';
 
@@ -20,4 +20,11 @@ export const onRequestPost = route(async ({ request, db, env }) => {
     .bind(id, await sha256(secret), now, now)
     .run();
   return json({ accountId: id, secret }, 201);
+});
+
+// GET /api/account: this account's id and its email, if one is linked. Only ever returned to the account itself.
+export const onRequestGet = route(async ({ request, db }) => {
+  const accountId = await authenticate(db, request);
+  const row = await db.prepare('SELECT email FROM accounts WHERE id = ?').bind(accountId).first<{ email: string | null }>();
+  return json({ accountId, email: row?.email ?? null });
 });

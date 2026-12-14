@@ -6,4 +6,6 @@ export interface Env {
   // Mixed into the daily hash used to rate-limit new accounts per network. Set it as a secret: without it a
   // fixed salt from this repo is used, and the hash is then no protection for the address.
   RATE_LIMIT_SALT?: string;
+  // Local testing only: "1" makes sign-in links come back in the reply instead of by email. Never set it in Cloudflare.
+  EMAIL_DEV_LINKS?: string;
 }

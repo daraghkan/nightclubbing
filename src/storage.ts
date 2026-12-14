@@ -203,10 +203,23 @@ export const onSlotChange = (listener: SlotListener): void => {
   slotListeners.push(listener);
 };
 
-const writeSlot = (slot: number, progress: Progress): void => {
-  const value: Slot = { progress, lastPlayed: new Date().toISOString() };
+const writeSlot = (slot: number, progress: Progress, lastPlayed = new Date().toISOString()): void => {
+  const value: Slot = { progress, lastPlayed };
   window.localStorage.setItem(slotKey(slot), JSON.stringify(value));
   slotListeners.forEach((listener) => listener(slot, 'write'));
+};
+
+// Puts a save from the server into a slot, keeping its last played time. False if the save is not usable.
+export const restoreSlot = (slot: number, saved: unknown, lastPlayed: string): boolean => {
+  const progress = parseProgress(saved);
+  if (progress === null) return false;
+  try {
+    writeSlot(slot, progress, lastPlayed);
+    return true;
+  } catch (error: unknown) {
+    console.warn(`Could not restore save slot ${slot}.`, error);
+    return false;
+  }
 };
 
 // Moves the single save from before slots into slot 1 (or the first empty slot). The old keys are removed only once the

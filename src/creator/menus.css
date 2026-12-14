@@ -107,6 +107,21 @@
   cursor: pointer;
 }
 
+.title-links {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.title-links .title-credits {
+  margin-top: 0;
+}
+
+.account-card .name-fields {
+  margin: 4px 0 12px;
+}
+
 .title-credits:focus-visible {
   outline: var(--px) solid var(--c-select);
 }

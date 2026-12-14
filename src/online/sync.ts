@@ -2,10 +2,10 @@
 // slot as changed, and the changes go up a little later, when the game is put away, or when the phone
 // comes back online. Each slot is one club on the server, linked by the club id kept here.
 
-import { listSlots, onSlotChange, SLOT_COUNT } from '../storage';
+import { listSlots, onSlotChange, restoreSlot, SLOT_COUNT } from '../storage';
 import { request } from './api';
 import type { Credentials } from './api';
-import { ensureAccount, forgetAccount } from './identity';
+import { ensureAccount, forgetAccount, writeAccount } from './identity';
 
 interface SlotSync {
   clubId: string | null;
@@ -165,4 +165,31 @@ export const startSync = (): void => {
   window.setTimeout(() => {
     void ensureAccount().then(() => flush());
   }, 3_000);
+};
+
+export interface ServerClub {
+  clubId: string;
+  slot: number;
+  lastPlayed: string;
+  progress: unknown;
+}
+
+// Switches this phone to another account (after an email sign-in): its clubs go into their slots, replacing
+// what was there, and this phone's clubs in the other slots upload to it as new clubs.
+export const adoptAccount = (account: Credentials, clubs: readonly ServerClub[]): void => {
+  writeAccount(account);
+  const restored = new Map<number, string>();
+  clubs.forEach((club) => {
+    if (restoreSlot(club.slot, club.progress, club.lastPlayed)) restored.set(club.slot, club.clubId);
+  });
+  const saved = listSlots();
+  state = Object.fromEntries(
+    Array.from({ length: SLOT_COUNT }, (_, i) => {
+      const clubId = restored.get(i + 1) ?? null;
+      const entry: SlotSync = { clubId, changed: clubId === null && saved[i] !== null, deleted: false };
+      return [i + 1, entry];
+    }),
+  );
+  writeState();
+  void flush();
 };

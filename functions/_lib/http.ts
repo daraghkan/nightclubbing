@@ -9,6 +9,8 @@ export type ErrorCode =
   | 'stale'
   | 'too_large'
   | 'rate_limited'
+  | 'email_unavailable'
+  | 'invalid_link'
   | 'server_error';
 
 export class ApiError extends Error {

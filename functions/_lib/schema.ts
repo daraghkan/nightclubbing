@@ -36,6 +36,22 @@ const MIGRATIONS: readonly (readonly string[])[] = [
     "ALTER TABLE clubs ADD COLUMN public_name TEXT NOT NULL DEFAULT ''",
     'CREATE INDEX IF NOT EXISTS clubs_by_heat ON clubs (heat DESC, updated_at)',
   ],
+  // Email-link sign-in: an optional email per account, more devices per account, and one-use links.
+  [
+    'ALTER TABLE accounts ADD COLUMN email TEXT',
+    'CREATE UNIQUE INDEX IF NOT EXISTS accounts_by_email ON accounts (email) WHERE email IS NOT NULL',
+    `CREATE TABLE IF NOT EXISTS devices (
+      secret_hash TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS sign_in_links (
+      token_hash TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    )`,
+  ],
 ];
 
 let ready: Promise<void> | null = null;
