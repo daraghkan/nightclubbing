@@ -130,7 +130,10 @@ const renderTitle = (): string => `
       <button class="btn menu-item" data-action="menu-load-open"${hasSaves() ? '' : ' disabled aria-describedby="no-saves"'}>Load game</button>
     </div>
     ${hasSaves() ? '' : '<p class="hint title-note" id="no-saves">No saved games yet.</p>'}
-    <button class="title-credits" data-action="menu-credits">Credits</button>
+    <div class="title-links">
+      <button class="title-credits" data-action="account-open">Account</button>
+      <button class="title-credits" data-action="menu-credits">Credits</button>
+    </div>
   </main>`;
 
 const renderCredits = (): string => `

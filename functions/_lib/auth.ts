@@ -1,4 +1,5 @@
-// Guest accounts: an account id and a device secret, made by the server and kept in the browser.
+// Accounts: an account id and a device secret, made by the server and kept in the browser. A guest account
+// has one device; signing in by email (functions/api/sign-in/) adds a device secret for another phone.
 // The server stores only a SHA-256 hash of the secret. Requests carry "Authorization: Bearer <id>.<secret>".
 
 import { ApiError } from './http';
@@ -40,7 +41,13 @@ export const authenticate = async (db: D1Database, request: Request): Promise<st
   const secret = match?.[2];
   if (!id || !secret || !ID_PATTERN.test(id) || !SECRET_PATTERN.test(secret)) throw new ApiError(401, 'unauthorised');
   const row = await db.prepare('SELECT secret_hash, last_seen_at FROM accounts WHERE id = ?').bind(id).first<{ secret_hash: string; last_seen_at: number }>();
-  if (!row || !sameHash(row.secret_hash, await sha256(secret))) throw new ApiError(401, 'unauthorised');
+  if (!row) throw new ApiError(401, 'unauthorised');
+  const hash = await sha256(secret);
+  // The first device's secret is on the account; devices signed in by email have their own row.
+  if (!sameHash(row.secret_hash, hash)) {
+    const device = await db.prepare('SELECT 1 AS ok FROM devices WHERE secret_hash = ? AND account_id = ?').bind(hash, id).first<{ ok: number }>();
+    if (!device) throw new ApiError(401, 'unauthorised');
+  }
   const now = Date.now();
   if (now - row.last_seen_at > 3_600_000) await db.prepare('UPDATE accounts SET last_seen_at = ? WHERE id = ?').bind(now, id).run();
   return id;

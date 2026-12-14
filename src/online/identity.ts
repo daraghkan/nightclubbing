@@ -20,7 +20,7 @@ export const readAccount = (): Credentials | null => {
   }
 };
 
-const writeAccount = (account: Credentials | null): void => {
+export const writeAccount = (account: Credentials | null): void => {
   try {
     if (account === null) window.localStorage.removeItem(KEY);
     else window.localStorage.setItem(KEY, JSON.stringify(account));

@@ -21,6 +21,12 @@ There is no SQL to run. The server creates and upgrades its own tables on first 
 
 The repo's `wrangler.toml` is for local testing only. It has no `pages_build_output_dir` key on purpose, so Cloudflare ignores it and the dashboard bindings stay in charge. Do not add that key unless the bindings move into the file.
 
+## Email sign-in: not switched on yet
+
+Sign-in by email link is built, but no email provider is set up, so the Send sign-in link button says it is not switched on yet. Sending goes through one small interface, `Mailer` in `functions/_lib/mail.ts`. To switch it on, the owner picks a provider (for example Resend, Postmark or Cloudflare Email Service), adds its API key as a secret in the Pages project, and a `Mailer` for that provider is added in `mailerFor`. The sender address needs a domain the provider can send from.
+
+Locally, `wrangler.toml` sets `EMAIL_DEV_LINKS = "1"`, so the link shows in the Account window instead of being emailed. Never set that variable in Cloudflare. The test sender also refuses to run anywhere but `localhost`, because handing links back would let anyone sign in to any email address.
+
 ## Running it locally
 
 ```sh
@@ -38,6 +44,10 @@ The local database lives in `.wrangler/` (ignored by git). Look inside it with `
 | `GET /api/clubs` | The account's clubs with their saves and checked numbers. |
 | `PUT /api/clubs/:slot` | Saves slot 1 to 3. `clubId: null` starts a new club there; otherwise the save must be for the club already in that slot and no older than the stored one. At most 12 saves a minute per account. |
 | `DELETE /api/clubs/:slot` | Removes that slot's club. |
+| `GET /api/account` | This account's id and email (if linked). |
+| `POST /api/sign-in/email` | Emails a one-use sign-in link for this account, valid 30 minutes. At most 3 an hour per account and 5 a day per email. Answers `503 email_unavailable` while no email provider is set up. |
+| `DELETE /api/sign-in/email` | Removes the email from this account. |
+| `POST /api/sign-in/verify` | Uses a link: signs this phone in to the account with that email (or links the email to the account that asked). When that is another account, returns a new device secret for it. |
 | `GET /api/board?club=<id>` | The 20 hottest clubs that have run a night and synced in the last 30 days, by server heat, with public names. With a club id, also that club's place among all of them. No account needed. |
 
 Requests that need the account send `Authorization: Bearer <accountId>.<secret>`. The server keeps only a SHA-256 hash of the secret and compares hashes in constant time.

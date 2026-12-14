@@ -8,3 +8,7 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "nightclubbing"
 database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+# Local only: sign-in links come back in the reply instead of by email (functions/_lib/mail.ts).
+EMAIL_DEV_LINKS = "1"

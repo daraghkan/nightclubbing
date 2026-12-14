@@ -1,6 +1,6 @@
 # Online hottest clubs: plan
 
-Status: the server foundation (guest accounts and synced saves) and the online board are built (2026-12-14). Email sign-in, invite rewards and the shared street are next. Server setup and routes: `docs/server-setup.md`.
+Status: guest accounts, synced saves, the online board and email-link sign-in are built (2026-12-14); sign-in emails wait for an email provider. Invite rewards and the shared street are next. Server setup and routes: `docs/server-setup.md`.
 
 ## What exists today
 
@@ -20,11 +20,13 @@ Rival clubs stay on the board until there are enough real players to fill it, so
 
 1. **Done: server, guest accounts, save sync, checked numbers, privacy page** (`public/privacy.html`).
 2. **Done: server board.** Heat from the checked numbers with the shared formula (`src/data/heat.ts`), tier gated by checked nights, a word-list filter on public names.
-3. **Email-link sign-in.** Optional upgrade of the guest account so clubs move between devices. No passwords. The email sender is an interface with a stub until a provider is set up.
+3. **Done: email-link sign-in.** Account on the title screen. A one-use link moves the account's clubs to another phone. Sending needs an email provider (`docs/server-setup.md`).
 4. **Invite rewards.** The pass link carries the inviter's public invite code (`?invite=<code>`). A friend counts once their club has played its first night on the server; both get a small gift then, and a bigger shared reward at five checked nights. Gated by checked nights (which grow at most 20 an hour), one reward per new account, and a cap on rewards per inviter a week, so one person with many guest accounts cannot farm them.
 5. **Shared street and visits.** See friends' clubs on a street, open their club scene, and leave a small tip or boost once a day. Nothing a visitor does can hurt the club.
 
 ## Decisions for the owner
+
+- Which email provider sends sign-in links (`docs/server-setup.md`).
 
 - Whether pull request previews share the live database or get their own (`docs/server-setup.md`, step 3).
 - Whether the short word list for club names (`functions/_lib/names.ts`) is enough, or names should be picked from a list.
