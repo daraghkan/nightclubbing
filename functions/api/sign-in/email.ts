@@ -51,6 +51,9 @@ export const onRequestPost = route(async ({ request, db, env }) => {
 
 export const onRequestDelete = route(async ({ request, db }) => {
   const accountId = await authenticate(db, request);
-  await db.prepare('UPDATE accounts SET email = NULL WHERE id = ?').bind(accountId).run();
+  await db.batch([
+    db.prepare('UPDATE accounts SET email = NULL WHERE id = ?').bind(accountId),
+    db.prepare('DELETE FROM sign_in_links WHERE account_id = ?').bind(accountId),
+  ]);
   return json({ email: null });
 });
