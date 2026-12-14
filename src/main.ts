@@ -24,7 +24,10 @@ import type { Settlement } from './staff';
 import { accounts, handleStaff, moneyWarning, renderStaff, rentDue, rentTile, staffNotes, wagesTonight } from './staffScreen';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
-import { crewFigures, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
+import { crewFigures, flowFigure, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
+import { renderDecorPicker } from './creator/decorPicker';
+import { decorById, isDecorId } from './scene/decor';
+import type { DecorId } from './scene/decor';
 import type { MenuScreen } from './creator/menus';
 import { mountPass, renderPass, sharePass } from './share/pass';
 import { board, playerHeat, playerRank, renderBoard } from './hottest';
@@ -48,6 +51,8 @@ type Screen =
     }
   | { kind: 'upgrades'; from: 'start' | 'summary' }
   | { kind: 'staff'; from: 'start' | 'summary' }
+  // Changing the decor from the upgrade screen.
+  | { kind: 'decor'; choice: DecorId; from: 'start' | 'summary' }
   | { kind: 'rpg'; view: RpgView }
   // Title, save slots and character creation (src/creator/menus.ts).
   | MenuScreen;
@@ -230,6 +235,10 @@ const renderUpgrades = (): string => `
       <button class="btn ghost small done" data-action="done">Done</button>
     </div>
     ${testerButton()}
+    <div class="slot decor-row">
+      <span>Decor</span><b>${escapeHtml(decorById(progress.decor).name)}</b>
+      <button class="btn secondary small" data-action="decor-open">Change</button>
+    </div>
     ${CATEGORIES.map((c) => {
       const items = UPGRADES.filter((u) => u.category === c.id);
       return items.length > 0 ? `<h3>${c.title}</h3><ul class="upgrade-list">${items.map(upgradeCard).join('')}</ul>` : '';
@@ -483,6 +492,7 @@ const renderSummary = (
 
 const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
   upgrades: progress.upgrades,
+  decor: progress.decor,
   player: ownerFigure(progress),
   crew: crewFigures(progress),
   crowd: night.stats.crowd,
@@ -496,6 +506,23 @@ const nightScene = (night: Night, reaction: SceneState['reaction'], phase: Scene
 });
 
 const sceneFor = (current: Screen): SceneState => {
+  // A new game's decor step shows the bare club the player is about to open, with them in it.
+  if (current.kind === 'create' && current.flow.step === 'decor' && current.flow.purpose === 'new') {
+    return {
+      upgrades: {},
+      decor: current.flow.decor,
+      player: flowFigure(current.flow),
+      crew: [],
+      crowd: Math.round(TUNING.startCrowdBase + TUNING.startingCredibility * TUNING.startCrowdPerCredibility),
+      capacity: TUNING.capacity,
+      credibility: TUNING.startingCredibility,
+      risk: 0,
+      shutDown: false,
+      reaction: null,
+      phase: 'open',
+      motion: 'live',
+    };
+  }
   switch (current.kind) {
     case 'start':
     case 'prenight':
@@ -505,8 +532,10 @@ const sceneFor = (current: Screen): SceneState => {
     case 'title':
     case 'slots':
     case 'create':
+    case 'decor':
       return {
         upgrades: progress.upgrades,
+        decor: current.kind === 'decor' ? current.choice : current.kind === 'create' ? current.flow.decor : progress.decor,
         player: ownerFigure(progress),
         crew: crewFigures(progress),
         crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
@@ -543,6 +572,16 @@ const screenHtml = (current: Screen): string => {
       return renderUpgrades();
     case 'staff':
       return `${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderStaff(progress)}`;
+    case 'decor':
+      return renderDecorPicker({
+        selected: current.choice,
+        title: 'Club decor',
+        head: `<div class="head-buttons">${soundButton()}<button class="btn ghost small done" data-action="decor-cancel">Back</button></div>`,
+        pickAction: 'decor-pick',
+        doneAction: 'decor-save',
+        doneLabel: current.choice === progress.decor ? 'Keep this decor' : `Change to ${decorById(current.choice).name}`,
+        note: 'Free to change. Looks only: it changes how the room and your upgrades look, never the numbers.',
+      });
     case 'rpg':
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
     case 'title':
@@ -568,6 +607,7 @@ const musicCueFor = (current: Screen): MusicCue => {
     case 'start':
     case 'upgrades':
     case 'staff':
+    case 'decor':
     case 'summary':
     case 'rpg':
       return { style: null, intensity: 0 };
@@ -814,6 +854,26 @@ const handle = (action: string, target: HTMLElement): void => {
     case 'done':
       screen = screen.kind === 'upgrades' && screen.from === 'summary' && lastSummary ? lastSummary : { kind: 'start' };
       break;
+    case 'decor-open':
+      if (screen.kind !== 'upgrades') return;
+      screen = { kind: 'decor', choice: progress.decor, from: screen.from };
+      break;
+    case 'decor-pick': {
+      const id = target.dataset.decor;
+      if (screen.kind !== 'decor' || !isDecorId(id)) return;
+      screen = { ...screen, choice: id };
+      break;
+    }
+    case 'decor-save':
+      if (screen.kind !== 'decor') return;
+      progress = { ...progress, decor: screen.choice };
+      saveProgress(progress);
+      screen = { kind: 'upgrades', from: screen.from };
+      break;
+    case 'decor-cancel':
+      if (screen.kind !== 'decor') return;
+      screen = { kind: 'upgrades', from: screen.from };
+      break;
     case 'buy': {
       const id = target.dataset.id;
       if (screen.kind !== 'upgrades' || id === undefined) return;
@@ -1011,13 +1071,16 @@ if (import.meta.env.DEV) {
     screen = { kind: 'rpg', view };
     howTo = null;
   }
-  // Test links skip the title screen. ?menu=slots|class|look|name|crew opens a menu screen.
+  // ?decor=<id from src/scene/decor.ts> sets the decor for this visit.
+  const decor = params.get('decor');
+  if (isDecorId(decor)) progress = { ...progress, decor };
+  // Test links skip the title screen. ?menu=slots|class|look|name|crew|decor opens a menu screen.
   if (['scene', 'moment', 'upgrades', 'owner'].some((key) => params.has(key)) && screen.kind === 'title') screen = { kind: 'start' };
   const menu = params.get('menu');
   if (menu === 'slots') screen = { kind: 'slots', mode: 'load' };
-  if (menu === 'class' || menu === 'look' || menu === 'name' || menu === 'crew') {
+  if (menu === 'class' || menu === 'look' || menu === 'name' || menu === 'crew' || menu === 'decor') {
     const flow = newFlow(menu === 'crew' ? 'crew' : 'new', progress);
-    screen = { kind: 'create', flow: { ...flow, step: menu === 'crew' || menu === 'class' ? 'class' : menu } };
+    screen = { kind: 'create', flow: { ...flow, step: menu === 'crew' || menu === 'class' ? 'class' : menu, decor: isDecorId(decor) ? decor : flow.decor } };
   }
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);

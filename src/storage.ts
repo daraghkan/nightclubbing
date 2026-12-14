@@ -4,13 +4,15 @@ import { DEFAULT_DOOR, isDoorPolicyId } from './data/doorPolicies';
 import type { DoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import type { StyleId } from './data/styles';
-import { cleanLevels, clubNumbers } from './data/upgrades';
+import { STARTER_KIT, cleanLevels, clubNumbers } from './data/upgrades';
 import type { UpgradeLevels } from './data/upgrades';
 import type { RpgState } from './rpg';
 import { RENT, defaultRoster, parseRoster } from './staff';
 import type { Roster } from './staff';
 import { classSpec, parseSpec } from './looks';
 import type { LookSpec } from './looks';
+import { NEW_GAME_DECOR, OLD_SAVE_DECOR, isDecorId } from './scene/decor';
+import type { DecorId } from './scene/decor';
 
 export interface Progress {
   clubName: string;
@@ -46,6 +48,8 @@ export interface Progress {
   missedRents: number;
   // Last night's crowd peak, for the roster advice. 0 before the first night.
   lastCrowdPeak: number;
+  // The club's decor style. Looks only.
+  decor: DecorId;
 }
 
 // Three save slots, each under its own key, plus the slot in play.
@@ -80,6 +84,7 @@ export const defaultProgress = (): Progress => ({
   owed: 0,
   missedRents: 0,
   lastCrowdPeak: 0,
+  decor: NEW_GAME_DECOR,
 });
 
 const wholeNumber = (value: unknown, otherwise: number): number =>
@@ -125,7 +130,10 @@ const parseProgress = (value: unknown): Progress | null => {
   ) {
     return null;
   }
-  const upgrades = typeof v.upgrades === 'object' && v.upgrades !== null ? cleanLevels(v.upgrades as Record<string, unknown>) : {};
+  const saved = typeof v.upgrades === 'object' && v.upgrades !== null ? cleanLevels(v.upgrades as Record<string, unknown>) : {};
+  // Saves from before decor styles had the starter kit's lights for free: they keep them.
+  const fromBeforeDecor = !isDecorId(v.decor);
+  const upgrades = fromBeforeDecor ? { ...Object.fromEntries(STARTER_KIT.map((id) => [id, 1])), ...saved } : saved;
   const rpg = parseRpg(v.rpg);
   const savedCrew = Array.isArray(v.crewLooks) ? (v.crewLooks as unknown[]) : [];
   return {
@@ -156,6 +164,7 @@ const parseProgress = (value: unknown): Progress | null => {
     owed: wholeNumber(v.owed, 0),
     missedRents: wholeNumber(v.missedRents, 0),
     lastCrowdPeak: wholeNumber(v.lastCrowdPeak, 0),
+    decor: isDecorId(v.decor) ? v.decor : OLD_SAVE_DECOR,
   };
 };
 

@@ -4,9 +4,10 @@
 import type { IconKey } from '../ui/icons';
 import { MOMENTS, TUNING } from './moments';
 
-export type UpgradeCategory = 'rooms' | 'gear' | 'staff' | 'bar' | 'looks' | 'unlocks';
+export type UpgradeCategory = 'starter' | 'rooms' | 'gear' | 'staff' | 'bar' | 'looks' | 'unlocks';
 
 export const CATEGORIES: readonly { id: UpgradeCategory; title: string }[] = [
+  { id: 'starter', title: 'Starter kit' },
   { id: 'rooms', title: 'Rooms and spaces' },
   { id: 'gear', title: 'Gear' },
   { id: 'staff', title: 'Staff' },
@@ -71,6 +72,57 @@ export interface Upgrade {
 export type UpgradeLevels = Readonly<Record<string, number>>;
 
 export const UPGRADES: readonly Upgrade[] = [
+  // ---------- Starter kit: a new club opens bare, with house lights only ----------
+  {
+    id: 'rig',
+    category: 'starter',
+    icon: 'lighting',
+    title: 'Basic lighting',
+    blurb: 'A truss and four lamps in place of the house lights. The room goes dark and the beams come on.',
+    cosmetic: true,
+    levels: [{ cost: 200, name: 'Truss and four lamps', effect: {} }],
+    scene: 'A truss with four lamps replaces the two house lamps; the room dims and the beams sweep the floor.',
+  },
+  {
+    id: 'ledfloor',
+    category: 'starter',
+    icon: 'tiles',
+    title: 'Light-up dance floor',
+    blurb: 'Tiles that light up on the beat, brighter as credibility rises.',
+    cosmetic: true,
+    levels: [{ cost: 350, name: 'Light-up tiles', effect: {} }],
+    scene: 'The plain floor in the middle of the room becomes tiles that light up with the music.',
+  },
+  {
+    id: 'ledwall',
+    category: 'starter',
+    icon: 'strobe',
+    title: 'LED wall',
+    blurb: 'A video wall behind the DJ, and lights along the booth.',
+    cosmetic: true,
+    levels: [{ cost: 400, name: 'LED wall', effect: {} }],
+    scene: 'A screen of moving colour behind the DJ and a row of lights on the booth front.',
+  },
+  {
+    id: 'mirrorball',
+    category: 'starter',
+    icon: 'ball',
+    title: 'Mirror ball',
+    blurb: 'A silver mirror ball over the dance floor.',
+    cosmetic: true,
+    levels: [{ cost: 250, name: 'Silver ball', effect: {} }],
+    scene: 'A spinning silver ball over the floor, with sparkles on busy nights.',
+  },
+  {
+    id: 'sign',
+    category: 'starter',
+    icon: 'neon',
+    title: 'Neon sign',
+    blurb: 'Light up the club name and a cocktail sign, in your decor colours.',
+    cosmetic: true,
+    levels: [{ cost: 150, name: 'Neon sign', effect: {} }],
+    scene: 'The painted name board becomes neon, and a neon cocktail sign goes up over the bar.',
+  },
   {
     id: 'sound',
     category: 'gear',
@@ -95,6 +147,7 @@ export const UPGRADES: readonly Upgrade[] = [
       { cost: 1800, name: 'LED truss strip', effect: { credibilityPerNight: 4 } },
       { cost: 4000, name: 'Beam show', effect: { credibilityPerNight: 6, crowdDriftPerMoment: 2 } },
     ],
+    requires: [{ id: 'rig', level: 1 }],
     scene: 'Two more lamps and beams, then a colour-chasing truss strip, then every lamp at once.',
   },
   {
@@ -221,9 +274,10 @@ export const UPGRADES: readonly Upgrade[] = [
     id: 'strobe',
     category: 'gear',
     icon: 'strobe',
-    title: 'Strobe and LED wall',
+    title: 'Strobe',
     blurb: 'Pulls in a younger crowd early.',
-    levels: [{ cost: 2200, name: 'Strobe and LED wall', effect: { startCrowd: 10, crowdDriftPerMoment: 2 } }],
+    levels: [{ cost: 2200, name: 'Strobe', effect: { startCrowd: 10, crowdDriftPerMoment: 2 } }],
+    requires: [{ id: 'ledwall', level: 1 }],
     scene: 'A brighter, faster LED wall and a strobe flash on the beat.',
   },
   {
@@ -343,6 +397,7 @@ export const UPGRADES: readonly Upgrade[] = [
     title: 'Neon colours',
     blurb: 'Change the colour of the club sign and neon.',
     cosmetic: true,
+    requires: [{ id: 'sign', level: 1 }],
     levels: [
       { cost: 400, name: 'Cyan neon', effect: {} },
       { cost: 400, name: 'Lime neon', effect: {} },
@@ -357,6 +412,7 @@ export const UPGRADES: readonly Upgrade[] = [
     title: 'Floor tile patterns',
     blurb: 'A new pattern for the dance floor lights.',
     cosmetic: true,
+    requires: [{ id: 'ledfloor', level: 1 }],
     levels: [
       { cost: 500, name: 'Checkerboard', effect: {} },
       { cost: 700, name: 'Ripple', effect: {} },
@@ -370,6 +426,7 @@ export const UPGRADES: readonly Upgrade[] = [
     title: 'Mirror ball',
     blurb: 'Swap the mirror ball.',
     cosmetic: true,
+    requires: [{ id: 'mirrorball', level: 1 }],
     levels: [
       { cost: 500, name: 'Gold ball', effect: {} },
       { cost: 900, name: 'Giant ball', effect: {} },
@@ -459,6 +516,10 @@ export const UPGRADES: readonly Upgrade[] = [
     scene: 'icon',
   },
 ];
+
+// What every club had before the starter kit could be bought. Saves from before then get these free,
+// so their club looks the same as it did.
+export const STARTER_KIT: readonly string[] = ['rig', 'ledfloor', 'ledwall', 'mirrorball', 'sign'];
 
 export const levelOf = (levels: UpgradeLevels, id: string): number => levels[id] ?? 0;
 

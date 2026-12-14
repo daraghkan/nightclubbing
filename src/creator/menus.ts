@@ -1,5 +1,5 @@
 // The title screen, save slots and character creation: pick a class on the turning stage, change
-// the look, then name the owner and the club. Crew hires and "Your look" reuse the same steps.
+// the look, name the owner and the club, then pick the club's decor. Crew hires and "Your look" reuse the same steps.
 
 import { CLASSES, CREW, STATS, STAT_RANGE, classById } from '../data/classes';
 import type { ClassId } from '../data/classes';
@@ -10,6 +10,9 @@ import { ownerLabel } from '../rpgScreens';
 import { defaultProgress, deleteSlot, freeSlot, hasSaves, listSlots, loadSlot, useSlot } from '../storage';
 import type { Progress, Slot } from '../storage';
 import type { SceneFigure } from '../scene/clubScene';
+import { NEW_GAME_DECOR, isDecorId } from '../scene/decor';
+import type { DecorId } from '../scene/decor';
+import { renderDecorPicker } from './decorPicker';
 import { playWhoosh } from '../soundtrack';
 import { mountCarousel } from './carousel';
 import { mountEditor } from './editor';
@@ -27,7 +30,8 @@ export type Purpose =
 
 export interface Flow {
   purpose: Purpose;
-  step: 'class' | 'look' | 'name';
+  // A new game ends on the decor step.
+  step: 'class' | 'look' | 'name' | 'decor';
   // Position in CLASSES of the class at the front of the stage.
   classIndex: number;
   spec: LookSpec;
@@ -37,6 +41,7 @@ export interface Flow {
   clubName: string;
   // The save slot a new game goes into.
   slot: number;
+  decor: DecorId;
 }
 
 export type MenuScreen = { kind: 'title' } | { kind: 'slots'; mode: 'load' | 'new' } | { kind: 'create'; flow: Flow };
@@ -90,8 +95,12 @@ export const newFlow = (purpose: Purpose, progress: Progress, slot = 1): Flow =>
     ownerName: progress.ownerName,
     clubName: purpose === 'new' ? (CLUB_NAMES[Math.floor(Math.random() * CLUB_NAMES.length)] ?? 'The Velvet Fuse') : progress.clubName,
     slot,
+    decor: purpose === 'new' ? NEW_GAME_DECOR : progress.decor,
   };
 };
+
+// The owner being made, for the club scene behind the decor step.
+export const flowFigure = (flow: Flow): SceneFigure => ({ look: toLook(flow.spec), classId: classAt(flow.classIndex) });
 
 // The look a save shows: the player's own, or the class look for saves from before looks.
 export const ownerLook = (progress: Progress) =>
@@ -283,9 +292,20 @@ const renderNameStep = (flow: Flow): string => {
         </div>
       </div>
       <p class="up-blurb">You can rename the club later on the start screen.</p>
-      <button class="btn primary" data-action="cc-start">${flow.purpose === 'new' ? 'Open the club' : 'Done'}</button>
+      ${flow.purpose === 'new' ? '<button class="btn primary" data-action="cc-names-done">Next</button>' : '<button class="btn primary" data-action="cc-start">Done</button>'}
     </main>`;
 };
+
+const renderDecorStep = (flow: Flow): string =>
+  renderDecorPicker({
+    selected: flow.decor,
+    title: 'Club decor',
+    head: headButtons('<button class="btn ghost small done" data-action="cc-back">Back</button>'),
+    pickAction: 'cc-decor',
+    doneAction: 'cc-start',
+    doneLabel: 'Open the club',
+    note: 'Your club opens bare, with house lights only. Decor is looks only; change it free any time from the upgrade screen.',
+  });
 
 export const renderMenu = (screen: MenuScreen, progress: Progress, music: string): string => {
   musicButton = music;
@@ -298,7 +318,14 @@ export const renderMenu = (screen: MenuScreen, progress: Progress, music: string
       body = renderSlots(screen.mode);
       break;
     case 'create':
-      body = screen.flow.step === 'class' ? renderClassStep(screen.flow) : screen.flow.step === 'look' ? renderLookStep(screen.flow, progress) : renderNameStep(screen.flow);
+      body =
+        screen.flow.step === 'class'
+          ? renderClassStep(screen.flow)
+          : screen.flow.step === 'look'
+            ? renderLookStep(screen.flow, progress)
+            : screen.flow.step === 'name'
+              ? renderNameStep(screen.flow)
+              : renderDecorStep(screen.flow);
       break;
   }
   return body + (menuState.confirm ? renderConfirm(menuState.confirm) : '') + (menuState.credits ? renderCredits() : '');
@@ -416,6 +443,7 @@ export const handleMenu = (action: string, target: HTMLElement, screen: MenuScre
   const flow = screen.flow;
   switch (action) {
     case 'cc-back':
+      if (flow.step === 'decor') return { to: 'menu', screen: { kind: 'create', flow: { ...flow, step: 'name' } } };
       if (flow.step === 'name') {
         return { to: 'menu', screen: { kind: 'create', flow: { ...flow, step: 'look', ownerName: readInput(root, 'cc-owner'), clubName: readInput(root, 'cc-club') || flow.clubName } } };
       }
@@ -427,6 +455,15 @@ export const handleMenu = (action: string, target: HTMLElement, screen: MenuScre
       const id = classAt(flow.classIndex);
       const spec = flow.lookClass === id ? flow.spec : classSpec(id);
       return { to: 'menu', screen: { kind: 'create', flow: { ...flow, step: 'look', spec, lookClass: id } } };
+    }
+    case 'cc-names-done':
+      return {
+        to: 'menu',
+        screen: { kind: 'create', flow: { ...flow, step: 'decor', ownerName: readInput(root, 'cc-owner'), clubName: readInput(root, 'cc-club') || flow.clubName } },
+      };
+    case 'cc-decor': {
+      const decor = target.dataset.decor;
+      return isDecorId(decor) ? { to: 'menu', screen: { kind: 'create', flow: { ...flow, decor } } } : { to: 'stay' };
     }
     case 'cc-look-done':
       return { to: 'menu', screen: { kind: 'create', flow: { ...flow, step: 'name' } } };
@@ -447,8 +484,9 @@ export const handleMenu = (action: string, target: HTMLElement, screen: MenuScre
       };
     }
     case 'cc-start': {
-      const owner = readInput(root, 'cc-owner');
-      const club = readInput(root, 'cc-club');
+      // A new game starts from the decor step, with the names kept from the step before.
+      const owner = flow.step === 'name' ? readInput(root, 'cc-owner') : flow.ownerName;
+      const club = flow.step === 'name' ? readInput(root, 'cc-club') : flow.clubName;
       const id = classAt(flow.classIndex);
       const named = {
         ownerName: owner.length > 0 ? owner : (classById(id)?.name ?? 'Owner'),
@@ -457,7 +495,7 @@ export const handleMenu = (action: string, target: HTMLElement, screen: MenuScre
       };
       if (flow.purpose === 'new') {
         useSlot(flow.slot);
-        return { to: 'start', progress: { ...defaultProgress(), ...named, rpg: newRpg(id) }, isNew: true };
+        return { to: 'start', progress: { ...defaultProgress(), ...named, rpg: newRpg(id), decor: flow.decor }, isNew: true };
       }
       return { to: 'start', progress: { ...progress, ...named, rpg: newRpg(id), crewLooks: [] }, isNew: false };
     }
