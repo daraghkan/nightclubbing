@@ -207,9 +207,15 @@ const row = (iconKey: IconKey, label: string, amount: number, tone: 'up' | 'down
   `<li><span>${icon(iconKey)}${escapeHtml(label)}</span><b class="${tone}">${amount > 0 ? '+' : ''}${money(amount)}</b></li>`;
 
 // Takings, then every cost, then the profit. Rows with nothing in them are left out.
+const momentsCash = (night: Night, fee: number): number => night.stats.cash - night.startCash + fee - night.takings;
+
+// The night's profit after the DJ, wages, rent and any late fee, as the receipt totals it.
+export const nightProfit = (night: Night, fee: number, settled: Settlement): number =>
+  night.takings + momentsCash(night, fee) - fee - settled.wages - settled.rent - settled.lateFee;
+
 export const accounts = (night: Night, fee: number, settled: Settlement): string => {
-  const moments = night.stats.cash - night.startCash + fee - night.takings;
-  const profit = night.takings + moments - fee - settled.wages - settled.rent - settled.lateFee;
+  const moments = momentsCash(night, fee);
+  const profit = nightProfit(night, fee, settled);
   const rows = [
     row('bar', 'Bar takings', night.takings, ''),
     moments !== 0 ? row('gamble', 'Moments', moments) : '',

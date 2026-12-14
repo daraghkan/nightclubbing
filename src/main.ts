@@ -3,7 +3,7 @@ import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
 import { openCheckIn } from './checkin/ui';
-import { isClassId } from './data/classes';
+import { LEVELS, isClassId } from './data/classes';
 import { isDoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
@@ -16,12 +16,12 @@ import { arrivalNote, bookTonight, hasSecondRoom, renderPreNight, startPreNight,
 import type { PreNight, Tonight } from './preNight';
 import { cueMusic, musicMuted, toggleMusicMute, unlockMusic } from './soundtrack';
 import type { MusicCue } from './soundtrack';
-import { OWN_SET_ID, applyBonus, chanceFor, levelFor, meetsCheck, partyBonus, partyStats, perksOwed, statName, xpForNight } from './rpg';
+import { OWN_SET_ID, applyBonus, chanceFor, levelFor, meetsCheck, partyBonus, partyStats, perksOwed, statName, xpForLevel, xpForNight } from './rpg';
 import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rpgScreens';
 import type { RpgView } from './rpgScreens';
 import { HIRED_WAGES, RENT, hasStaffFor, settleNight, staffNeedLabel, withStaff, workingLevels } from './staff';
 import type { Settlement } from './staff';
-import { accounts, handleStaff, moneyWarning, renderStaff, rentDue, rentTile, staffNotes, wagesTonight } from './staffScreen';
+import { accounts, handleStaff, moneyWarning, nightProfit, renderStaff, rentDue, staffNotes, wagesTonight } from './staffScreen';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 import { crewFigures, flowFigure, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
@@ -38,6 +38,8 @@ import { checkGifts, claimGifts, handleStreet, renderGifts, renderStreet, render
 import type { VisitedClub } from './online/street';
 import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
+import { commandPanel, countBadge, isMenuSub, xpBar } from './commandMenu';
+import type { CommandMenuProps, MenuSub } from './commandMenu';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -72,6 +74,9 @@ const app: HTMLDivElement = root;
 let progress: Progress = loadProgress();
 // The game opens on the title screen. The dev test links further down skip it.
 let screen: Screen = { kind: 'title' };
+// The command menu's open sub-menu, and whether the summary shows the night in full.
+let menuSub: MenuSub = null;
+let summaryDetails = false;
 // The how-to-play card on show, or null when the overlay is closed. It opens once a game starts.
 let howTo: number | null = null;
 // The free entry pass overlay: null when closed, otherwise the status line under its Share button.
@@ -175,11 +180,6 @@ const affordable = (): number =>
     const next = nextLevel(u, progress.upgrades);
     return next !== null && next.cost <= progress.cash && missingPrerequisites(u, progress.upgrades).length === 0;
   }).length;
-
-const affordableBadge = (): string => {
-  const count = affordable();
-  return count > 0 ? ` <span class="count" aria-label="${count} you can buy">${count}</span>` : '';
-};
 
 const pips = (upgrade: Upgrade, levels: UpgradeLevels): string => {
   const level = levelOf(levels, upgrade.id);
@@ -294,9 +294,6 @@ const hourLabel = (hour: number): string => {
   return `${h % 12 === 0 ? 12 : h % 12} ${h >= 12 ? 'pm' : 'am'}`;
 };
 
-const TIER_NAMES = ['Bar', 'Club', 'Superclub', 'Festival stage'];
-const tierName = (): string => TIER_NAMES[levelOf(progress.upgrades, 'tier')] ?? 'Bar';
-
 // Add-ons with no art of their own show as a row of badges over the scene.
 const badges = (): string => {
   const owned = UPGRADES.filter((u) => u.scene === 'icon' && levelOf(progress.upgrades, u.id) > 0);
@@ -347,52 +344,47 @@ const previousHeat = (): number | null =>
     ? playerHeat({ ...progress, credibility: lastSummary.night.startCredibility, nightsPlayed: Math.max(0, progress.nightsPlayed - 1) })
     : null;
 
-const rankTag = (): string => {
-  const you = playerRank(board(progress, previousHeat()));
-  return you ? `<span class="hint">#${you.rank}</span>` : '';
-};
-
-const streetLine = (): string => {
+// Your place on the hottest clubs board, and the places gained or lost tonight.
+const boardPlace = (): { rank: number; moved: number; of: number } | null => {
   const rows = board(progress, previousHeat());
   const you = playerRank(rows);
-  if (!you) return '';
-  const moved = you.moved > 0 ? `, up ${you.moved}` : you.moved < 0 ? `, down ${-you.moved}` : '';
-  return `<div class="totals">${icon('trophy')}Hottest clubs: <b>#${you.rank}</b> of ${rows.length}${moved}</div>`;
+  return you ? { rank: you.rank, moved: you.moved, of: rows.length } : null;
 };
 
-const renderStart = (): string => `
-  ${stage(`
-    <div class="sign window gold">
-      <div class="sign-small">Tonight at</div>
-      <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
-      <div class="sign-tag">${tierName()} · Open ${hourLabel(TUNING.openingHour)} – ${hourLabel(clubNumbers(progress.upgrades).closingHour)}</div>
-    </div>${badges()}<button class="btn ghost small title-button" data-action="menu-title" aria-label="Save and go to the title screen">Title</button>`)}
-  <main class="panel start">
-    <div class="ledger">
-      <div>${icon('cash')}<span>Cash</span><b>${money(progress.cash)}</b></div>
-      <div>${icon('credibility')}<span>Credibility</span><b>${progress.credibility}</b></div>
-      <div>${icon('night')}<span>Nights run</span><b>${progress.nightsPlayed}</b></div>
-      ${rentTile(progress)}
-      ${progress.nightsPlayed > 0 ? `<div>${icon('trophy')}<span>Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
-      ${progress.rpg ? `<div><span>${escapeHtml(progress.ownerName || 'Owner')}</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
-    </div>
-    ${moneyWarning(progress)}
-    <button class="btn primary" data-action="open">Open for the night</button>
-    <div class="row">
-      <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
-      <button class="btn secondary" data-action="staff">${icon('shield')}Staff and rent</button>
-    </div>
-    <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
-    <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
-    <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
-    <button class="btn secondary" data-action="board-open">${icon('trophy')}Hottest clubs${rankTag()}</button>
-    <button class="btn secondary" data-action="street-open">${icon('door')}Your street: visit friends</button>
-    <div class="row">
-      <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
-      ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
-    </div>
-    ${testerButton()}
-  </main>`;
+// How far the owner is through this level, for the XP bar.
+const xpShare = (): number => {
+  const rpg = progress.rpg;
+  if (!rpg) return 0;
+  const level = levelFor(rpg.xp);
+  if (level >= LEVELS.max) return 1;
+  const from = xpForLevel(level);
+  return (rpg.xp - from) / Math.max(1, xpForLevel(level + 1) - from);
+};
+
+const menuProps = (): CommandMenuProps => {
+  const due = rentDue(progress);
+  const xp = progress.rpg ? ownerXpTile(progress.rpg) : null;
+  return {
+    clubName: progress.clubName,
+    ownerName: progress.ownerName || progress.clubName,
+    ownerLevel: progress.rpg ? ownerLabel(progress.rpg) : 'No owner yet',
+    xpLabel: xp ? `${xp.label}: ${xp.value}` : '',
+    xpShare: xpShare(),
+    cash: money(progress.cash),
+    credibility: progress.credibility,
+    rentWhen: due.nights <= 1 ? 'due tonight' : `in ${due.nights} nights`,
+    rentAmount: money(due.amount),
+    rank: boardPlace()?.rank ?? null,
+    upgradesBadge: affordable(),
+    perksOwed: progress.rpg ? perksOwed(progress.rpg) : 0,
+    hasOwner: progress.rpg !== null,
+    muted: musicMuted(),
+    tester: testerOn,
+    warning: moneyWarning(progress),
+  };
+};
+
+const renderStart = (): string => `${stage(badges())}${commandPanel(menuProps(), menuSub)}`;
 
 const renderMoment = (night: Night): string => {
   const moment = night.current;
@@ -440,16 +432,47 @@ const renderResult = (night: Night, resolution: Resolution): string => {
     </main>`;
 };
 
-const levelUpLine = (xpGained: number, levelsGained: number): string => {
+// The owner's XP after a night, and a level-up with its perk when there is one.
+const xpLine = (xpGained: number, levelsGained: number): string => {
   const rpg = progress.rpg;
   if (!rpg) return '';
   const owed = perksOwed(rpg);
+  const label = levelsGained > 0 ? `Level up: ${ownerLabel(rpg)}` : ownerLabel(rpg);
   return `
-      <div class="totals">${escapeHtml(`${ownerLabel(rpg)} · +${xpGained} XP · ${ownerXpLine(rpg)}`)}</div>
-      ${levelsGained > 0 ? `<div class="totals">${escapeHtml(`Level up: you reached level ${levelFor(rpg.xp)}.`)}</div>` : ''}
-      ${owed > 0 ? `<button class="btn secondary" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
+      <div class="result-line"><b>${escapeHtml(label)}</b>${xpBar(xpShare(), ownerXpLine(rpg))}<span>+${xpGained} XP</span></div>
+      ${owed > 0 ? `<button class="btn secondary result-perk" data-action="perk">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}`;
 };
 
+// The night in full: the receipt, what changed and why, and the best moments.
+const nightDetails = (night: Night, credibilityGained: number, fee: number, settled: Settlement): string => {
+  const hl = highlights(night);
+  const due = rentDue(progress);
+  return `
+    <div class="cmd-sub-head"><h2 class="window-title">Night ${progress.nightsPlayed}</h2><button class="btn ghost small done" data-action="summary-back">Back</button></div>
+    <div class="night-details">
+      ${accounts(night, fee, settled)}
+      <div class="ledger">
+        <div>${icon('credibility')}<span>Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
+        <div>${icon('crowd')}<span>Crowd peak</span><b>${night.crowdPeak}</b></div>
+      </div>
+      ${staffNotes(night, settled)}
+      ${tonight ? tonightLine(tonight) : ''}
+      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
+      <div class="totals">Next rent: <b>${money(due.amount)}</b> in ${due.nights === 1 ? '1 night' : `${due.nights} nights`}</div>
+      ${
+        hl.length > 0
+          ? `<h3>Highlights</h3><ul class="highlights">${hl
+              .map((e) => `<li>${icon(e.icon)}<div><b>${escapeHtml(e.momentTitle)}</b><p>${escapeHtml(e.text)}</p></div></li>`)
+              .join('')}</ul>`
+          : ''
+      }
+    </div>`;
+};
+
+const rankMove = (moved: number): string =>
+  moved > 0 ? `<small class="up">up ${moved}</small>` : moved < 0 ? `<small class="down">down ${-moved}</small>` : '<small>no change</small>';
+
+// After a night: the result at a glance, one screen, with the full night behind Details.
 const renderSummary = (
   night: Night,
   credibilityGained: number,
@@ -458,44 +481,36 @@ const renderSummary = (
   fee: number,
   settled: Settlement,
 ): string => {
-  const hl = highlights(night);
+  const profit = nightProfit(night, fee, settled);
+  const place = boardPlace();
+  const closing = night.shutDown ? 'Closed early' : `Lights on, ${hourLabel(night.club.closingHour)}`;
+  const tag = `<div class="night-tag window">Night ${progress.nightsPlayed}<small>${closing}</small></div>`;
+  if (summaryDetails) {
+    return `${stage(tag)}<main class="panel cmd-panel details">${nightDetails(night, credibilityGained, fee, settled)}</main>`;
+  }
+  const trouble = night.shutDown
+    ? `<div class="result-alert window alert">${icon('risk')}<span>Police closed you down.</span></div>`
+    : settled.owed > 0
+      ? `<div class="result-alert window alert">${icon('risk')}<span>You owe ${money(settled.owed)}. It comes out of the next takings.</span></div>`
+      : '';
   return `
-    ${stage(`
-      <div class="sign window gold">
-        <div class="sign-small">${night.shutDown ? 'Closed early' : `Lights on, ${hourLabel(night.club.closingHour)}`}</div>
-        <div class="sign-title">${escapeHtml(progress.clubName)}</div>
-        <div class="sign-tag">Night ${progress.nightsPlayed}</div>
-      </div>`)}
-    <main class="panel summary">
-      ${accounts(night, fee, settled)}
-      <div class="ledger">
-        <div>${icon('credibility')}<span>Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
-        <div>${icon('crowd')}<span>Crowd peak</span><b>${night.crowdPeak}</b></div>
+    ${stage(tag)}
+    <main class="panel cmd-panel summary">
+      <div class="result-head"><span>Profit tonight</span><b class="${profit >= 0 ? 'up' : 'down'}">${profit > 0 ? '+' : ''}${money(profit)}</b></div>
+      <div class="result-stats">
+        <div><span>${icon('cash')}Cash</span><b>${money(progress.cash)}</b></div>
+        <div><span>${icon('credibility')}Cred</span><b>${progress.credibility}</b><small class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</small></div>
+        <div><span>${icon('trophy')}Rank</span><b>${place ? `#${place.rank}` : '–'}</b>${place ? rankMove(place.moved) : '<small>offline</small>'}</div>
       </div>
-      ${staffNotes(night, settled)}
-      ${tonight ? tonightLine(tonight) : ''}
-      ${
-        hl.length > 0
-          ? `<h3>Highlights</h3><ul class="highlights">${hl
-              .map(
-                (e) =>
-                  `<li>${icon(e.icon)}<div><b>${escapeHtml(e.momentTitle)}</b><p>${escapeHtml(e.text)}</p></div></li>`,
-              )
-              .join('')}</ul>`
-          : ''
-      }
-      ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
-      <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
-      <div class="totals">Next rent: <b>${money(rentDue(progress).amount)}</b> in ${rentDue(progress).nights === 1 ? '1 night' : `${rentDue(progress).nights} nights`}</div>
-      ${levelUpLine(xpGained, levelsGained)}
-      ${streetLine()}
+      ${trouble}
+      ${xpLine(xpGained, levelsGained)}
       <button class="btn primary" data-action="again">Play another night</button>
-      <div class="row">
-        <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
-        <button class="btn secondary" data-action="staff">${icon('shield')}Staff and rent</button>
+      <div class="menu result-commands">
+        <button class="btn menu-item" data-action="upgrades"><span>Upgrades</span>${countBadge(affordable(), 'you can buy')}</button>
+        <button class="btn menu-item" data-action="staff"><span>Staff</span></button>
+        <button class="btn menu-item" data-action="summary-details"><span>Details</span></button>
+        <button class="btn menu-item" data-action="home"><span>Club</span></button>
       </div>
-      <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
-      <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
 };
 
@@ -664,7 +679,7 @@ const giftsWindow = (): string => {
 
 const render = (): void => {
   unmountMenu();
-  app.className = `screen-${screen.kind}`;
+  app.className = `screen-${screen.kind}${screen.kind === 'summary' && summaryDetails ? ' details' : ''}`;
   app.innerHTML =
     screenHtml(screen) +
     (howTo === null ? '' : renderHowTo(howTo)) +
@@ -724,6 +739,7 @@ const finishNight = (night: Night): void => {
   const levelsGained = rpg ? levelFor(rpg.xp) - levelBefore : 0;
   screen = { kind: 'summary', night, earned, credibilityGained, xpGained, levelsGained, fee: booking ? booking.booked.fee : 0, settled };
   lastSummary = screen;
+  summaryDetails = false;
 };
 
 const buy = (id: string): void => {
@@ -917,10 +933,29 @@ const handle = (action: string, target: HTMLElement): void => {
     }
     case 'music-mute':
       toggleMusicMute();
-      target.outerHTML = soundButton();
-      return;
+      // The corner button swaps in place; the Menu entry re-renders with its new label.
+      if (target.classList.contains('sound-toggle')) {
+        target.outerHTML = soundButton();
+        return;
+      }
+      break;
+    case 'cmd-sub': {
+      const sub = target.dataset.sub;
+      menuSub = isMenuSub(sub) ? sub : null;
+      break;
+    }
+    case 'cmd-back':
+      menuSub = null;
+      break;
+    case 'summary-details':
+      summaryDetails = true;
+      break;
+    case 'summary-back':
+      summaryDetails = false;
+      break;
     case 'home':
       screen = { kind: 'start' };
+      menuSub = null;
       break;
     case 'reset':
       progress = resetProgress(progress.seenHowTo);

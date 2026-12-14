@@ -1,0 +1,353 @@
+/* ---------- Between nights and after a night: one screen, no scrolling ---------- */
+
+/* The scene takes what the panel leaves, centred on the bar and the floor. */
+#app.screen-start,
+#app.screen-summary {
+  height: 100dvh;
+}
+
+.screen-start .scene-slot,
+.screen-summary .scene-slot {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  align-items: center;
+}
+
+.cmd-panel {
+  flex: none;
+  min-height: 0;
+  gap: 6px;
+}
+
+.cmd-panel .btn.primary {
+  flex: none;
+  margin-top: 0;
+}
+
+.cmd-panel .btn.menu-item {
+  min-height: 42px;
+}
+
+/* The money warning, cut to two lines. */
+.cmd-warning .money-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.cmd-warning .money-note span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cmd-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--c-gold);
+  box-shadow: 0 0 0 var(--px) var(--c-outline);
+}
+
+.cmd-xp {
+  height: 6px;
+  background: var(--c-ink);
+  box-shadow: 0 0 0 var(--px) var(--c-wall-light);
+}
+
+.cmd-xp > span {
+  display: block;
+  height: 100%;
+  background: var(--c-cyan);
+}
+
+/* ---------- Status window and command list ---------- */
+
+.cmd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.cmd-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--c-slot);
+  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  clip-path: var(--notch);
+  line-height: 1.15;
+}
+
+.cmd-status-name b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  color: var(--c-gold);
+}
+
+.cmd-status-name span {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.cmd-status dl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+
+.cmd-status dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.cmd-status dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.cmd-status dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cmd-status .cmd-rent-when {
+  margin-top: -4px;
+}
+
+.cmd-status .cmd-rent-when dd {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.cmd-list {
+  gap: 4px;
+}
+
+/* Sub-menus replace the command list, one level in, with Back. */
+.cmd-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cmd-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmd-sub-head .window-title {
+  margin: 0;
+  font-size: 18px;
+  color: var(--c-gold);
+}
+
+.cmd-sub-head .btn.done {
+  width: auto;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.cmd-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.cmd-rename .club-name {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: var(--px) solid var(--c-slot-edge);
+  background: var(--c-ink);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 18px;
+}
+
+
+/* ---------- After a night ---------- */
+
+.night-tag {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 6px);
+  left: 6px;
+  z-index: 2;
+  padding: 2px 8px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--c-gold);
+}
+
+.night-tag small {
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--c-slot);
+  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  clip-path: var(--notch);
+}
+
+.result-head span {
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.result-head b {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.result-head b.up {
+  color: var(--c-lime);
+}
+
+.result-head b.down {
+  color: var(--c-red);
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.result-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--c-slot);
+  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  clip-path: var(--notch);
+  line-height: 1.15;
+}
+
+.result-stats span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.result-stats b {
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.result-stats small {
+  display: block;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+
+.result-stats small.up {
+  color: var(--c-lime);
+}
+
+.result-stats small.down {
+  color: var(--c-red);
+}
+
+.result-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.result-line .cmd-xp {
+  flex: 1;
+}
+
+.result-line b {
+  color: var(--c-gold);
+  white-space: nowrap;
+}
+
+.result-alert {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.result-commands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.result-commands .btn.menu-item {
+  min-height: 42px;
+}
+
+.result-perk.btn {
+  min-height: 40px;
+}
+
+/* The night in full, behind Details: the only part that scrolls, inside its own window. */
+.screen-summary.details .scene-slot {
+  flex: 0 0 18dvh;
+}
+
+.cmd-panel.details {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.night-details {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.night-details h3 {
+  margin: 4px 0 0;
+  color: var(--c-cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 14px;
+}
