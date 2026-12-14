@@ -1,4 +1,4 @@
-// The look editor: a big live preview that dances or stands, tabs of options, colour swatches,
+// The look editor: a big live preview that plays the class move or stands holding the class prop, tabs of options, colour swatches,
 // a randomise button and a button back to the class look. It keeps its own state and redraws
 // only itself, so the preview keeps moving while the player taps through options.
 
@@ -6,7 +6,8 @@ import type { ClassId } from '../data/classes';
 import { CLOTH_SWATCHES, HAIR_SWATCHES, NAMES, OUTER_CHOICES, PRINT_SWATCHES, classSpec, randomSpec, toLook } from '../looks';
 import type { LookSpec } from '../looks';
 import { BODIES, BOTTOMS, EYE_COLOURS, FOOTWEAR, HAIR_STYLES, HAT_STYLES, SKIN_TONES, TOPS } from '../scene/sprites';
-import { DANCE, STILL, drawPerson } from './sprite';
+import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
+import { drawPerson } from './sprite';
 
 export type EditorTab = 'body' | 'hair' | 'clothes' | 'extras';
 const TABS: readonly { id: EditorTab; name: string }[] = [
@@ -211,7 +212,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
         return;
       case 'dance':
         dancing = !dancing;
-        button.textContent = dancing ? 'Stand still' : 'Dance';
+        button.textContent = dancing ? 'Stand still' : 'Class move';
         button.setAttribute('aria-pressed', String(dancing));
         return;
     }
@@ -233,9 +234,8 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
       g.fillRect(Math.round(WIDTH / 2 - half), y, Math.round(half * 2), 1);
     }
     g.globalAlpha = 1;
-    // Slower beat with Reduce Motion.
-    const beat = Math.floor(now / (reduced.matches ? 900 : 400));
-    const pose = dancing ? (DANCE[beat % DANCE.length] ?? STILL) : STILL;
+    // With Reduce Motion the preview holds the still pose with the prop.
+    const pose = dancing && !reduced.matches ? moveFrame(options.classId, now) : CLASS_MOVES[options.classId].still;
     drawPerson(g, look, pose, WIDTH / 2, HEIGHT - 12, SCALE);
     raf = window.requestAnimationFrame(draw);
   };

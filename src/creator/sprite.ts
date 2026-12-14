@@ -1,32 +1,14 @@
 // Draws people for the menus (title, save slots, class carousel, look editor) from personPixels.
 // Separate from the club scene's cache, so menu looks never mix with the scene's.
 
-import { personPixels } from '../scene/people';
-import type { LegsKey, TorsoKey } from '../scene/people';
+import { poseKey, posePixels } from '../scene/people';
+import type { Pose } from '../scene/people';
 import { PERSON_HEIGHT, PERSON_WIDTH } from '../scene/sprites';
 import type { Look } from '../scene/sprites';
 
-export interface Pose {
-  torso: TorsoKey;
-  legs: LegsKey;
-  flip: boolean;
-  // Rows to drop the whole person, for a bounce on the beat.
-  bob: number;
-}
+export type { Pose };
 
 export const STILL: Pose = { torso: 'idle', legs: 'stand', flip: false, bob: 0 };
-
-// A short dance loop, one pose a beat.
-export const DANCE: readonly Pose[] = [
-  { torso: 'armsUp', legs: 'stand', flip: false, bob: 0 },
-  { torso: 'idle', legs: 'bend', flip: false, bob: 1 },
-  { torso: 'point', legs: 'step', flip: false, bob: 0 },
-  { torso: 'idle', legs: 'bend', flip: true, bob: 1 },
-  { torso: 'roof', legs: 'bend', flip: true, bob: 0 },
-  { torso: 'fist', legs: 'stand', flip: true, bob: 1 },
-  { torso: 'clap', legs: 'step', flip: false, bob: 0 },
-  { torso: 'idle', legs: 'bend', flip: false, bob: 1 },
-];
 
 const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 
@@ -47,7 +29,7 @@ const cache = new Map<string, HTMLCanvasElement>();
 
 // One frame at one art pixel per canvas pixel. dim levels run 0 (full colour) to 5 (darkest).
 export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', level: 0 }): HTMLCanvasElement => {
-  const key = `${look.key}|${pose.torso}|${pose.legs}|${pose.flip ? 1 : 0}|d${shade.level}`;
+  const key = `${look.key}|${poseKey(pose)}|d${shade.level}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const canvas = document.createElement('canvas');
@@ -55,7 +37,7 @@ export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', leve
   canvas.height = PERSON_HEIGHT;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('Canvas 2D is not available');
-  const pixels = personPixels(look, pose.torso, pose.legs, pose.flip, []);
+  const pixels = posePixels(look, pose);
   pixels.forEach((colour, i) => {
     if (colour === null) return;
     const x = i % PERSON_WIDTH;

@@ -12,6 +12,8 @@
   - .chip (.up, .down), .hint, .badge (.win, .lose): small labels. .px-icon: icons from
     src/ui/icons.ts, drawn at whole pixels.
   - .slot: a sunken box inside a window, for list rows and stat boxes.
+  - .speech: a speech bubble in the window style, with a pixel tail pointing down. Position it
+    with left and top at the speaker's head; .small for the club scene.
   The window frames are small SVGs in border-image, so their colours are written out in them.
 */
 
@@ -146,6 +148,74 @@ input {
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
   background: none;
+}
+
+/* Speech bubble: a small window with a stepped tail. left and top mark the tip of the tail. */
+.speech {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  margin: 0;
+  max-width: min(240px, calc(100% - 16px));
+  width: max-content;
+  padding: 1px 6px 2px;
+  border: 6px solid transparent;
+  border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--c-text);
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+  animation: speech-pop 160ms steps(3, end);
+}
+
+.speech[hidden] {
+  display: none;
+}
+
+/* The tail: white steps outlined in the frame colour, under the middle of the bubble. */
+.speech::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 5px);
+  bottom: -14px;
+  width: 10px;
+  height: 10px;
+  background: var(--c-outline);
+  clip-path: polygon(0 0, 100% 0, 100% 20%, 80% 20%, 80% 40%, 60% 40%, 60% 60%, 40% 60%, 40% 100%, 20% 100%, 20% 20%, 0 20%);
+}
+
+.speech::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 3px);
+  bottom: -10px;
+  width: 6px;
+  height: 6px;
+  z-index: 1;
+  background: var(--c-white);
+  clip-path: polygon(0 0, 100% 0, 100% 34%, 67% 34%, 67% 67%, 34% 67%, 34% 100%, 0 100%);
+}
+
+.speech.small {
+  font-size: 12px;
+  padding: 0 4px 1px;
+  border-width: 4px;
+  border-image-width: 4px;
+}
+
+@keyframes speech-pop {
+  from {
+    transform: translate(-50%, calc(-100% - 8px)) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speech {
+    animation: none;
+  }
 }
 
 .window.alert {
