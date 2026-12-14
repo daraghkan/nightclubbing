@@ -38,6 +38,8 @@ import { checkGifts, claimGifts, handleStreet, renderGifts, renderStreet, render
 import type { VisitedClub } from './online/street';
 import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
+import { placeSpots, readMenuOption, renderMenuProposal } from './menuProposals';
+import type { MenuSub } from './menuProposals';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -72,6 +74,9 @@ const app: HTMLDivElement = root;
 let progress: Progress = loadProgress();
 // The game opens on the title screen. The dev test links further down skip it.
 let screen: Screen = { kind: 'title' };
+// Menu proposals (scratch branch): ?menu=a|b|c swaps the start screen.
+const menuOption = readMenuOption();
+let menuSub: MenuSub = null;
 // The how-to-play card on show, or null when the overlay is closed. It opens once a game starts.
 let howTo: number | null = null;
 // The free entry pass overlay: null when closed, otherwise the status line under its Share button.
@@ -360,7 +365,40 @@ const streetLine = (): string => {
   return `<div class="totals">${icon('trophy')}Hottest clubs: <b>#${you.rank}</b> of ${rows.length}${moved}</div>`;
 };
 
-const renderStart = (): string => `
+const xpShare = (): number => {
+  const rpg = progress.rpg;
+  if (!rpg) return 0;
+  const [have, need] = ownerXpTile(rpg).value.split(' / ').map((v) => Number(v.replace(/,/g, '')));
+  return have !== undefined && need ? Math.min(1, have / need) : 1;
+};
+
+const renderProposal = (option: NonNullable<typeof menuOption>): string => {
+  const due = rentDue(progress);
+  const you = playerRank(board(progress, previousHeat()));
+  return renderMenuProposal(
+    option,
+    {
+      clubName: progress.clubName,
+      ownerName: progress.ownerName || 'Owner',
+      ownerLevel: progress.rpg ? ownerLabel(progress.rpg) : 'No owner yet',
+      xpLabel: progress.rpg ? `${ownerXpTile(progress.rpg).label} ${ownerXpTile(progress.rpg).value}` : '',
+      xpShare: xpShare(),
+      cash: money(progress.cash),
+      credibility: progress.credibility,
+      rentWhen: due.nights <= 1 ? 'tonight' : `${due.nights} nights`,
+      rentAmount: money(due.amount),
+      rank: you ? you.rank : null,
+      upgradesBadge: affordable(),
+      perksOwed: progress.rpg ? perksOwed(progress.rpg) : 0,
+      muted: musicMuted(),
+      tester: testerOn,
+      warning: moneyWarning(progress),
+    },
+    menuSub,
+  );
+};
+
+const renderStart = (): string => menuOption ? renderProposal(menuOption) : `
   ${stage(`
     <div class="sign window gold">
       <div class="sign-small">Tonight at</div>
@@ -679,6 +717,7 @@ const render = (): void => {
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
+  if (menuOption === 'b' && screen.kind === 'start') placeSpots(app);
   if (screen.kind === 'title' || screen.kind === 'slots' || screen.kind === 'create') unmountMenu = mountMenu(screen, app);
   cueMusic(musicCueFor(screen));
 };
@@ -915,7 +954,19 @@ const handle = (action: string, target: HTMLElement): void => {
       openNight(booking);
       break;
     }
+    case 'mp-sub': {
+      const sub = target.dataset.sub;
+      menuSub = sub === 'owner' || sub === 'street' || sub === 'system' || sub === 'rename' ? sub : null;
+      break;
+    }
+    case 'mp-back':
+      menuSub = null;
+      break;
     case 'music-mute':
+      if (menuOption && screen.kind === 'start') {
+        toggleMusicMute();
+        break;
+      }
       toggleMusicMute();
       target.outerHTML = soundButton();
       return;

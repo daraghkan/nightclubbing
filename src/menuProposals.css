@@ -1,0 +1,336 @@
+/* Menu proposals (scratch branch). Everything fits one screen: the scene takes what the panel leaves. */
+
+#app.screen-start .mp-stage {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.mp-stage-a,
+.mp-stage-c {
+  align-items: center;
+}
+
+.mp-panel {
+  flex: none;
+  min-height: 0;
+  gap: 6px;
+}
+
+.mp-panel .btn.primary {
+  margin-top: 0;
+  flex: none;
+}
+
+.mp-panel .btn.menu-item {
+  min-height: 42px;
+}
+
+/* The money warning, cut to one window line. */
+.mp-warning .money-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.mp-warning .money-note span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mp-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--c-gold);
+  box-shadow: 0 0 0 var(--px) var(--c-outline);
+}
+
+.mp-xp {
+  display: block;
+  height: 6px;
+  background: var(--c-ink);
+  box-shadow: 0 0 0 var(--px) var(--c-wall-light);
+}
+
+.mp-xp > span {
+  display: block;
+  height: 100%;
+  background: var(--c-cyan);
+}
+
+/* ---------- A: status window beside a command list ---------- */
+
+.mp-a-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mp-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--c-slot);
+  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  clip-path: var(--notch);
+  line-height: 1.15;
+}
+
+.mp-status-name b {
+  display: block;
+  font-size: 17px;
+  color: var(--c-gold);
+}
+
+.mp-status-name span {
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mp-status dl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+}
+
+.mp-status dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mp-status dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mp-status dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mp-status .mp-rent-when {
+  margin-top: -4px;
+}
+
+.mp-status .mp-rent-when dd {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--c-muted);
+}
+
+.mp-commands {
+  gap: 4px;
+}
+
+.btn.mp-corner {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 6px);
+  right: 6px;
+  z-index: 2;
+  width: var(--tap);
+  padding: 0;
+}
+
+/* Sub-menus replace the command list, as a JRPG menu steps in one level. */
+.mp-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mp-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mp-sub-head .window-title {
+  margin: 0;
+  font-size: 18px;
+  color: var(--c-gold);
+}
+
+.mp-sub-head .btn.done {
+  width: auto;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.mp-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mp-rename .club-name {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: var(--px) solid var(--c-slot-edge);
+  background: var(--c-ink);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 18px;
+}
+
+/* ---------- Shared strip over the scene (B and C) ---------- */
+
+.mp-strip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: 4px;
+  right: 4px;
+  z-index: 3;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  line-height: 1.1;
+}
+
+.mp-strip-stats {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 15px;
+}
+
+.mp-strip-stats > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.mp-strip-stats small {
+  margin-left: 3px;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+
+.btn.mp-menu-btn {
+  width: auto;
+  flex: none;
+  padding: 0 10px;
+  background: var(--c-ink);
+}
+
+/* ---------- B: tags on places in the club ---------- */
+
+.mp-stage-b {
+  align-items: flex-start;
+  padding-top: 0;
+}
+
+.mp-spots {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.mp-spot {
+  pointer-events: auto;
+  position: absolute;
+  left: calc(var(--x) / 180 * 100%);
+  top: calc(var(--y) / 260 * 100%);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+  padding: 2px 8px 2px 4px;
+  border: 6px solid transparent;
+  border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--c-text);
+  text-shadow: var(--px) var(--px) 0 var(--c-outline);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mp-spot:active {
+  transform: translate(-50%, calc(-50% + 2px));
+}
+
+.mp-spot .count {
+  margin-left: 2px;
+}
+
+.mp-b .btn.primary {
+  min-height: 52px;
+}
+
+/* ---------- C: bottom tab bar ---------- */
+
+.mp-c-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--c-muted);
+}
+
+.mp-c-line .mp-xp {
+  flex: 1;
+}
+
+.mp-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  margin: 2px -4px 0;
+  padding-top: 6px;
+  border-top: var(--px) solid var(--c-wall-light);
+}
+
+.mp-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 4px 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-muted);
+  cursor: pointer;
+}
+
+.mp-tab.on {
+  color: var(--c-gold);
+  background: var(--c-wall-dark);
+  box-shadow: inset 0 calc(var(--px) * -2) 0 var(--c-gold);
+}
+
+.mp-tab .count,
+.mp-tab .mp-dot {
+  position: absolute;
+  top: 0;
+  right: 8px;
+}
