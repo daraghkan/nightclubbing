@@ -20,7 +20,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
     "icons": "node scripts/make-icons.ts",
-    "simulate-djs": "node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts"
+    "simulate-djs": "node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts",
+    "venues": "node scripts/fetch-venues.ts"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

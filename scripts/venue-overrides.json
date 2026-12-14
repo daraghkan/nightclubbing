@@ -1,0 +1,26 @@
+{
+  "about": "Hand-kept changes to the OpenStreetMap club list, applied by scripts/fetch-venues.ts. Each added venue is an OpenStreetMap element (the club itself, or the building or address point it sits in), so its position still comes from OpenStreetMap. See docs/DATA.md.",
+  "handChecked": "2026-12-14",
+  "add": [
+    { "id": "node/6422208286", "name": "Revolver Upstairs", "why": "Bar tagged in OpenStreetMap, runs as a club" },
+    { "id": "node/6898005087", "name": "Electric Lady Land", "why": "Bar tagged in OpenStreetMap, runs as a club" },
+    { "id": "node/1120989938", "name": "Sircuit", "why": "Bar tagged in OpenStreetMap, runs as a club" },
+    { "id": "way/234054414", "name": "Peel Hotel", "why": "Pub tagged in OpenStreetMap, runs as a club" },
+    { "id": "node/634778962", "name": "Brown Alley", "suburb": "Melbourne", "why": "Club inside the Colonial Hotel, 585 Lonsdale Street" },
+    { "id": "node/12418969867", "name": "Onesixone", "suburb": "Prahran", "why": "Address point 161-167 High Street" },
+    { "id": "node/12418970251", "name": "Pawn & Co", "suburb": "Prahran", "why": "Club is at 177 Greville Street; OpenStreetMap has no 177, so this is the 179 address point next door" },
+    { "id": "node/12419104001", "name": "Prince Bandroom", "suburb": "St Kilda", "why": "Address point 29 Fitzroy Street, The Prince building" },
+    { "id": "way/46752288", "name": "Max Watt's", "suburb": "Melbourne", "why": "Century Building, 125 Swanston Street" },
+    { "id": "way/47121206", "name": "The Toff in Town", "suburb": "Melbourne", "why": "Curtin House, 252 Swanston Street" }
+  ],
+  "remove": [
+    { "id": "node/3898414846", "name": "Alibaba Karaoke", "why": "Karaoke bar, not a club" },
+    { "id": "node/8937584240", "name": "The Jazzlab", "why": "Jazz bar, not a club" },
+    { "id": "node/1787860634", "name": "Northcote Social Club", "why": "Live music pub, not a club" },
+    { "id": "node/6484539546", "name": "Helpful Hunks", "why": "Not a club" },
+    { "id": "node/12901236460", "name": "Pride Of Our Footscray", "why": "Community bar, not a club" }
+  ],
+  "leftOut": [
+    { "name": "Love Machine", "why": "Permanently closed after a fire in 2024" }
+  ]
+}
