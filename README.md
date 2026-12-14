@@ -11,10 +11,15 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
   <img src="docs/screenshots/upgrades-390x844.png" alt="The upgrade shop, with the club at the top and upgrades grouped by type" width="240" />
   <img src="docs/screenshots/howto-1-390x844.png" alt="The first how-to-play card over the start screen" width="240" />
 </p>
+<p>
+  <img src="docs/screenshots/class-carousel.gif" alt="The seven owner classes turning on a round stage, with locked classes as silhouettes behind" width="240" />
+  <img src="docs/screenshots/look-editor-clothes-390x844.png" alt="The look editor: a big dancing preview above tabs, options and colour swatches" width="240" />
+  <img src="docs/screenshots/load-game-390x844.png" alt="Load game: three save slots with club, class, level, nights, cash and last played date" width="240" />
+</p>
 
 ## How to play
 
-1. **Name your club and open for the night.**
+1. **Start a new game.** Pick your owner class on the turning stage, change your look (skin, build, eyes, hair, hat, clothes, outer layer, footwear and extras), then name yourself and your club. You stand in the club from then on, and you can change your look between nights with **Your look**. There are three save slots: **Load game** on the title screen lists them, and you can delete one there.
 2. **Pick a choice for each moment.** Choices marked 🎲 are a gamble; the number is your chance of it paying off.
 3. **Watch the four numbers** in the bar at the top:
    - 💵 **Cash** pays for everything, and the bar earns more the fuller the room.
@@ -63,6 +68,8 @@ Test links open a night straight away, for checking the scene. They only work un
 - `?moment=<id>` makes that moment the first one, for example `?moment=fight`.
 - `?upgrades=max` gives the club every upgrade at the top level.
 - `?owner=<class id>&xp=<n>&crew=<ids>` sets the owner (ids in `src/data/classes.ts`, for example `?owner=bouncer&moment=fight` shows a stat check), and `?rpg=pick`, `owner`, `perk`, `crew` or `change` opens that owner screen.
+
+- `?menu=slots`, `class`, `look`, `name` or `crew` opens the save slots or a character creation step.
 
 Test links still save progress, so use a private window.
 

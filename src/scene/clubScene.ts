@@ -45,6 +45,9 @@ export interface SceneState {
   phase: 'open' | 'closed';
   // 'live' animates; 'still' draws one frame.
   motion: 'live' | 'still';
+  // The player's own character, standing by the end of the bar, and their crew around the room.
+  player?: Look | null;
+  crew?: readonly Look[];
 }
 
 // Moments that change the scene while they are on screen.
@@ -60,6 +63,15 @@ export const reactionFor = (momentId: string | undefined): Reaction | null =>
   momentId === undefined ? null : (MOMENT_REACTIONS[momentId] ?? null);
 
 export const POLICE_RISK = 70;
+
+// Where the player and up to three crew stand: at the front of the room, where the signs over the
+// top of the scene never cover them.
+const PLAYER_SPOT = { x: 22, y: 214 } as const;
+const CREW_SPOTS: readonly { x: number; y: number; flip: boolean }[] = [
+  { x: 160, y: 214, flip: true },
+  { x: 14, y: 190, flip: false },
+  { x: 166, y: 190, flip: true },
+];
 const BEAT_SECONDS = 0.5;
 const WALK_SPEED = 34;
 const EXIT_SPEED = 48;
@@ -1144,6 +1156,35 @@ export const createClubScene = (): ClubScene => {
           ),
       });
     }
+    // The player at the front left of the floor, with a small gold marker over their head, and their crew.
+    if (state.player && !shut) {
+      const player = state.player;
+      crowd.push({
+        y: PLAYER_SPOT.y,
+        paint: () => {
+          const pose: Pose = {
+            torso: musicOn ? (beat % 8 === 4 ? 'point' : beat % 8 === 6 ? 'fist' : 'idle') : 'idle',
+            legs: 'stand',
+            flip: false,
+            bob: musicOn && beatPhase < 0.25 ? 1 : 0,
+          };
+          person(player, pose, PLAYER_SPOT.x, PLAYER_SPOT.y);
+          const top = PLAYER_SPOT.y - PERSON_HEIGHT - 3 + (Math.floor(t * 2) % 2);
+          px(PLAYER_SPOT.x - 2, top, 5, 1, PALETTE.gold);
+          px(PLAYER_SPOT.x - 1, top + 1, 3, 1, PALETTE.gold);
+          px(PLAYER_SPOT.x, top + 2, 1, 1, PALETTE.amberDark);
+        },
+      });
+    }
+    (shut ? [] : (state.crew ?? [])).forEach((look, i) => {
+      const spot = CREW_SPOTS[i];
+      if (!spot) return;
+      crowd.push({
+        y: spot.y,
+        paint: () =>
+          person(look, { torso: musicOn && (beat + i) % 4 === 0 ? 'clap' : 'idle', legs: 'stand', flip: spot.flip, bob: 0 }, spot.x, spot.y),
+      });
+    });
     if (lv('security') >= 1 && !closed) {
       crowd.push({
         y: U.securityY,

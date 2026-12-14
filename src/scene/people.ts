@@ -25,7 +25,7 @@ import {
   SKIN_TONES,
 } from './sprites';
 import type { ClassId } from '../data/classes';
-import type { Bottom, ClothKey, Hat, HairStyle, Look, OverlayKey, Shades, Sprite, Top } from './sprites';
+import type { Bottom, ClothKey, Hat, HairStyle, Look, Outer, OverlayKey, Shades, Sprite, Top } from './sprites';
 
 export type TorsoKey = 'idle' | 'armsUp' | 'point' | 'clap' | 'crossed' | 'shake' | 'roof' | 'fist';
 export type LegsKey = 'stand' | 'bend' | 'step';
@@ -123,9 +123,40 @@ const mix = (a: string, b: string, t: number): string => {
 
 // The layers a person is drawn in, bottom first. Each layer takes its colours from fields of the
 // look: skin (head, arms, bare legs, face), eyes (face), hairColour (hairBack, hair, brows on the
-// face), topColour (top, sleeves on the arms), bottomColour (legs, skirt), shoes, and hatColour.
-export type LayerKey = 'hairBack' | 'legs' | 'shoes' | 'top' | 'skirt' | 'head' | 'hair' | 'hat' | 'face' | 'arms' | 'prop' | 'accessories';
-export const LAYER_ORDER: readonly LayerKey[] = ['hairBack', 'legs', 'shoes', 'top', 'skirt', 'head', 'hair', 'hat', 'face', 'arms', 'prop', 'accessories'];
+// face), topColour (top, sleeves on the arms), bottomColour (legs, skirt), shoes and footwear,
+// hatColour, outerColour (outer, and the sleeves when an outer layer is on), and the belt, chain and
+// earrings in fixed colours.
+export type LayerKey =
+  | 'hairBack'
+  | 'legs'
+  | 'shoes'
+  | 'top'
+  | 'skirt'
+  | 'belt'
+  | 'outer'
+  | 'head'
+  | 'hair'
+  | 'hat'
+  | 'face'
+  | 'arms'
+  | 'prop'
+  | 'accessories';
+export const LAYER_ORDER: readonly LayerKey[] = [
+  'hairBack',
+  'legs',
+  'shoes',
+  'top',
+  'skirt',
+  'belt',
+  'outer',
+  'head',
+  'hair',
+  'hat',
+  'face',
+  'arms',
+  'prop',
+  'accessories',
+];
 
 // One layer of one frame: a colour, or null where the layer leaves the pixel alone.
 export interface Layer {
@@ -322,13 +353,17 @@ const meshHoles = (look: Look): Shades => {
 const arm = (look: Look, path: readonly Waypoint[], shoulder: number, mirror: boolean): Part => {
   const mask: Mask = new Map();
   const points = stamps(path, shoulder);
-  const sleeve = SLEEVES[look.top] < 0 ? points.length - 2 : SLEEVES[look.top];
+  // An outer layer has full-length sleeves in its own colour.
+  const outer = look.outer !== 'none';
+  const sleeve = outer || SLEEVES[look.top] < 0 ? points.length - 2 : SLEEVES[look.top];
+  const sleeveRamp = outer ? look.outerColour : look.topColour;
+  const mesh = look.top === 'mesh' && !outer;
   const meshCells: number[] = [];
   points.forEach(([x, r], i) => {
     const sleeved = i < sleeve;
-    const ramp = sleeved ? look.topColour : look.skin;
+    const ramp = sleeved ? sleeveRamp : look.skin;
     // Sleeves are a pixel wider than the bare arm, on the outside.
-    const size = sleeved && look.top !== 'mesh' ? 3 : 2;
+    const size = sleeved && !mesh ? 3 : 2;
     for (let dy = 0; dy < 2; dy += 1) {
       for (let dx = 0; dx < size; dx += 1) {
         const bx = size === 3 ? x + dx - 1 : x + dx;
@@ -336,7 +371,7 @@ const arm = (look: Look, path: readonly Waypoint[], shoulder: number, mirror: bo
         const at = cell(px, r + dy);
         if (at === null || (!sleeved && mask.has(at))) continue;
         mask.set(at, ramp);
-        if (look.top === 'mesh' && sleeved) meshCells.push(at);
+        if (mesh && sleeved) meshCells.push(at);
       }
     }
   });
@@ -436,10 +471,12 @@ const shoes = (look: Look, legs: LegsKey, chest: readonly [number, number]): Par
   const lAnkle = rows.l[6] ?? [chest[0], 8];
   const rAnkle = rows.r[6] ?? [11, chest[1]];
   const mask: Mask = new Map();
-  // Chunky trainers: an upper, then a white midsole.
+  const boot = look.footwear === 'boot';
+  // Chunky trainers: an upper, then a white midsole. Boots come up over the ankle on a dark sole.
   const foot = (x0: number, x1: number): void => {
+    rect(mask, x0 + (boot ? 1 : 0), x1 - (boot ? 1 : 0), boot ? 28 : 30, 29, look.shoes);
     rect(mask, x0, x1, 30, 31, look.shoes);
-    rect(mask, x0, x1, 32, 32, CLOTH.sole);
+    rect(mask, x0, x1, 32, 32, boot ? CLOTH.leather : CLOTH.sole);
   };
   const l0 = lAnkle[0] - 1;
   const l1 = Math.max(lAnkle[1] - 1, lAnkle[0] + 2);
@@ -448,9 +485,55 @@ const shoes = (look: Look, legs: LegsKey, chest: readonly [number, number]): Par
   foot(l0, l1);
   foot(r0, r1);
   const part = shade(mask, true);
+  if (boot) {
+    // A strap across each boot.
+    for (let x = l0 + 1; x < l1; x += 1) tint(part, x, 29, 1);
+    for (let x = r0 + 1; x < r1; x += 1) tint(part, x, 29, 1);
+    return part;
+  }
   // Laces catching the light.
   tint(part, l0 + 2, 30, 5);
   tint(part, r1 - 2, 30, 5);
+  return part;
+};
+
+// A belt across the waist, with a gold buckle in the middle.
+const belt = (look: Look, chest: readonly [number, number]): Part | null => {
+  if (!look.belt || look.bottom === 'dress') return null;
+  const [left, right] = chest;
+  const part: Part = new Map();
+  for (let x = left; x <= right; x += 1) put(part, x, 22, { ramp: CLOTH.leather, step: x === right ? 1 : 3 });
+  put(part, 9, 22, { ramp: CLOTH.gold, step: 5 });
+  put(part, 10, 22, { ramp: CLOTH.gold, step: 3 });
+  return part;
+};
+
+// The outer layer's length: a bomber stops at the waist with a ribbed hem, a blazer runs past the hips.
+const OUTER_HEM: Readonly<Record<Exclude<Outer, 'none'>, number>> = { bomber: 22, blazer: 25 };
+
+// An open jacket over the top: two front panels, so the top shows down the middle.
+const outerLayer = (look: Look, chest: readonly [number, number]): Part | null => {
+  if (look.outer === 'none') return null;
+  const [left, right] = chest;
+  const hem = OUTER_HEM[look.outer];
+  const ramp = look.outerColour;
+  const mask: Mask = new Map();
+  rect(mask, left - 1, left + 1, 14, hem, ramp);
+  rect(mask, right - 1, right + 1, 14, hem, ramp);
+  const part = shade(mask, look.outer === 'bomber');
+  for (let r = 14; r <= hem; r += 1) {
+    // The inside edges of the panels, in shadow.
+    tint(part, left + 1, r, 2);
+    tint(part, right - 1, r, 1);
+  }
+  if (look.outer === 'bomber') {
+    for (let x = left - 1; x <= right + 1; x += 1) tint(part, x, hem, x <= left + 1 ? 2 : 1);
+  } else {
+    // Lapels catching the light, and a button.
+    [14, 15, 16].forEach((r) => tint(part, left + 1, r, 5));
+    [14, 15, 16].forEach((r) => tint(part, right - 1, r, 4));
+    tint(part, left + 1, 20, 1, CLOTH.metal);
+  }
   return part;
 };
 
@@ -705,6 +788,12 @@ export const personLayers = (
   begin(canvas, 'skirt');
   const dress = skirt(look, chest);
   if (dress) paint(canvas, dress, 'outer');
+  begin(canvas, 'belt');
+  const strap = belt(look, chest);
+  if (strap) paint(canvas, strap, 'outer');
+  begin(canvas, 'outer');
+  const jacket = outerLayer(look, chest);
+  if (jacket) paint(canvas, jacket, 'outer');
   begin(canvas, 'head');
   paint(canvas, head(look), 'full');
   begin(canvas, 'hair');
@@ -734,6 +823,21 @@ export const personLayers = (
     const [top, grid] = OVERLAYS[o];
     fromGrid(top, grid, inkLetters(grid)).forEach((px, i) => write(canvas, i, px.ramp[3], null));
   };
+  const gold = (x: number, r: number, step: number): void => {
+    const i = cell(x, r);
+    if (i !== null) write(canvas, i, CLOTH.gold[step] ?? PALETTE.gold, null);
+  };
+  if (look.chain) {
+    gold(8, 14, 3);
+    gold(9, 15, 4);
+    gold(10, 15, 3);
+    gold(11, 14, 2);
+    gold(10, 16, 5);
+  }
+  if (look.earrings) {
+    gold(3, 9, 4);
+    gold(16, 9, 3);
+  }
   if (look.sunglasses && !overlays.includes('shades')) drawOverlay('shades');
   overlays.forEach(drawOverlay);
   if (!flip) return canvas.layers;
@@ -800,6 +904,7 @@ const BOTTOM_COLOURS: Readonly<Record<Bottom, readonly ClothKey[]>> = {
   dress: ['black'],
 };
 const HAT_COLOURS: readonly ClothKey[] = ['black', 'khaki', 'denim', 'white', 'pink', 'lime', 'orange'];
+const OUTER_COLOURS: readonly ClothKey[] = ['black', 'olive', 'silver', 'denim', 'orange'];
 const SHOE_PICKS: readonly number[] = [0, 0, 0, 1, 1, 2, 3, 4];
 
 export const lookFor = (id: number): Look => {
@@ -823,10 +928,16 @@ export const lookFor = (id: number): Look => {
     bottom,
     bottomColour: CLOTH[choose(BOTTOM_COLOURS[bottom], id, 8)],
     shoes: SHOE_COLOURS[choose(SHOE_PICKS, id, 13)] ?? CLOTH.white,
+    footwear: hash(id, 18) % 6 === 0 ? 'boot' : 'trainer',
+    outer: top === 'tee' && hash(id, 19) % 5 === 0 ? 'bomber' : 'none',
+    outerColour: CLOTH[choose(OUTER_COLOURS, id, 20)],
     harness: (top === 'tank' || top === 'mesh') && hash(id, 14) % 2 === 0,
     vest: false,
     sunglasses: hash(id, 15) % 5 === 0,
     print: (top === 'tee' || top === 'crop') && hash(id, 16) % 2 === 0 ? choose(PRINT_COLOURS, id, 17) : null,
+    chain: hash(id, 21) % 7 === 0,
+    earrings: hash(id, 22) % 4 === 0,
+    belt: false,
   };
 };
 
@@ -847,10 +958,16 @@ const staff = (key: string, parts: Partial<Omit<Look, 'key'>>): Look => ({
   bottom: 'trousers',
   bottomColour: CLOTH.black,
   shoes: SHOE_COLOURS[1] ?? CLOTH.black,
+  footwear: 'trainer',
+  outer: 'none',
+  outerColour: CLOTH.black,
   harness: false,
   vest: false,
   sunglasses: false,
   print: null,
+  chain: false,
+  earrings: false,
+  belt: false,
   ...parts,
 });
 
@@ -871,13 +988,14 @@ export const STAFF = {
 export const dressed = (look: Look, topColour: Shades | null, level: number): Look =>
   topColour ? { ...look, key: `${look.key}-outfit${level}`, topColour } : look;
 
-// Each owner class's signature look, for the class pick and a later look editor.
+// Each owner class's signature look: the class pick shows it, and the look editor starts from it.
+// Keys differ from the staff keys, so the scene's sprite cache never mixes them up.
 export const CLASS_LOOKS = {
-  promoter: staff('promoter', { skin: skin(3), hair: 'bob', hairColour: hairOf(6), top: 'jacket', topColour: CLOTH.purple, bottom: 'cargo', bottomColour: CLOTH.black, shoes: SHOE_COLOURS[0] ?? CLOTH.white }),
-  dj: staff('dj', { skin: skin(4), hair: 'braids', hairColour: hairOf(7), top: 'tee', topColour: CLOTH.black, print: PALETTE.lime, bottom: 'cargo', bottomColour: CLOTH.olive, shoes: SHOE_COLOURS[4] ?? CLOTH.white }),
-  bouncer: staff('bouncer', { body: 'broad', skin: skin(5), hair: 'buzz', top: 'jacket', topColour: CLOTH.black, bottom: 'trousers', bottomColour: CLOTH.charcoal, sunglasses: true }),
-  bartender: staff('bartender', { skin: skin(2), hair: 'curtains', hairColour: hairOf(2), top: 'shirt', topColour: CLOTH.white, vest: true, bottom: 'trousers', bottomColour: CLOTH.black }),
-  trustfund: staff('trustfund', { body: 'slim', skin: skin(0), hair: 'long', hairColour: hairOf(4), top: 'slip', topColour: CLOTH.black, bottom: 'dress', shoes: SHOE_COLOURS[3] ?? CLOTH.white }),
-  raver: staff('raver', { body: 'slim', skin: skin(1), hair: 'buns', hairColour: hairOf(7), top: 'mesh', topColour: CLOTH.black, harness: true, bottom: 'cargo', bottomColour: CLOTH.white, shoes: SHOE_COLOURS[4] ?? CLOTH.white }),
-  influencer: staff('influencer', { skin: skin(3), hair: 'long', hairColour: hairOf(8), top: 'crop', topColour: CLOTH.pink, print: PALETTE.white, bottom: 'skirt', bottomColour: CLOTH.silver, shoes: SHOE_COLOURS[0] ?? CLOTH.white, sunglasses: true }),
+  promoter: staff('class-promoter', { skin: skin(3), hair: 'bob', hairColour: hairOf(6), top: 'tee', topColour: CLOTH.black, outer: 'bomber', outerColour: CLOTH.purple, bottom: 'cargo', bottomColour: CLOTH.black, shoes: SHOE_COLOURS[0] ?? CLOTH.white, chain: true }),
+  dj: staff('class-dj', { skin: skin(4), hair: 'braids', hairColour: hairOf(7), top: 'tee', topColour: CLOTH.black, print: PALETTE.lime, bottom: 'cargo', bottomColour: CLOTH.olive, shoes: SHOE_COLOURS[4] ?? CLOTH.white, earrings: true }),
+  bouncer: staff('class-bouncer', { body: 'broad', skin: skin(5), hair: 'buzz', top: 'jacket', topColour: CLOTH.black, bottom: 'trousers', bottomColour: CLOTH.charcoal, footwear: 'boot', sunglasses: true }),
+  bartender: staff('class-bartender', { skin: skin(2), hair: 'curtains', hairColour: hairOf(2), top: 'shirt', topColour: CLOTH.white, vest: true, bottom: 'trousers', bottomColour: CLOTH.black, belt: true }),
+  trustfund: staff('class-trustfund', { body: 'slim', skin: skin(0), hair: 'long', hairColour: hairOf(4), top: 'slip', topColour: CLOTH.black, outer: 'blazer', outerColour: CLOTH.champagne, bottom: 'dress', shoes: SHOE_COLOURS[3] ?? CLOTH.white, earrings: true }),
+  raver: staff('class-raver', { body: 'slim', skin: skin(1), hair: 'buns', hairColour: hairOf(7), top: 'mesh', topColour: CLOTH.black, harness: true, bottom: 'cargo', bottomColour: CLOTH.white, shoes: SHOE_COLOURS[4] ?? CLOTH.white, footwear: 'boot' }),
+  influencer: staff('class-influencer', { skin: skin(3), hair: 'long', hairColour: hairOf(8), top: 'crop', topColour: CLOTH.pink, print: PALETTE.white, bottom: 'skirt', bottomColour: CLOTH.silver, shoes: SHOE_COLOURS[0] ?? CLOTH.white, sunglasses: true, earrings: true, belt: true }),
 } as const satisfies Record<ClassId, Look>;

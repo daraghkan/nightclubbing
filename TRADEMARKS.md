@@ -11,6 +11,8 @@ The following are **not** covered by that licence. They are copyright Daragh Kan
   - `src/scene/clubScene.ts`: the drawing of the club, its people and its animation.
   - `src/scene/people.ts`: the people, built from layers (hair, face, clothes, shoes and accessories).
   - `src/ui/icons.ts`: the pixel icons for stats, add-ons and moments.
+  - `src/creator/logo.ts`: the title logo.
+  - `src/creator/carousel.ts`: the turning class stage.
 - **Screenshots and GIFs** in `docs/screenshots/`.
 
 ## Third-party font

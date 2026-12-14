@@ -1,0 +1,578 @@
+/* Title, save slots, class carousel, look editor and names (src/creator/). Shared classes and
+   variables from src/style.css only. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+#app.screen-title,
+#app.screen-slots,
+#app.screen-create {
+  background: var(--c-night);
+}
+
+.menu-screen {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);
+}
+
+.menu-screen .shop-head h2 {
+  font-size: 20px;
+}
+
+.head-buttons {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+/* In a menu header the Music button sits in the row, not over the club scene. */
+.head-buttons .btn.sound-toggle {
+  position: static;
+}
+
+/* The main button stays in reach at the bottom while the screen scrolls. */
+.create-screen > .btn.primary {
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  z-index: 5;
+}
+
+/* ---------- Title ---------- */
+
+.title-screen {
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 100dvh;
+}
+
+.title-logo {
+  width: 320px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  margin-top: auto;
+}
+
+.title-tag {
+  margin: 0;
+  color: var(--c-cyan);
+  text-align: center;
+}
+
+.title-menu {
+  width: min(280px, 100%);
+  margin-top: 12px;
+}
+
+.title-menu .btn.menu-item {
+  min-height: 52px;
+  font-size: 20px;
+}
+
+.title-menu .btn.menu-item:disabled {
+  color: var(--c-dark-grey);
+  box-shadow: inset 0 0 0 var(--px) var(--c-wall-mid);
+}
+
+.title-menu .btn.menu-item:disabled::before {
+  visibility: hidden;
+}
+
+.title-note {
+  margin: -8px 0 0;
+}
+
+.title-credits {
+  margin-top: auto;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.title-credits:focus-visible {
+  outline: var(--px) solid var(--c-select);
+}
+
+.screen-title {
+  position: relative;
+}
+
+.screen-title .btn.sound-toggle {
+  top: calc(env(safe-area-inset-top) + 8px);
+  bottom: auto;
+}
+
+/* ---------- Overlays: confirm and credits ---------- */
+
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(7, 4, 13, 0.85);
+}
+
+.menu-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px 10px;
+  background: var(--c-wall);
+}
+
+.menu-card p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.menu-card a {
+  color: var(--c-cyan);
+}
+
+.menu-card .btn.primary {
+  margin-top: 4px;
+}
+
+.confirm-yes {
+  color: var(--c-red);
+}
+
+/* ---------- Save slots ---------- */
+
+.save-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  min-height: 92px;
+}
+
+.save-slot.empty {
+  color: var(--c-muted);
+}
+
+.save-face {
+  flex: none;
+  width: 40px;
+  height: 72px;
+  image-rendering: pixelated;
+}
+
+.save-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 15px;
+}
+
+.save-info b {
+  font-size: 17px;
+  color: var(--c-gold);
+  overflow-wrap: anywhere;
+}
+
+.save-date {
+  color: var(--c-muted);
+  font-size: 14px;
+}
+
+.save-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 92px;
+}
+
+.save-slot .btn.small {
+  width: auto;
+}
+
+/* ---------- Class carousel ---------- */
+
+.carousel {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 0 -12px;
+  outline: none;
+}
+
+.carousel:focus-visible {
+  box-shadow: inset 0 0 0 var(--px) var(--c-select);
+}
+
+.carousel-canvas {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.carousel-arrow.btn {
+  position: absolute;
+  top: 42%;
+  width: var(--tap);
+  padding: 0;
+  font-size: 22px;
+  z-index: 2;
+}
+
+.carousel-arrow.left {
+  left: 8px;
+}
+
+.carousel-arrow.right {
+  right: 8px;
+}
+
+.class-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+  background: var(--c-wall);
+}
+
+.class-info p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.class-blurb {
+  color: var(--c-muted);
+}
+
+.class-line b {
+  color: var(--c-text);
+  margin-right: 4px;
+}
+
+.stat-bars {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.stat-bars li {
+  display: grid;
+  grid-template-columns: 64px 1fr 22px;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.stat-bars b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-bars .bar {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: var(--px);
+  height: 12px;
+  padding: var(--px);
+  background: var(--c-ink);
+  box-shadow: inset 0 0 0 var(--px) var(--c-wall-mid);
+}
+
+.stat-bars .bar i {
+  background: var(--c-wall-dark);
+}
+
+.stat-bars .bar i.on {
+  background: var(--c-lime);
+  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--c-lime-dark);
+}
+
+.locked-list {
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.locked-list summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--c-grey);
+  list-style: none;
+}
+
+.locked-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.locked-list summary::before {
+  content: '+';
+  width: 14px;
+  color: var(--c-gold);
+}
+
+.locked-list[open] summary::before {
+  content: '-';
+}
+
+.locked-list ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.locked-list b {
+  color: var(--c-text);
+}
+
+/* ---------- Look editor ---------- */
+
+.look-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ed-preview {
+  /* The preview stays in view while the options scroll under it. */
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  background: var(--c-wall-dark);
+}
+
+.ed-canvas {
+  flex: none;
+  width: 140px;
+  height: 236px;
+  image-rendering: pixelated;
+}
+
+.ed-tools {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ed-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.ed-tabs .btn {
+  padding: 0 4px;
+}
+
+.ed-tabs .btn.primary {
+  margin-top: 0;
+}
+
+.ed-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 8px 8px;
+  background: var(--c-wall);
+}
+
+.ed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ed-swatch-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.ed-label {
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.ed-cycle {
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+  gap: 6px;
+  width: 210px;
+  text-align: center;
+}
+
+.ed-cycle .btn {
+  padding: 0;
+  font-size: 20px;
+}
+
+.ed-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ed-swatch {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: var(--px) solid var(--c-outline);
+  clip-path: var(--notch);
+  background: var(--sw, var(--c-ink));
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.ed-swatch.on {
+  border-color: var(--c-select);
+  box-shadow:
+    inset 0 0 0 var(--px) var(--c-outline),
+    inset 0 0 0 calc(var(--px) * 2) var(--c-select);
+}
+
+.ed-swatch.none {
+  background:
+    linear-gradient(45deg, transparent 45%, var(--c-red) 45% 55%, transparent 55%),
+    var(--c-ink);
+}
+
+.ed-swatch:focus-visible {
+  outline: var(--px) solid var(--c-select);
+  outline-offset: var(--px);
+}
+
+.ed-note {
+  margin: -4px 0 0;
+}
+
+.ed-flags {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ed-flag.btn {
+  justify-content: flex-start;
+}
+
+.ed-tick {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background: var(--c-ink);
+  box-shadow: inset 0 0 0 var(--px) var(--c-wall-light);
+}
+
+.ed-flag.on {
+  color: var(--c-select);
+}
+
+.ed-flag.on .ed-tick {
+  background: var(--c-lime);
+  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
+}
+
+/* ---------- Names ---------- */
+
+.name-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--c-wall);
+}
+
+.name-face {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.name-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.name-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+  color: var(--c-muted);
+}
+
+.name-fields input {
+  min-height: var(--tap);
+  width: 100%;
+  padding: 0 8px;
+  border: var(--px) solid var(--c-slot-edge);
+  border-radius: 0;
+  background: var(--c-ink);
+  color: var(--c-text);
+  font-size: 18px;
+}
+
+.name-fields input:focus-visible {
+  outline: var(--px) solid var(--c-select);
+}
+
+/* Start screen: the title screen button sits over the club, beside the Music button and clear of
+   the badges, which keep 120px free on the right. */
+.btn.title-button {
+  position: absolute;
+  right: calc(var(--tap) + 8px);
+  bottom: 8px;
+  z-index: 2;
+  width: auto;
+  padding: 0 10px;
+}

@@ -208,12 +208,17 @@ export type Hat = 'none' | 'bucket' | 'police' | 'beanie';
 export type Top = 'tee' | 'mesh' | 'slip' | 'tank' | 'crop' | 'jacket' | 'shirt';
 export type Bottom = 'cargo' | 'trousers' | 'shorts' | 'skirt' | 'dress';
 export type Body = 'slim' | 'mid' | 'broad';
+// An open layer worn over the top: a short bomber or a long blazer.
+export type Outer = 'none' | 'bomber' | 'blazer';
+export type Footwear = 'trainer' | 'boot';
 
 export const HAIR_STYLES: readonly HairStyle[] = ['crop', 'bob', 'afro', 'buns', 'long', 'buzz', 'curtains', 'braids'];
 export const BODIES: readonly Body[] = ['slim', 'mid', 'broad'];
 export const HAT_STYLES: readonly Hat[] = ['none', 'bucket', 'police', 'beanie'];
 export const TOPS: readonly Top[] = ['tee', 'mesh', 'slip', 'tank', 'crop', 'jacket', 'shirt'];
 export const BOTTOMS: readonly Bottom[] = ['cargo', 'trousers', 'shorts', 'skirt', 'dress'];
+export const OUTERS: readonly Outer[] = ['none', 'bomber', 'blazer'];
+export const FOOTWEAR: readonly Footwear[] = ['trainer', 'boot'];
 
 export interface Look {
   key: string;
@@ -229,11 +234,18 @@ export interface Look {
   bottom: Bottom;
   bottomColour: Shades;
   shoes: Shades;
-  // Extras: a leather harness, a waistcoat, small sunglasses, a chest print (colour or null).
+  footwear: Footwear;
+  outer: Outer;
+  outerColour: Shades;
+  // Extras: a leather harness, a waistcoat, small sunglasses, a chest print (colour or null),
+  // a gold chain, gold earrings and a belt with a buckle.
   harness: boolean;
   vest: boolean;
   sunglasses: boolean;
   print: string | null;
+  chain: boolean;
+  earrings: boolean;
+  belt: boolean;
 }
 
 // Hair and hats are drawn over the head. Row 0 is the top of the head; rows can start above it

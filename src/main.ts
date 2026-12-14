@@ -20,6 +20,8 @@ import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rp
 import type { RpgView } from './rpgScreens';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
+import { crewLookList, handleMenu, menuState, mountMenu, newFlow, ownerLook, renderMenu } from './creator/menus';
+import type { MenuScreen } from './creator/menus';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -30,16 +32,21 @@ type Screen =
   | { kind: 'result'; night: Night; resolution: Resolution }
   | { kind: 'summary'; night: Night; earned: number; credibilityGained: number; xpGained: number; levelsGained: number }
   | { kind: 'upgrades'; from: 'start' | 'summary' }
-  | { kind: 'rpg'; view: RpgView };
+  | { kind: 'rpg'; view: RpgView }
+  // Title, save slots and character creation (src/creator/menus.ts).
+  | MenuScreen;
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing #app root element');
 const app: HTMLDivElement = root;
 
 let progress: Progress = loadProgress();
-let screen: Screen = { kind: 'start' };
-// The how-to-play card on show, or null when the overlay is closed.
-let howTo: number | null = progress.seenHowTo ? null : 0;
+// The game opens on the title screen. The dev test links further down skip it.
+let screen: Screen = { kind: 'title' };
+// The how-to-play card on show, or null when the overlay is closed. It opens once a game starts.
+let howTo: number | null = null;
+// Stops the title logo, class carousel or look editor when their screen goes.
+let unmountMenu: () => void = () => undefined;
 let lastSummary: Screen | null = null;
 // Tonight's booking while a night is on, from the pre-night screen.
 let tonight: Tonight | null = null;
@@ -275,14 +282,14 @@ const renderStart = (): string => `
       <div class="sign-small">Tonight at</div>
       <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
       <div class="sign-tag">${tierName()} · Open ${hourLabel(TUNING.openingHour)} – ${hourLabel(clubNumbers(progress.upgrades).closingHour)}</div>
-    </div>${badges()}`)}
+    </div>${badges()}<button class="btn ghost small title-button" data-action="menu-title" aria-label="Save and go to the title screen">Title</button>`)}
   <main class="panel start">
     <div class="ledger">
       <div>${icon('cash')}<span>Cash</span><b>${money(progress.cash)}</b></div>
       <div>${icon('credibility')}<span>Credibility</span><b>${progress.credibility}</b></div>
       <div>${icon('night')}<span>Nights run</span><b>${progress.nightsPlayed}</b></div>
       ${progress.nightsPlayed > 0 ? `<div>${icon('trophy')}<span>Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
-      ${progress.rpg ? `<div><span>Owner</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
+      ${progress.rpg ? `<div><span>${escapeHtml(progress.ownerName || 'Owner')}</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
     </div>
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
@@ -290,8 +297,10 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
-    <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
-    ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
+    <div class="row">
+      <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
+      ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
+    </div>
     ${testerButton()}
   </main>`;
 
@@ -390,6 +399,8 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
 
 const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
   upgrades: progress.upgrades,
+  player: ownerLook(progress),
+  crew: crewLookList(progress),
   crowd: night.stats.crowd,
   capacity: night.club.capacity,
   credibility: night.stats.credibility,
@@ -406,8 +417,13 @@ const sceneFor = (current: Screen): SceneState => {
     case 'prenight':
     case 'upgrades':
     case 'rpg':
+    case 'title':
+    case 'slots':
+    case 'create':
       return {
         upgrades: progress.upgrades,
+        player: ownerLook(progress),
+        crew: crewLookList(progress),
         crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
         capacity: clubNumbers(progress.upgrades).capacity,
         credibility: progress.credibility,
@@ -442,6 +458,10 @@ const screenHtml = (current: Screen): string => {
       return renderUpgrades();
     case 'rpg':
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
+    case 'title':
+    case 'slots':
+    case 'create':
+      return renderMenu(current, progress, soundButton());
   }
 };
 
@@ -463,16 +483,23 @@ const musicCueFor = (current: Screen): MusicCue => {
     case 'summary':
     case 'rpg':
       return { style: null, intensity: 0 };
+    // Music starts on the first tap on the title screen and plays through character creation.
+    case 'title':
+    case 'slots':
+    case 'create':
+      return { style: 'house', intensity: 0.3 };
   }
 };
 
 const render = (): void => {
+  unmountMenu();
   app.className = `screen-${screen.kind}`;
   app.innerHTML =
     screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo)) + (testerOn && testerOpen ? renderTester() : '');
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
+  if (screen.kind === 'title' || screen.kind === 'slots' || screen.kind === 'create') unmountMenu = mountMenu(screen, app);
   cueMusic(musicCueFor(screen));
 };
 
@@ -576,11 +603,19 @@ const handle = (action: string, target: HTMLElement): void => {
   switch (action) {
     case 'open':
     case 'again':
-      // A new club, or a save from before classes: pick an owner once, then carry on to the night.
-      screen = progress.rpg ? { kind: 'prenight', plan: startPreNight(progress) } : { kind: 'rpg', view: { view: 'pick-class', then: 'open' } };
+      // A save from before classes picks an owner once, on the class stage.
+      screen = progress.rpg ? { kind: 'prenight', plan: startPreNight(progress) } : { kind: 'create', flow: newFlow('adopt', progress) };
       break;
     case 'owner':
-      screen = { kind: 'rpg', view: progress.rpg ? { view: 'owner' } : { view: 'pick-class', then: 'start' } };
+      screen = progress.rpg ? { kind: 'rpg', view: { view: 'owner' } } : { kind: 'create', flow: newFlow('adopt', progress) };
+      break;
+    case 'edit-look':
+      if (!progress.rpg) return;
+      screen = { kind: 'create', flow: newFlow('edit-owner', progress) };
+      break;
+    case 'rpg-crew-open':
+      // Crew are picked on the class stage and dressed in the look editor; the fee is paid on the last step.
+      screen = { kind: 'create', flow: newFlow('crew', progress) };
       break;
     case 'perk':
       screen = { kind: 'rpg', view: { view: 'perk' } };
@@ -722,6 +757,25 @@ const handle = (action: string, target: HTMLElement): void => {
       break;
     }
     default: {
+      if (action.startsWith('menu-') || action.startsWith('cc-')) {
+        const current: MenuScreen = screen.kind === 'title' || screen.kind === 'slots' || screen.kind === 'create' ? screen : { kind: 'title' };
+        const result = handleMenu(action, target, current, progress, app);
+        if (!result) return;
+        if (result.to === 'menu') screen = result.screen;
+        else if (result.to === 'stay') screen = current;
+        else {
+          progress = result.progress;
+          saveProgress(progress);
+          lastSummary = null;
+          menuState.confirm = null;
+          if (result.to === 'owner') screen = { kind: 'rpg', view: { view: 'owner' } };
+          else {
+            screen = { kind: 'start' };
+            howTo = progress.seenHowTo ? null : 0;
+          }
+        }
+        break;
+      }
       if (screen.kind !== 'rpg') return;
       const result = handleRpg(action, target, screen.view, progress);
       if (!result) return;
@@ -786,6 +840,14 @@ if (import.meta.env.DEV) {
   if (view) {
     screen = { kind: 'rpg', view };
     howTo = null;
+  }
+  // Test links skip the title screen. ?menu=slots|class|look|name|crew opens a menu screen.
+  if (['scene', 'moment', 'upgrades', 'owner'].some((key) => params.has(key)) && screen.kind === 'title') screen = { kind: 'start' };
+  const menu = params.get('menu');
+  if (menu === 'slots') screen = { kind: 'slots', mode: 'load' };
+  if (menu === 'class' || menu === 'look' || menu === 'name' || menu === 'crew') {
+    const flow = newFlow(menu === 'crew' ? 'crew' : 'new', progress);
+    screen = { kind: 'create', flow: { ...flow, step: menu === 'crew' || menu === 'class' ? 'class' : menu } };
   }
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
