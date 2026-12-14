@@ -7,31 +7,25 @@ import {
   BOTTLE_COLOURS,
   DANCE_SPOTS,
   FLOOR_SPOTS,
-  HAIRS,
-  HEADS,
-  HEAD_STYLES,
   INK,
   LAYOUT,
-  LEGS,
   MAX_DANCERS,
   MAX_QUEUE,
   NEON_LOOKS,
-  OUTFIT_SHIRTS,
-  OVERLAYS,
+  OUTFIT_TOPS,
   PALETTE,
-  PANTS,
   PERSON_HEIGHT,
   PERSON_WIDTH,
   SCENE_HEIGHT,
   SCENE_WIDTH,
-  SHIRTS,
-  SKINS,
+  SKIN_TONES,
   SPRITES,
   TILE_RAMPS,
-  TORSOS,
   UPGRADE_LAYOUT,
 } from './sprites';
-import type { LegsKey, Look, OverlayKey, Ramp, Sprite, TorsoKey } from './sprites';
+import type { Look, OverlayKey, Ramp, Sprite } from './sprites';
+import { STAFF, dressed as dressedIn, lookFor, personPixels } from './people';
+import type { LegsKey, TorsoKey } from './people';
 import { TUNING } from '../data/moments';
 import { levelOf } from '../data/upgrades';
 import type { UpgradeLevels } from '../data/upgrades';
@@ -105,118 +99,8 @@ const pick = <T>(items: readonly T[], n: number): T => {
   return item;
 };
 
-const makeLook = (key: string, parts: Omit<Look, 'key'>): Look => ({ key, ...parts });
-
-const lookFor = (id: number): Look =>
-  makeLook(`d${id % 420}`, {
-    head: pick(HEAD_STYLES, id * 5 + 1),
-    hair: pick(HAIRS, id * 7 + 3),
-    skin: pick(SKINS, id * 3 + 1),
-    shirt: pick(SHIRTS, id * 5 + 2),
-    pants: pick(PANTS, id),
-  });
-
-const STAFF = {
-  bouncer: makeLook('bouncer', {
-    head: 'short',
-    hair: pick(HAIRS, 2),
-    skin: pick(SKINS, 3),
-    shirt: [PALETTE.ink, '#1c1826', '#3a3450'],
-    pants: pick(PANTS, 1),
-  }),
-  bartender: makeLook('bartender', {
-    head: 'short',
-    hair: pick(HAIRS, 3),
-    skin: pick(SKINS, 1),
-    shirt: [PALETTE.grey, PALETTE.white, PALETTE.white],
-    pants: pick(PANTS, 0),
-  }),
-  dj: makeLook('dj', {
-    head: 'puff',
-    hair: pick(HAIRS, 4),
-    skin: pick(SKINS, 2),
-    shirt: [PALETTE.violetDark, PALETTE.violet, '#d4b0ff'],
-    pants: pick(PANTS, 0),
-  }),
-  bartender2: makeLook('bartender2', {
-    head: 'long',
-    hair: pick(HAIRS, 1),
-    skin: pick(SKINS, 2),
-    shirt: [PALETTE.grey, PALETTE.white, PALETTE.white],
-    pants: pick(PANTS, 0),
-  }),
-  bouncer2: makeLook('bouncer2', {
-    head: 'short',
-    hair: pick(HAIRS, 0),
-    skin: pick(SKINS, 1),
-    shirt: [PALETTE.ink, '#1c1826', '#3a3450'],
-    pants: pick(PANTS, 1),
-  }),
-  host: makeLook('host', {
-    head: 'long',
-    hair: pick(HAIRS, 3),
-    skin: pick(SKINS, 0),
-    shirt: [PALETTE.redDark, PALETTE.red, '#ffa0a8'],
-    pants: pick(PANTS, 0),
-  }),
-  police: makeLook('police', {
-    head: 'cap',
-    hair: pick(HAIRS, 2),
-    skin: pick(SKINS, 0),
-    shirt: [PALETTE.policeDark, PALETTE.police, '#3a64c8'],
-    pants: [PALETTE.ink, PALETTE.policeDark, PALETTE.police],
-  }),
-} as const satisfies Record<string, Look>;
-
 // Staff outfits bought in the shop recolour the door and bar staff.
-const dressed = (look: Look, level: number): Look => {
-  const shirt = OUTFIT_SHIRTS[level];
-  return shirt ? makeLook(`${look.key}-outfit${level}`, { ...look, shirt }) : look;
-};
-
-const SECURITY = makeLook('security', {
-  head: 'short',
-  hair: pick(HAIRS, 2),
-  skin: pick(SKINS, 2),
-  shirt: [PALETTE.ink, '#1c1826', '#3a3450'],
-  pants: pick(PANTS, 1),
-});
-
-const VIP_GUESTS: readonly Look[] = [
-  makeLook('vip1', { head: 'long', hair: pick(HAIRS, 1), skin: pick(SKINS, 1), shirt: [PALETTE.amberDark, PALETTE.gold, '#fff0a0'], pants: pick(PANTS, 0) }),
-  makeLook('vip2', { head: 'short', hair: pick(HAIRS, 2), skin: pick(SKINS, 3), shirt: [PALETTE.ink, '#1c1826', PALETTE.gold], pants: pick(PANTS, 0) }),
-];
-
-const colourFor = (char: string, look: Look): string | null => {
-  switch (char) {
-    case '.':
-      return null;
-    case 'H':
-      return look.hair[1];
-    case 'h':
-      return look.hair[0];
-    case 'i':
-      return look.hair[2];
-    case 'F':
-      return look.skin[1];
-    case 'f':
-      return look.skin[0];
-    case 'S':
-      return look.shirt[1];
-    case 's':
-      return look.shirt[0];
-    case 'T':
-      return look.shirt[2];
-    case 'P':
-      return look.pants[1];
-    case 'p':
-      return look.pants[0];
-    default: {
-      const key = INK[char];
-      return key === undefined ? null : PALETTE[key];
-    }
-  }
-};
+const dressed = (look: Look, level: number): Look => dressedIn(look, OUTFIT_TOPS[level] ?? null, level);
 
 const lightBand = (credibility: number): number => (credibility >= 75 ? 3 : credibility >= 50 ? 2 : credibility >= 25 ? 1 : 0);
 
@@ -327,11 +211,11 @@ const personFrame = (look: Look, torso: TorsoKey, legs: LegsKey, flip: boolean, 
   const cached = spriteCache.get(key);
   if (cached) return cached;
   const [canvas, g] = makeCanvas(PERSON_WIDTH, PERSON_HEIGHT);
-  const resolve: Resolver = (char) => colourFor(char, look);
-  paintGrid(g, HEADS[look.head], 0, 0, resolve, flip);
-  paintGrid(g, TORSOS[torso], 0, 0, resolve, flip);
-  paintGrid(g, LEGS[legs], 0, 20, resolve, flip);
-  overlays.forEach((o) => paintGrid(g, OVERLAYS[o], 0, 0, resolve, flip));
+  personPixels(look, torso, legs, flip, overlays).forEach((colour, i) => {
+    if (colour === null) return;
+    g.fillStyle = colour;
+    g.fillRect(i % PERSON_WIDTH, Math.floor(i / PERSON_WIDTH), 1, 1);
+  });
   spriteCache.set(key, canvas);
   return canvas;
 };
@@ -687,7 +571,7 @@ export const createClubScene = (): ClubScene => {
             x: LAYOUT.doorX,
             y: LAYOUT.streetFeetY,
             look: lookFor(id),
-            style: id % 4,
+            style: id % 6,
             leaving: false,
             path: [inside(), home],
             delay: arrivals * 0.4,
@@ -764,6 +648,10 @@ export const createClubScene = (): ClubScene => {
         return { torso: beat % 4 < 2 ? 'point' : 'idle', legs: beat % 2 === 0 ? 'step' : 'stand', flip: beat % 4 < 2 ? flip : !flip, bob };
       case 2:
         return { torso: beat % 2 === 0 ? 'clap' : 'idle', legs: 'bend', flip, bob };
+      case 3:
+        return { torso: beat % 2 === 0 ? 'roof' : 'fist', legs: beat % 2 === 0 ? 'bend' : 'stand', flip, bob };
+      case 4:
+        return { torso: beat % 4 === 3 ? 'armsUp' : 'fist', legs: beat % 2 === 0 ? 'step' : 'stand', flip: beat % 4 < 2, bob };
       default:
         return { torso: (beat + 1) % 4 === 0 ? 'armsUp' : 'point', legs: beat % 2 === 0 ? 'bend' : 'step', flip: !flip, bob };
     }
@@ -997,9 +885,9 @@ export const createClubScene = (): ClubScene => {
     });
     // Fists, a shoe and impact stars flying out of the cloud.
     px(fx - 16 - jolt * 2, fy - 4, 3, 3, PALETTE.outline);
-    px(fx - 15 - jolt * 2, fy - 3, 2, 2, pick(SKINS, 1)[1]);
+    px(fx - 15 - jolt * 2, fy - 3, 2, 2, pick(SKIN_TONES, 1)[2]);
     px(fx + 15 + jolt * 2, fy - 10, 3, 3, PALETTE.outline);
-    px(fx + 16 + jolt * 2, fy - 9, 2, 2, pick(SKINS, 3)[1]);
+    px(fx + 16 + jolt * 2, fy - 9, 2, 2, pick(SKIN_TONES, 4)[2]);
     px(fx + 6, fy + 10 + jolt, 4, 2, PALETTE.darkGrey);
     paintGrid(ctx, SPRITES.star, fx - 18 + jolt * 3, fy - 18, inkResolver);
     paintGrid(ctx, SPRITES.star, fx + 12, fy - 20 + jolt * 3, inkResolver);
@@ -1175,7 +1063,7 @@ export const createClubScene = (): ClubScene => {
     if (lv('vip') >= 1 && !shut && !closed) {
       U.vipGuestXs.slice(0, lv('vip') >= 3 ? 2 : 1).forEach((gx, i) => {
         const cheers = musicOn && (beat + i * 2) % 8 < 2;
-        person(VIP_GUESTS[i] ?? STAFF.bartender, { torso: cheers ? 'armsUp' : 'idle', legs: 'stand', flip: i === 0, bob: 0 }, gx, U.vipGuestY);
+        person((i === 0 ? STAFF.vip1 : STAFF.vip2), { torso: cheers ? 'armsUp' : 'idle', legs: 'stand', flip: i === 0, bob: 0 }, gx, U.vipGuestY);
       });
     }
     ctx.drawImage(frontLayer, 0, 0);
@@ -1259,7 +1147,7 @@ export const createClubScene = (): ClubScene => {
     if (lv('security') >= 1 && !closed) {
       crowd.push({
         y: U.securityY,
-        paint: () => person(SECURITY, { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, U.securityX, U.securityY, ['shades']),
+        paint: () => person(STAFF.security, { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, U.securityX, U.securityY, ['shades']),
       });
     }
     crowd.sort((a, b) => a.y - b.y).forEach((c) => c.paint());
