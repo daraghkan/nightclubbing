@@ -4,6 +4,8 @@
 
 import { bookNight, clubTier, djAt, isUnlocked, rollArrival } from '../src/booking.ts';
 import type { Arrival, ClubNightState } from '../src/booking.ts';
+import { DOOR_POLICIES } from '../src/data/doorPolicies.ts';
+import type { DoorPolicy } from '../src/data/doorPolicies.ts';
 import { DJS, GUESTS, PLAYLIST, RESIDENTS } from '../src/data/djs.ts';
 import type { Dj } from '../src/data/djs.ts';
 import { STYLES } from '../src/data/styles.ts';
@@ -78,6 +80,7 @@ const playNight = (cash: number, credibility: number, club: ClubNumbers): { cash
 interface Extras {
   secondStyle: MusicStyle | null;
   clubNight: ClubNightState | null;
+  door?: DoorPolicy;
 }
 const NO_EXTRAS: Extras = { secondStyle: null, clubNight: null };
 
@@ -104,6 +107,7 @@ const simulate = (scenario: Scenario, style: MusicStyle | null, dj: Dj | null, g
         arrival,
         secondStyle: extras.secondStyle,
         clubNight: extras.clubNight,
+        door: extras.door,
       });
       club = booked.club;
       cash -= booked.fee;
@@ -261,6 +265,28 @@ extrasAt.forEach((scenario) => {
     );
   });
 });
+
+// Door policies (src/data/doorPolicies.ts) at every club size, with the playlist playing house, then with a late licence.
+const doorStyle = STYLES.find((s) => s.id === 'house');
+if (doorStyle) {
+  console.log('\n=== Door policies (house, playlist) ===');
+  SCENARIOS.forEach((scenario) => {
+    console.log(`\n${scenario.name}`);
+    console.log(header('door'));
+    DOOR_POLICIES.forEach((door) =>
+      console.log(row(door.name, simulate(scenario, doorStyle, PLAYLIST, 0, { secondStyle: null, clubNight: null, door }))),
+    );
+  });
+  const lateLicence = SCENARIOS[1];
+  if (lateLicence) {
+    const withLicence: Scenario = { ...lateLicence, levels: { ...lateLicence.levels, licence: 1, door: Math.max(2, lateLicence.levels.door ?? 0) } };
+    console.log(`\n${lateLicence.name}, plus a late licence`);
+    console.log(header('door'));
+    DOOR_POLICIES.forEach((door) =>
+      console.log(row(door.name, simulate(withLicence, doorStyle, PLAYLIST, 0, { secondStyle: null, clubNight: null, door }))),
+    );
+  }
+}
 
 console.log('\n=== Summary ===');
 summary.forEach((line) => console.log(line));

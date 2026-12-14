@@ -1,8 +1,10 @@
 // The pre-night screen: pick tonight's music style (and the second room's, with that add-on),
-// then book a DJ. Markup reuses the upgrade screen's classes so a restyle reaches it too.
+// then the door policy, then book a DJ. Markup reuses the upgrade screen's classes so a restyle reaches it too.
 
 import { CLUB_NIGHT, TIER_NAMES, bookNight, djAt, feeAfterCut, lateChanceAt, lockReason, regularsFor, rollArrival } from './booking';
 import type { Arrival, BookedNight, LockReason } from './booking';
+import { DOOR_POLICIES, doorPolicyById } from './data/doorPolicies';
+import type { DoorPolicy, DoorPolicyId } from './data/doorPolicies';
 import { GUESTS, PLAYLIST, RESIDENTS, bookableById } from './data/djs';
 import type { Dj } from './data/djs';
 import { STYLES, styleById } from './data/styles';
@@ -12,18 +14,20 @@ import type { ClubNumbers } from './data/upgrades';
 import { OWN_SET_ID, canPlayOwnSet, feeShareFor, ownSetDj, partyStats } from './rpg';
 import type { Progress } from './storage';
 
-export type PreNightStep = 'style' | 'second' | 'dj';
+export type PreNightStep = 'style' | 'second' | 'door' | 'dj';
 
 export interface PreNight {
   step: PreNightStep;
   style: StyleId;
   secondStyle: StyleId | null;
+  door: DoorPolicyId;
 }
 
 export interface Tonight {
   style: MusicStyle;
   secondStyle: MusicStyle | null;
   dj: Dj;
+  door: DoorPolicy;
   arrival: Arrival;
   booked: BookedNight;
 }
@@ -47,6 +51,7 @@ export const startPreNight = (progress: Progress): PreNight => ({
   step: 'style',
   style: progress.lastStyle,
   secondStyle: hasSecondRoom(progress) ? progress.lastSecondStyle : null,
+  door: progress.lastDoor,
 });
 
 const styleName = (id: StyleId): string => styleById(id)?.name ?? id;
@@ -109,6 +114,35 @@ const renderSecondStep = (state: PreNight, progress: Progress): string => `
       .map((s) => styleCard(s, progress, 'pick-second', s.id === state.secondStyle))
       .join('')}
   </ul>`;
+
+const doorChips = (policy: DoorPolicy): string => {
+  const chips: string[] = [];
+  if (policy.startCrowd) chips.push(chip(`${signed(policy.startCrowd)} at opening`, policy.startCrowd > 0 ? 'up' : 'down'));
+  if (policy.crowdDriftPerMoment)
+    chips.push(chip(`${signed(policy.crowdDriftPerMoment)} guests a moment`, policy.crowdDriftPerMoment > 0 ? 'up' : 'down'));
+  if (policy.barSpendPerHead) chips.push(chip(`${cents(policy.barSpendPerHead)} a head`, policy.barSpendPerHead > 0 ? 'up' : 'down'));
+  if (policy.startRisk) chips.push(chip(`${signed(policy.startRisk)} risk at opening`, policy.startRisk > 0 ? 'down' : 'up'));
+  if (policy.riskCreepPerMoment)
+    chips.push(chip(`${signed(policy.riskCreepPerMoment)} risk a moment`, policy.riskCreepPerMoment > 0 ? 'down' : 'up'));
+  if (policy.credibilityPerNight)
+    chips.push(chip(`${signed(policy.credibilityPerNight)} credibility`, policy.credibilityPerNight > 0 ? 'up' : 'down'));
+  return chips.length > 0 ? chips.join('') : chip('No change');
+};
+
+const renderDoorStep = (state: PreNight, progress: Progress): string => `
+  ${head('Door policy', hasSecondRoom(progress) ? 'prenight-second' : 'prenight-style')}
+  <p class="up-blurb">Who gets in tonight? A tight door keeps trouble out. An open door fills the room.</p>
+  <ul class="upgrade-list">${DOOR_POLICIES.map(
+    (p) => `
+    <li class="upgrade${p.id === state.door ? ' selected' : ''}">
+      <div class="up-head">
+        <div class="up-title"><b>${escapeHtml(p.name)}</b></div>
+        <button class="btn buy" data-action="pick-door" data-id="${p.id}">Pick</button>
+      </div>
+      <p class="up-blurb">${escapeHtml(p.blurb)}</p>
+      <p class="up-next"><span>${p.id === state.door ? 'Last night' : 'Effect'}</span>${doorChips(p)}</p>
+    </li>`,
+  ).join('')}</ul>`;
 
 const lockText = (reason: LockReason, credibility: number): string => {
   const parts: string[] = [];
@@ -178,7 +212,7 @@ const renderDjStep = (state: PreNight, progress: Progress): string => {
     ? `Main room: <b>${escapeHtml(styleName(state.style))}</b>. Second room: <b>${escapeHtml(styleName(state.secondStyle))}</b>.`
     : `Music: <b>${escapeHtml(styleName(state.style))}</b>.`;
   return `
-    ${head('Book a DJ', hasSecondRoom(progress) ? 'prenight-second' : 'prenight-style')}
+    ${head('Book a DJ', 'prenight-door')}
     <p class="up-blurb">${rooms} Residents are cheap and reliable. Guests cost more, pull a bigger crowd and can turn up late or cancel.</p>
     ${clubNightPanel(state, progress)}
     <h3>Residents</h3>
@@ -195,7 +229,9 @@ export const renderPreNight = (state: PreNight, progress: Progress): string => {
       ? renderStyleStep(state, progress)
       : state.step === 'second'
         ? renderSecondStep(state, progress)
-        : renderDjStep(state, progress);
+        : state.step === 'door'
+          ? renderDoorStep(state, progress)
+          : renderDjStep(state, progress);
   return `<main class="panel upgrades prenight">${body}</main>`;
 };
 
@@ -212,6 +248,7 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
   if (fee > 0 && fee > progress.cash) return null;
   const secondStyle = state.secondStyle && hasSecondRoom(progress) ? (styleById(state.secondStyle) ?? null) : null;
   const club: ClubNumbers = clubNumbers(progress.upgrades);
+  const door = doorPolicyById(state.door);
   const arrival = rollArrival(dj, progress.upgrades, random);
   const booked = bookNight({
     club,
@@ -224,8 +261,9 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
     secondStyle,
     clubNight: hasClubNight(progress) ? progress.clubNight : null,
     feeShare,
+    door,
   });
-  return { style, secondStyle: booked.secondStyle, dj, arrival, booked };
+  return { style, secondStyle: booked.secondStyle, dj, door, arrival, booked };
 };
 
 // One line naming tonight's music and DJ, for the night screens.
@@ -234,7 +272,8 @@ export const tonightLine = (tonight: Tonight): string => {
     tonight.arrival === 'cancelled' || tonight.dj.id === PLAYLIST.id ? 'the playlist' : tonight.dj.id === OWN_SET_ID ? 'you on the decks' : tonight.dj.name;
   const second = tonight.secondStyle ? ` · Second room: ${tonight.secondStyle.name}` : '';
   const clubNight = tonight.booked.isClubNight ? ' · Club night' : '';
-  return `<p class="tonight">${escapeHtml(`${tonight.style.name} with ${who}${second}${clubNight}`)}</p>`;
+  const door = tonight.door.id === 'normal' ? '' : ` · ${tonight.door.name}`;
+  return `<p class="tonight">${escapeHtml(`${tonight.style.name} with ${who}${second}${clubNight}${door}`)}</p>`;
 };
 
 // What happened to the booking, shown before the first moment.

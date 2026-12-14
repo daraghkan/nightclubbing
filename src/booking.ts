@@ -3,9 +3,11 @@
 //
 // How to use it for a night:
 //   1. arrival = rollArrival(dj, levels, Math.random)
-//   2. booked = bookNight({ club, levels, credibility, style, dj, gigsPlayed, arrival, secondStyle, clubNight })
+//   2. booked = bookNight({ club, levels, credibility, style, dj, gigsPlayed, arrival, secondStyle, clubNight, door })
 //   3. startNight(cash - booked.fee, credibility + booked.credibilityNow, booked.club)
 
+import { applyDoorPolicy } from './data/doorPolicies';
+import type { DoorPolicy } from './data/doorPolicies';
 import type { ClubTier, Dj } from './data/djs';
 import type { MusicStyle, StyleId } from './data/styles';
 import { levelOf } from './data/upgrades';
@@ -116,6 +118,8 @@ export interface BookingInput {
   clubNight: ClubNightState | null;
   // Share of the DJ's fee the club pays: 1 by default, less for a DJ owner or DJ crew (src/rpg.ts).
   feeShare?: number;
+  // Tonight's door policy (src/data/doorPolicies.ts). Left out, the door is normal.
+  door?: DoorPolicy;
 }
 
 export interface BookedNight {
@@ -167,20 +171,21 @@ export const bookNight = (input: BookingInput): BookedNight => {
   const djLate = late && dj.fee > 0;
   const blockedMoments = djLate ? club.blockedMoments : new Set([...club.blockedMoments, DJ_LATE_MOMENT]);
 
+  const tonightClub: ClubNumbers = {
+    ...club,
+    startCrowd: club.startCrowd + Math.round(fromStyles((s) => s.baseCrowd) + djOpening + regulars),
+    crowdDriftPerMoment: club.crowdDriftPerMoment + Math.round(fromStyles((s) => s.drawPerMoment) + djDraw),
+    barSpendPerHead: Math.max(0.1, club.barSpendPerHead + styleSpend + djSpend),
+    riskCreepPerMoment: Math.max(0, club.riskCreepPerMoment + Math.round(fromStyles((s) => s.riskPerMoment))),
+    lateRiskCreep: Math.max(0, club.lateRiskCreep + Math.round(fromStyles((s) => s.riskPerMoment))),
+    startRisk: Math.max(0, club.startRisk + Math.round(fromStyles((s) => s.startRisk)) + clubNightRisk),
+    cashPerMoment: club.cashPerMoment + Math.round(fromStyles((s) => s.cashPerMoment)),
+    credibilityPerNight:
+      club.credibilityPerNight + Math.round(fromStyles((s) => s.credibilityPerNight) + djCredibility + clubNightCred),
+    blockedMoments,
+  };
   return {
-    club: {
-      ...club,
-      startCrowd: club.startCrowd + Math.round(fromStyles((s) => s.baseCrowd) + djOpening + regulars),
-      crowdDriftPerMoment: club.crowdDriftPerMoment + Math.round(fromStyles((s) => s.drawPerMoment) + djDraw),
-      barSpendPerHead: Math.max(0.1, club.barSpendPerHead + styleSpend + djSpend),
-      riskCreepPerMoment: Math.max(0, club.riskCreepPerMoment + Math.round(fromStyles((s) => s.riskPerMoment))),
-      lateRiskCreep: Math.max(0, club.lateRiskCreep + Math.round(fromStyles((s) => s.riskPerMoment))),
-      startRisk: Math.max(0, club.startRisk + Math.round(fromStyles((s) => s.startRisk)) + clubNightRisk),
-      cashPerMoment: club.cashPerMoment + Math.round(fromStyles((s) => s.cashPerMoment)),
-      credibilityPerNight:
-        club.credibilityPerNight + Math.round(fromStyles((s) => s.credibilityPerNight) + djCredibility + clubNightCred),
-      blockedMoments,
-    },
+    club: input.door ? applyDoorPolicy(tonightClub, input.door) : tonightClub,
     fee: Math.round(fee),
     fullFee,
     credibilityNow: cancelled ? -CANCEL_CREDIBILITY[dj.kind] : 0,

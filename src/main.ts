@@ -4,6 +4,7 @@ import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
 import { openCheckIn } from './checkin/ui';
 import { isClassId } from './data/classes';
+import { isDoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
@@ -659,20 +660,30 @@ const handle = (action: string, target: HTMLElement): void => {
       break;
     case 'prenight-style':
     case 'prenight-second':
+    case 'prenight-door':
       if (screen.kind !== 'prenight') return;
-      screen = { kind: 'prenight', plan: { ...screen.plan, step: action === 'prenight-style' ? 'style' : 'second' } };
+      screen = {
+        kind: 'prenight',
+        plan: { ...screen.plan, step: action === 'prenight-style' ? 'style' : action === 'prenight-second' ? 'second' : 'door' },
+      };
       break;
     case 'pick-style': {
       const id = target.dataset.id;
       if (screen.kind !== 'prenight' || !isStyleId(id)) return;
       const second = screen.plan.secondStyle === id ? null : screen.plan.secondStyle;
-      screen = { kind: 'prenight', plan: { step: hasSecondRoom(progress) ? 'second' : 'dj', style: id, secondStyle: second } };
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: hasSecondRoom(progress) ? 'second' : 'door', style: id, secondStyle: second } };
       break;
     }
     case 'pick-second': {
       const id = target.dataset.id;
       if (screen.kind !== 'prenight') return;
-      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'dj', secondStyle: isStyleId(id) ? id : null } };
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'door', secondStyle: isStyleId(id) ? id : null } };
+      break;
+    }
+    case 'pick-door': {
+      const id = target.dataset.id;
+      if (screen.kind !== 'prenight' || !isDoorPolicyId(id)) return;
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'dj', door: id } };
       break;
     }
     case 'set-club-night':
@@ -685,7 +696,7 @@ const handle = (action: string, target: HTMLElement): void => {
       if (screen.kind !== 'prenight' || id === undefined) return;
       const booking = bookTonight(screen.plan, id, progress, Math.random);
       if (!booking) return;
-      progress = { ...progress, lastStyle: screen.plan.style, lastSecondStyle: screen.plan.secondStyle, lastDj: id };
+      progress = { ...progress, lastStyle: screen.plan.style, lastSecondStyle: screen.plan.secondStyle, lastDoor: screen.plan.door, lastDj: id };
       saveProgress(progress);
       openNight(booking);
       break;
