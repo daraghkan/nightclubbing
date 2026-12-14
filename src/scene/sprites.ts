@@ -3,9 +3,8 @@
 // the code; see TRADEMARKS.md.
 
 // Pixel-art data for the club scene: palette, sprites and layout. No drawing code here.
-// Sprites are rows of characters. '.' is transparent. People take their colours from a Look:
-// H h i = hair base, shade, highlight; F f = skin base, shade; S s T = shirt base, shade,
-// highlight; P p = pants base, shade. Every other letter is a fixed colour from INK.
+// Sprites are rows of characters. '.' is transparent. Letters are fixed colours from INK, except
+// in the people grids, which take their colours from a Look (see the People section).
 
 // The scene is drawn at 180 x 260 and scaled by whole device pixels. On short screens the
 // top rows are cut off, so everything that matters sits below SAFE_TOP.
@@ -94,48 +93,8 @@ export const INK: Readonly<Record<string, PaletteKey>> = {
   R: 'sirenRed',
 };
 
-// Colour ramps for people: [shade, base, highlight].
+// Colour ramps for the room: [shade, base, highlight].
 export type Ramp = readonly [string, string, string];
-
-export const SKINS: readonly Ramp[] = [
-  ['#d9a27a', '#ffd8b0', '#fff0dc'],
-  ['#c08850', '#eab47c', '#ffd8a8'],
-  ['#8a5428', '#b87840', '#d89a60'],
-  ['#5a3418', '#7e4c26', '#a06a3c'],
-];
-export const HAIRS: readonly Ramp[] = [
-  ['#1a0f08', '#3a2414', '#6a4628'],
-  ['#a8782a', '#e0b048', '#fff0a0'],
-  ['#08060c', '#1c1826', '#4a4460'],
-  ['#6a1a14', '#a8382a', '#e0705a'],
-  ['#a01e60', '#ff3d9a', '#ff9ccb'],
-];
-export const SHIRTS: readonly Ramp[] = [
-  [PALETTE.pinkDark, PALETTE.pink, PALETTE.pinkLight],
-  [PALETTE.cyanDark, PALETTE.cyan, PALETTE.cyanLight],
-  [PALETTE.limeDark, PALETTE.lime, '#e4ffb0'],
-  [PALETTE.amberDark, PALETTE.amber, '#ffe0a0'],
-  [PALETTE.violetDark, PALETTE.violet, '#d4b0ff'],
-  [PALETTE.grey, PALETTE.white, PALETTE.white],
-  [PALETTE.redDark, PALETTE.red, '#ffa0a8'],
-];
-export const PANTS: readonly Ramp[] = [
-  ['#0e0e22', '#1c1c3a', '#2e2e58'],
-  ['#1a1a2a', '#2e2e48', '#46466a'],
-  ['#24180e', '#3d2a1a', '#5a4028'],
-];
-
-export type HeadStyle = 'short' | 'long' | 'puff' | 'cap';
-export const HEAD_STYLES: readonly HeadStyle[] = ['short', 'long', 'puff'];
-
-export interface Look {
-  key: string;
-  head: HeadStyle;
-  hair: Ramp;
-  skin: Ramp;
-  shirt: Ramp;
-  pants: Ramp;
-}
 
 // Floor tiles, unlocked in order as credibility rises.
 export const TILE_RAMPS: readonly Ramp[] = [
@@ -151,224 +110,361 @@ export const BOTTLE_COLOURS = ['#3cf0a0', PALETTE.amber, PALETTE.red, PALETTE.cy
 
 export type Sprite = readonly string[];
 
-const blank = (rows: number): string[] => Array.from({ length: rows }, () => '.'.repeat(16));
+// ---------- People ----------
+// People are 16-bit console RPG sprites, 20 x 36, about 2.6 heads tall, built from parts by
+// src/scene/people.ts. Light comes from the top left. Every material has a six-step ramp,
+// worked out from one base colour: [outline, deep, shade, base, light, sheen]. Shadows lean
+// towards violet and lights towards gold, and each part is outlined in its own darkest colour.
+export type Shades = readonly [string, string, string, string, string, string];
 
-// Heads: 16 x 12, drawn at the top of a 16 x 28 person.
-export const HEADS: Readonly<Record<HeadStyle, Sprite>> = {
-  short: [
-    '................',
-    '.....KKKKKK.....',
-    '....KHHHHHiK....',
-    '...KHHHHHHHiK...',
-    '...KhHHHHHHHK...',
-    '...KhFFFFFFhK...',
-    '...KFKFFFFKFK...',
-    '...KFFFFFFFfK...',
-    '....KFFFFFfK....',
-    '.....KfFFfK.....',
-    '......KFFK......',
-    '......KffK......',
+export const PERSON_WIDTH = 20;
+export const PERSON_HEIGHT = 36;
+
+const hsl = (hex: string): [number, number, number] => {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+};
+
+const hex = (h: number, s: number, l: number): string => {
+  const k = (n: number): number => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number): number => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return `#${[f(0), f(8), f(4)].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
+};
+
+// Moves a hue part of the way towards a target hue, the short way round.
+const towards = (h: number, target: number, amount: number): number => {
+  const diff = ((target - h + 540) % 360) - 180;
+  return (h + diff * amount + 360) % 360;
+};
+
+// muted scales the saturation of the shadows, for materials such as skin that look too vivid when dark.
+export const ramp = (base: string, muted = 1): Shades => {
+  const [h, s, l] = hsl(base);
+  const sat = (v: number): number => Math.min(1, v);
+  return [
+    hex(towards(h, 262, 0.3), sat(s * 0.8 + 0.1), Math.max(0.05, l * 0.24)),
+    hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5),
+    hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74),
+    base,
+    hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38),
+    hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72),
+  ];
+};
+
+export const SKIN_TONES: readonly Shades[] = ['#fcd8bc', '#f2bd92', '#dca472', '#bc8352', '#91603a', '#643e27'].map((c) => ramp(c, 0.62));
+
+export const HAIR_COLOURS: readonly Shades[] = [
+  '#2e2838', // black
+  '#5c3c24', // dark brown
+  '#9a5a2c', // chestnut
+  '#e6be5a', // blonde
+  '#dcd8ea', // platinum
+  '#c8442c', // red
+  '#ee5ca4', // dyed pink
+  '#2aaab6', // dyed teal
+  '#9a7ae0', // dyed lilac
+].map((c) => ramp(c));
+
+export const EYE_COLOURS: readonly string[] = ['#3a2418', '#2a4a9a', '#2a6a3a', '#6a4220', '#6a3a9a'];
+
+// Clothes: club blacks and greys, cargo khaki, denim, satin and a few loud colours.
+const CLOTH_BASES = {
+  black: '#2c2838',
+  charcoal: '#4a4658',
+  white: '#e8e6f2',
+  khaki: '#9a8a52',
+  olive: '#5e6c34',
+  denim: '#46629e',
+  pink: '#ec4c9c',
+  lime: '#9ad832',
+  orange: '#ee7a26',
+  purple: '#7e4ad6',
+  red: '#cc2e40',
+  cyan: '#26b4d4',
+  silver: '#c4c2d6',
+  champagne: '#d8bc88',
+  gold: '#e4b232',
+  police: '#22409c',
+  leather: '#2a2230',
+  metal: '#b8bccc',
+  sole: '#f0eef6',
+} as const;
+export type ClothKey = keyof typeof CLOTH_BASES;
+export const CLOTH = Object.fromEntries(Object.entries(CLOTH_BASES).map(([k, v]) => [k, ramp(v)])) as Readonly<Record<ClothKey, Shades>>;
+
+export const SHOE_COLOURS: readonly Shades[] = [CLOTH.white, CLOTH.black, CLOTH.red, CLOTH.silver, CLOTH.lime];
+export const PRINT_COLOURS: readonly string[] = [PALETTE.pink, PALETTE.cyan, PALETTE.lime, PALETTE.gold, PALETTE.white];
+
+export type HairStyle = 'crop' | 'bob' | 'afro' | 'buns' | 'long' | 'buzz' | 'curtains' | 'braids';
+export type Hat = 'none' | 'bucket' | 'police' | 'beanie';
+export type Top = 'tee' | 'mesh' | 'slip' | 'tank' | 'crop' | 'jacket' | 'shirt';
+export type Bottom = 'cargo' | 'trousers' | 'shorts' | 'skirt' | 'dress';
+export type Body = 'slim' | 'mid' | 'broad';
+
+export const HAIR_STYLES: readonly HairStyle[] = ['crop', 'bob', 'afro', 'buns', 'long', 'buzz', 'curtains', 'braids'];
+export const BODIES: readonly Body[] = ['slim', 'mid', 'broad'];
+export const HAT_STYLES: readonly Hat[] = ['none', 'bucket', 'police', 'beanie'];
+export const TOPS: readonly Top[] = ['tee', 'mesh', 'slip', 'tank', 'crop', 'jacket', 'shirt'];
+export const BOTTOMS: readonly Bottom[] = ['cargo', 'trousers', 'shorts', 'skirt', 'dress'];
+
+export interface Look {
+  key: string;
+  body: Body;
+  skin: Shades;
+  eyes: string;
+  hair: HairStyle;
+  hairColour: Shades;
+  hat: Hat;
+  hatColour: Shades;
+  top: Top;
+  topColour: Shades;
+  bottom: Bottom;
+  bottomColour: Shades;
+  shoes: Shades;
+  // Extras: a leather harness, a waistcoat, small sunglasses, a chest print (colour or null).
+  harness: boolean;
+  vest: boolean;
+  sunglasses: boolean;
+  print: string | null;
+}
+
+// Hair and hats are drawn over the head. Row 0 is the top of the head; rows can start above it
+// (negative) for big hair. Hair: d h H i s = deep, shade, base, light, sheen. Hats: x a A Z =
+// deep, shade, base, light, and k for a black peak. Each part gets an outline in its own
+// darkest colour where it meets clear pixels. Each entry is [first row, rows].
+export const HAIR_FRONT: Readonly<Record<HairStyle, readonly [number, Sprite]>> = {
+  crop: [
+    -1,
+    [
+      '........hHHh........',
+      '......hHHiiHHh......',
+      '.....hHiisiHHHh.....',
+      '....hHiisiHHHHHh....',
+      '...hHiiHHHHHhHHHh...',
+      '...HiHHHhHHHHhHHh...',
+      '...hHhdHHhdHHhHhd...',
+      '...Hh.dh..hd..hHd...',
+      '...hd..........dh...',
+      '...d............d...',
+    ],
+  ],
+  bob: [
+    -1,
+    [
+      '........hHHh........',
+      '......hHiiHHHh......',
+      '.....hHisiHHHHh.....',
+      '....hHisiHHHHHHh....',
+      '...hHiiHHHHHHHHHh...',
+      '...HiHHHHHHHHHHHh...',
+      '..hHHHHHHHHHHHHHhh..',
+      '..HHhdddddddddddhd..',
+      '..HHh..........hHd..',
+      '..HiH..........hHd..',
+      '..HHh..........hHd..',
+      '..Hhh..........hhd..',
+      '..hhd..........hdd..',
+      '...dd..........dd...',
+    ],
+  ],
+  afro: [
+    -2,
+    [
+      '......hHHiHHHh......',
+      '....hHHisiHHhHHh....',
+      '...hHiisHHhHHHHHh...',
+      '..hHiiHHhHHHiHHHHh..',
+      '..HisHHHHHHiiHhHHh..',
+      '.hHiHHhHHHHHHHHHhHh.',
+      '.HHHHHHHhHHHHhHHHhd.',
+      '.hHhHHhHHHhHHHHhHhd.',
+      '.hHHhhHhhHHhhHhHhdd.',
+      '.hHh............hdd.',
+      '.dhh............hdd.',
+      '..dh............dd..',
+      '...d............d...',
+    ],
+  ],
+  buns: [
+    -2,
+    [
+      '..hHHh........hHHh..',
+      '.hHisHh......hHisHh.',
+      '.hHiHHh.hhhh.hHiHHh.',
+      '..hhhhHHiiHHHhhhh...',
+      '....hHisiHHHHHh.....',
+      '...hHiiHHHHHhHHh....',
+      '...HiHHHHHHHHHHHh...',
+      '...HHhHHHhHHHhHHh...',
+      '...Hh.hh..hh..hHd...',
+      '...h............d...',
+    ],
   ],
   long: [
-    '................',
-    '.....KKKKKK.....',
-    '....KHHHHHiK....',
-    '...KHHHHHHHiK...',
-    '..KHHHHHHHHHHK..',
-    '..KHhFFFFFFhHK..',
-    '..KHFKFFFFKFHK..',
-    '..KHFFFFFFFfHK..',
-    '..KHHFFFFFfHhK..',
-    '..KhhKfFFfKhhK..',
-    '...KK.KFFK.KK...',
-    '......KffK......',
+    -1,
+    [
+      '........hHHh........',
+      '......hHHiHHHh......',
+      '.....hHisiHhHHh.....',
+      '....hHisiHh.hHHh....',
+      '...hHiiHHh..hHHHh...',
+      '...HiHHHh....hHHh...',
+      '..hHiHHh......hHHd..',
+      '..HHiHh........hHd..',
+      '..HHih..........hHd.',
+      '..HHih..........hHd.',
+      '..HHih..........hhd.',
+      '..HHhh..........hhd.',
+      '..Hhhh..........hdd.',
+      '..hhhd..........ddd.',
+    ],
   ],
-  puff: [
-    '.....KKKKKK.....',
-    '...KKHHHHHiKK...',
-    '..KHHHHHHHHiHK..',
-    '..KHHHHHHHHHiK..',
-    '..KhHHHHHHHHHK..',
-    '..KhhFFFFFFhhK..',
-    '...KFKFFFFKFK...',
-    '...KFFFFFFFfK...',
-    '....KFFFFFfK....',
-    '.....KfFFfK.....',
-    '......KFFK......',
-    '......KffK......',
+  buzz: [
+    0,
+    [
+      '......hhhhhhhh......',
+      '.....hHhHhHhHhh.....',
+      '....hHiHhHhHhHhh....',
+      '...hHiHhHhHhHhHhh...',
+      '...dhhhhhhhhhhhhd...',
+      '...d............d...',
+    ],
   ],
-  cap: [
-    '................',
-    '.....KKKKKK.....',
-    '....KUUUUUUK....',
-    '...KUUUYYUUUK...',
-    '..KKKKKKKKKKKK..',
-    '...KhFFFFFFhK...',
-    '...KFKFFFFKFK...',
-    '...KFFFFFFFfK...',
-    '....KFFFFFfK....',
-    '.....KfFFfK.....',
-    '......KFFK......',
-    '......KffK......',
+  curtains: [
+    -1,
+    [
+      '........hHHh........',
+      '......hHiHHHHh......',
+      '.....hHisHhHHHh.....',
+      '....hHisHh.hHHHh....',
+      '...hHiHHh...hHHHh...',
+      '...HiHHh.....hHHh...',
+      '..hHiHh.......hHhd..',
+      '..HHHh.........hHd..',
+      '..Hhh...........hd..',
+      '..hd............dd..',
+      '...d............d...',
+    ],
+  ],
+  braids: [
+    -1,
+    [
+      '........hHHh........',
+      '......hHhHhHHh......',
+      '.....hHiHhHhHHh.....',
+      '....hHiHhHhHhHHh....',
+      '...hHiHhHhHhHhHHh...',
+      '...HhHhHhHhHhHhHh...',
+      '..hHhHh.hh.hh.hHhd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+    ],
   ],
 };
 
-// Torsos: 16 x 20 from the top of the person, so raised arms can reach past the head.
-export const TORSOS = {
-  idle: [
-    ...blank(12),
-    '....KKSSSSKK....',
-    '...KTSSSSSSsK...',
-    '..KTTSSSSSSssK..',
-    '..KTKSSSSSSKsK..',
-    '..KSKSSSSSSKsK..',
-    '..KFKSSSSSsKFK..',
-    '..KfKSSSSSsKfK..',
-    '...KKPPPPPpKK...',
+// Hair that falls behind the shoulders, drawn before the body.
+export const HAIR_BACK: Readonly<Partial<Record<HairStyle, readonly [number, Sprite]>>> = {
+  long: [
+    13,
+    [
+      '..HHih..........hHd.',
+      '..HHhh..........hhd.',
+      '..HHhh..........hhd.',
+      '..Hhhh..........hdd.',
+      '..hHhh..........hdd.',
+      '..hhhd..........ddd.',
+      '...hd............d..',
+    ],
   ],
-  armsUp: [
-    ...blank(2),
-    '.KK..........KK.',
-    'KFFK........KFFK',
-    'KFfK........KfFK',
-    '.KFK........KFK.',
-    '.KFK........KFK.',
-    '.KfK........KfK.',
-    '.KSK........KSK.',
-    '.KTSK......KSsK.',
-    '..KSK......KSK..',
-    '..KSK......KsK..',
-    '..KSKKSSSSKKsK..',
-    '..KTSSSSSSSSsK..',
-    '..KTTSSSSSSssK..',
-    '...KTSSSSSSsK...',
-    '...KSSSSSSSsK...',
-    '...KSSSSSSSsK...',
-    '...KSSSSSSsKK...',
-    '...KKPPPPPpKK...',
+  braids: [
+    13,
+    [
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '..hHd..........hHd..',
+      '..iHh..........iHh..',
+      '...Y...........Y....',
+    ],
   ],
-  point: [
-    ...blank(2),
-    '.............KK.',
-    '............KFFK',
-    '............KfFK',
-    '............KFK.',
-    '............KFK.',
-    '............KfK.',
-    '............KSK.',
-    '...........KSsK.',
-    '...........KSK..',
-    '...........KsK..',
-    '....KKSSSSKKsK..',
-    '...KTSSSSSSSsK..',
-    '..KTTSSSSSSssK..',
-    '..KTKSSSSSSsK...',
-    '..KSKSSSSSSsK...',
-    '..KFKSSSSSsK....',
-    '..KfKSSSSSsK....',
-    '...KKPPPPPpKK...',
-  ],
-  clap: [
-    ...blank(12),
-    '....KKSSSSKK....',
-    '...KTSSSSSSsK...',
-    '..KTTSSSSSSssK..',
-    '..KTKKSSSSKKsK..',
-    '..KSKFKSSKFKsK..',
-    '..KSSKFFFFKSsK..',
-    '..KSSSKFfKSSsK..',
-    '...KKPPPPPpKK...',
-  ],
-  crossed: [
-    ...blank(12),
-    '....KKSSSSKK....',
-    '...KSSSSSSSsK...',
-    '..KSSSSSSSSSsK..',
-    '..KSKKKKKKKKsK..',
-    '..KSFFFFFFFfsK..',
-    '..KSKKKKKKKKsK..',
-    '..KSSSSSSSSSsK..',
-    '...KKPPPPPpKK...',
-  ],
-  shake: [
-    ...blank(3),
-    '............KK..',
-    '...........KWGK.',
-    '...........KGGK.',
-    '...........KGDK.',
-    '...........KFFK.',
-    '............KfK.',
-    '............KSK.',
-    '...........KSsK.',
-    '....KKSSSSKKsK..',
-    '...KTSSSSSSSsK..',
-    '..KTTSSSSSSssK..',
-    '..KTKSSSSSSsK...',
-    '..KSKSSSSSSsK...',
-    '..KFKSSSSSsK....',
-    '..KfKSSSSSsK....',
-    '...KKPPPPPpKK...',
-  ],
-} as const satisfies Record<string, Sprite>;
+};
 
-export type TorsoKey = keyof typeof TORSOS;
-
-// Legs: 16 x 8, drawn from row 20.
-export const LEGS = {
-  stand: [
-    '....KPPPPPPpK...',
-    '....KPPPKPPpK...',
-    '....KPPpKPPpK...',
-    '....KPPpKPPpK...',
-    '....KPPpKPPpK...',
-    '....KPPpKPPpK...',
-    '...KDDDKKDDDK...',
-    '...KKKKK.KKKKK..',
+export const HATS: Readonly<Record<Exclude<Hat, 'none'>, readonly [number, Sprite]>> = {
+  bucket: [
+    -1,
+    [
+      '......aAAZAAAa......',
+      '.....aAZZAAAAAa.....',
+      '....aAZAAAAAAAAa....',
+      '....aAAAAAAAAAAa....',
+      '....xaaaaaaaaaax....',
+      '....aAAAAAAAAAAa....',
+      '..aAZAAAAAAAAAAAAa..',
+      '..xaaaaaaaaaaaaaax..',
+    ],
   ],
-  bend: [
-    '....KPPPPPPpK...',
-    '...KPPpK.KPPpK..',
-    '...KPpK...KPpK..',
-    '...KPpK...KPpK..',
-    '....KPpK.KPpK...',
-    '....KPpK.KPpK...',
-    '...KDDDK.KDDDK..',
-    '...KKKKK.KKKKK..',
+  police: [
+    -1,
+    [
+      '.....aAAAAAAAAa.....',
+      '....aAZZAAAAAAAa....',
+      '....aAAAAYYAAAAa....',
+      '....xxxxxxxxxxxx....',
+      '...kkkkkkkkkkkkkk...',
+      '....kkkkkkkkkkkk....',
+    ],
   ],
-  step: [
-    '....KPPPPPPpK...',
-    '....KPPpKPPpK...',
-    '...KPPpK.KPPK...',
-    '...KPPK..KPpK...',
-    '..KPPK....KPpK..',
-    '..KPpK....KPpK..',
-    '.KDDDK....KDDDK.',
-    '.KKKK......KKKK.',
+  beanie: [
+    -1,
+    [
+      '......aAAAAAAa......',
+      '.....aAZAAAAAAa.....',
+      '....aAZAAAAAAAAa....',
+      '....aAAAAAAAAAAa....',
+      '....AaAaAaAaAaAa....',
+      '....aAaAaAaAaAaA....',
+    ],
   ],
-} as const satisfies Record<string, Sprite>;
+};
 
-export type LegsKey = keyof typeof LEGS;
-
-// Small extras laid over a person, aligned to the top-left of the 16 x 28 frame.
+// Headphones for the DJ, small sunglasses and a police badge, drawn last in fixed colours.
+// Row 0 is the head top.
 export const OVERLAYS = {
   headphones: [
-    '................',
-    '....KKKKKKKK....',
-    '...KcK....KcK...',
-    '..KcK......KcK..',
-    '..KcK......KcK..',
-    '.KCcK......KCcK.',
-    '.KCcK......KCcK.',
-    '..KK........KK..',
+    -2,
+    [
+      '......KKKKKKKK......',
+      '....KKDDDDDDDDKK....',
+      '...KD..........DK...',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '..KD............DK..',
+      '.KCcK..........KcCK.',
+      '.KCcK..........KcCK.',
+      '.KccK..........KccK.',
+      '..KK............KK..',
+    ],
   ],
-  shades: [...blank(6), '...KKKKKKKKKK...'],
-  badge: [...blank(14), '......Y.........'],
-} as const satisfies Record<string, Sprite>;
+  shades: [7, ['.....KKKKKKKKKK.....', '.....KDKK..KDKK.....']],
+  badge: [16, ['......KYK...........', '.......K............']],
+} as const satisfies Record<string, readonly [number, Sprite]>;
 
 export type OverlayKey = keyof typeof OVERLAYS;
-
-export const PERSON_WIDTH = 16;
-export const PERSON_HEIGHT = 28;
 
 export const SPRITES = {
   cocktailSign: [
@@ -550,11 +646,7 @@ export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
   { sign: PALETTE.lime, bar: PALETTE.violet },
   { sign: PALETTE.gold, bar: PALETTE.gold },
 ];
-export const OUTFIT_SHIRTS: readonly (Ramp | null)[] = [
-  null,
-  [PALETTE.redDark, PALETTE.red, '#ffa0a8'],
-  [PALETTE.amberDark, PALETTE.gold, '#fff0a0'],
-];
+export const OUTFIT_TOPS: readonly (Shades | null)[] = [null, CLOTH.red, CLOTH.gold];
 
 export const MAX_DANCERS = DANCE_SPOTS.length;
 export const MAX_QUEUE = LAYOUT.queueXs.length;

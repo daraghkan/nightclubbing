@@ -3,6 +3,7 @@ import type { Choice, Effect, Moment, Outcome, Phase, Requirement } from './data
 import type { ClubNumbers } from './data/upgrades';
 import type { StatBlock } from './data/classes';
 import { NEUTRAL_STATS, chanceFor, meetsCheck } from './rpg';
+import type { IconKey } from './ui/icons';
 
 export interface Stats {
   cash: number;
@@ -13,7 +14,7 @@ export interface Stats {
 
 export interface LogEntry {
   momentTitle: string;
-  emoji: string;
+  icon: IconKey;
   choiceLabel: string;
   text: string;
   effect: Effect;
@@ -148,7 +149,7 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
 
   const entry: LogEntry = {
     momentTitle: moment.title,
-    emoji: moment.emoji,
+    icon: moment.icon,
     choiceLabel: choice.label,
     text: outcome.text,
     effect: outcome.effect,

@@ -1,4 +1,4 @@
-/* Check-in overlay. Built on the how-to card; only the few extra pieces it needs live here. */
+/* Check-in overlay. Built on the how-to window; only the few extra pieces it needs live here. */
 .checkin-card {
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
@@ -13,30 +13,30 @@
 .checkin-points {
   margin: 0;
   padding-left: 1.1em;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.45;
+  color: var(--c-muted);
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .checkin-note {
-  font-size: 0.9rem;
-  color: var(--amber) !important;
+  font-size: 15px;
+  color: var(--c-amber) !important;
 }
 
 .checkin-reward {
-  font-size: 1.2rem;
+  font-size: 20px;
   font-weight: 700;
-  color: var(--lime) !important;
+  color: var(--c-lime) !important;
 }
 
 .checkin-picks {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .checkin-picks small {
-  color: var(--muted);
+  color: var(--c-muted);
   font-weight: 400;
 }
 
@@ -44,28 +44,27 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border: 1px dashed var(--amber);
-  border-radius: 12px;
-  color: var(--amber);
+  padding: 8px;
+  border: var(--px) dashed var(--c-amber);
+  color: var(--c-amber);
 }
 
 .checkin-tester select {
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--card-edge);
-  background: var(--bg);
-  color: var(--text);
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: var(--px) solid var(--c-wall-light);
+  border-radius: 0;
+  background: var(--c-ink);
+  color: var(--c-text);
   font: inherit;
 }
 
 .checkin-credit {
-  font-size: 0.75rem !important;
-  color: var(--muted) !important;
+  font-size: 13px !important;
+  color: var(--c-muted) !important;
   text-align: center;
 }
 
 .checkin-credit a {
-  color: var(--cyan);
+  color: var(--c-cyan);
 }

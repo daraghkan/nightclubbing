@@ -20,6 +20,8 @@ import { handleRpg, ownerLabel, ownerXpLine, ownerXpTile, renderRpg } from './rp
 import type { RpgView } from './rpgScreens';
 import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
+import { icon, iconUrl } from './ui/icons';
+import type { IconKey } from './ui/icons';
 
 type Screen =
   | { kind: 'start' }
@@ -59,6 +61,8 @@ const readTester = (): boolean => {
 let testerOn = readTester();
 let testerOpen = false;
 const scene = createClubScene();
+// The menu pointer is drawn in code with the other icons; CSS reads it from this variable.
+document.documentElement.style.setProperty('--pointer', iconUrl('pointer'));
 
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -68,11 +72,11 @@ const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ?
 
 const deltaChips = (effect: Effect): string => {
   const chips: string[] = [];
-  if (effect.cash) chips.push(`<span class="chip ${effect.cash > 0 ? 'up' : 'down'}">💵 ${signed(effect.cash)}</span>`);
+  if (effect.cash) chips.push(`<span class="chip ${effect.cash > 0 ? 'up' : 'down'}">${icon('cash', 2, 'Cash')}${signed(effect.cash)}</span>`);
   if (effect.credibility)
-    chips.push(`<span class="chip ${effect.credibility > 0 ? 'up' : 'down'}">⭐ ${signed(effect.credibility)}</span>`);
-  if (effect.crowd) chips.push(`<span class="chip ${effect.crowd > 0 ? 'up' : 'down'}">👥 ${signed(effect.crowd)}</span>`);
-  if (effect.risk) chips.push(`<span class="chip ${effect.risk > 0 ? 'down' : 'up'}">🚨 ${signed(effect.risk)}</span>`);
+    chips.push(`<span class="chip ${effect.credibility > 0 ? 'up' : 'down'}">${icon('credibility', 2, 'Credibility')}${signed(effect.credibility)}</span>`);
+  if (effect.crowd) chips.push(`<span class="chip ${effect.crowd > 0 ? 'up' : 'down'}">${icon('crowd', 2, 'Crowd')}${signed(effect.crowd)}</span>`);
+  if (effect.risk) chips.push(`<span class="chip ${effect.risk > 0 ? 'down' : 'up'}">${icon('risk', 2, 'Risk')}${signed(effect.risk)}</span>`);
   return chips.length > 0 ? chips.join('') : '<span class="chip">No change</span>';
 };
 
@@ -85,16 +89,16 @@ const hud = (night: Night): string => {
   return `
     <header class="hud" aria-label="Moment ${moment} of ${moments}">
       <span class="clock-time">${clockLabel(night.index, night.club)}</span>
-      <span class="stat" aria-label="Cash">💵<b>${money(cash)}</b></span>
-      <span class="stat" aria-label="Credibility">⭐<b>${credibility}</b></span>
-      <span class="stat" aria-label="Crowd">👥<b>${crowd}<small>/${night.club.capacity}</small></b></span>
-      <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">🚨<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
+      <span class="stat" aria-label="Cash">${icon('cash')}<b>${money(cash)}</b></span>
+      <span class="stat" aria-label="Credibility">${icon('credibility')}<b>${credibility}</b></span>
+      <span class="stat" aria-label="Crowd">${icon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
+      <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">${icon('risk')}<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
       <span class="clock-bar" aria-hidden="true"><span style="width:${nightProgress(night.index, night.club) * 100}%"></span></span>
     </header>`;
 };
 
 const soundButton = (): string =>
-  `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}">${musicMuted() ? 'Music off' : 'Music on'}</button>`;
+  `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}" aria-label="${musicMuted() ? 'Music off: turn on' : 'Music on: turn off'}">${icon(musicMuted() ? 'mute' : 'music')}</button>`;
 
 const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
   `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;
@@ -110,7 +114,7 @@ const choiceHint = (choice: Choice, night: Night): string => {
   if (!('gamble' in choice)) return '';
   const chance = Math.round(chanceFor(choice.gamble, night.skills) * 100);
   const stat = choice.gamble.stat ? `${statName(choice.gamble.stat)} ` : '';
-  return `<span class="hint" aria-label="${stat}${chance}% chance">🎲 ${stat}${chance}%</span>`;
+  return `<span class="hint" aria-label="${stat}${chance}% chance">${icon('gamble')}${stat}${chance}%</span>`;
 };
 
 const affordable = (): number =>
@@ -142,22 +146,25 @@ const upgradeCard = (upgrade: Upgrade): string => {
     .join(', ');
   const action =
     next === null
-      ? '<span class="maxed">Maxed out</span>'
+      ? `<span class="maxed">${icon('maxed')}Maxed out</span>`
       : missing.length > 0
         ? `<span class="locked">Needs ${escapeHtml(needs)}</span>`
         : `<button class="btn buy" data-action="buy" data-id="${upgrade.id}" ${next.cost > progress.cash ? 'disabled' : ''}>${money(next.cost)}</button>`;
   return `
     <li class="upgrade">
       <div class="up-head">
-        <span class="up-emoji">${upgrade.emoji}</span>
+        <span class="up-icon">${icon(upgrade.icon)}</span>
         <div class="up-title"><b>${escapeHtml(upgrade.title)}</b>${pips(upgrade, levels)}</div>
         ${action}
       </div>
       <p class="up-blurb">${current ? `Now: ${escapeHtml(current.name)}. ` : ''}${escapeHtml(upgrade.blurb)}</p>
       ${
         next
-          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic ? ['🎨 Looks only'] : [...effectLines(next.effect), ...(next.notes ?? [])])
-              .map((line) => `<span class="chip">${escapeHtml(line)}</span>`)
+          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic
+              ? [{ icon: 'looks' as IconKey, text: 'Looks only' }]
+              : [...effectLines(next.effect), ...(next.notes ?? []).map((text) => ({ icon: null, text }))]
+            )
+              .map((line) => `<span class="chip">${line.icon ? icon(line.icon) : ''}${escapeHtml(line.text)}</span>`)
               .join('')}</p>`
           : ''
       }
@@ -165,7 +172,7 @@ const upgradeCard = (upgrade: Upgrade): string => {
 };
 
 const renderUpgrades = (): string => `
-  ${stage(`<div class="shop-cash">💵 <b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}
+  ${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}
   <main class="panel upgrades">
     <div class="shop-head">
       <h2>Upgrade the club</h2>
@@ -178,19 +185,20 @@ const renderUpgrades = (): string => `
     }).join('')}
   </main>`;
 
-const HOW_TO: readonly { emoji: string; title: string; body: string }[] = [
+// Card bodies are HTML, so they can show the icons inline.
+const HOW_TO: readonly { icon: IconKey; title: string; body: string }[] = [
   {
-    emoji: '🌙',
+    icon: 'night',
     title: 'One night, ten moments',
-    body: 'Your club opens at 10 pm and closes at 3 am. Each moment brings a choice: tap one and see what happens. Choices marked 🎲 are a gamble, and the number is your chance.',
+    body: `Your club opens at 10 pm and closes at 3 am. Each moment brings a choice: tap one and see what happens. Choices marked ${icon('gamble')} are a gamble, and the number is your chance.`,
   },
   {
-    emoji: '📊',
+    icon: 'credibility',
     title: 'Watch the numbers',
-    body: '💵 Cash pays for everything. ⭐ Credibility brings bigger crowds. 👥 A full room fills the bar, but going over capacity raises risk. 🚨 If risk reaches 100, the police close you down.',
+    body: `${icon('cash')} Cash pays for everything. ${icon('credibility')} Credibility brings bigger crowds. ${icon('crowd')} A full room fills the bar, but going over capacity raises risk. ${icon('risk')} If risk reaches 100, the police close you down.`,
   },
   {
-    emoji: '🛠️',
+    icon: 'build',
     title: 'Build your club',
     body: 'Cash and credibility carry over to the next night. Between nights, spend cash on upgrades: each one changes the numbers and shows up in your club.',
   },
@@ -204,7 +212,7 @@ const renderHowTo = (index: number): string => {
     <div class="howto" role="dialog" aria-modal="true" aria-labelledby="howto-title">
       <div class="howto-card">
         <button class="howto-skip" data-action="howto-close">Skip</button>
-        <div class="howto-emoji">${card.emoji}</div>
+        <div class="howto-icon">${icon(card.icon, 4)}</div>
         <h2 id="howto-title">${card.title}</h2>
         <p>${card.body}</p>
         <div class="howto-dots" aria-hidden="true">${HOW_TO.map((_, i) => `<i class="${i === index ? 'on' : ''}"></i>`).join('')}</div>
@@ -226,27 +234,27 @@ const badges = (): string => {
   const owned = UPGRADES.filter((u) => u.scene === 'icon' && levelOf(progress.upgrades, u.id) > 0);
   return owned.length > 0
     ? `<div class="badges" aria-label="Also in your club: ${owned.map((u) => escapeHtml(u.title)).join(', ')}">${owned
-        .map((u) => `<span title="${escapeHtml(u.title)}">${u.emoji}</span>`)
+        .map((u) => `<span title="${escapeHtml(u.title)}">${icon(u.icon)}</span>`)
         .join('')}</div>`
     : '';
 };
 
 const testerButton = (): string =>
-  testerOn ? '<button class="btn tester-btn" data-action="tester-open">🧪 Tester tools</button>' : '';
+  testerOn ? '<button class="btn tester-btn" data-action="tester-open">Tester tools</button>' : '';
 
 const renderTester = (): string => `
   <div class="howto tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
     <div class="howto-card tester-card">
       <button class="howto-skip" data-action="tester-close">Close</button>
-      <h2 id="tester-title">🧪 Tester tools</h2>
+      <h2 id="tester-title">Tester tools</h2>
       <p class="tester-note">For play-testing only. Changes save straight away.</p>
-      <label class="tester-field"><span>💵 Cash</span><input id="tester-cash" type="number" inputmode="numeric" step="1" value="${progress.cash}" /></label>
+      <label class="tester-field"><span>Cash</span><input id="tester-cash" type="number" inputmode="numeric" step="1" value="${progress.cash}" /></label>
       <div class="tester-quick">
         <button class="btn secondary" data-action="tester-add" data-amount="1000">+1,000</button>
         <button class="btn secondary" data-action="tester-add" data-amount="10000">+10,000</button>
         <button class="btn secondary" data-action="tester-add" data-amount="100000">+100,000</button>
       </div>
-      <label class="tester-field"><span>⭐ Credibility (0–100)</span><input id="tester-cred" type="number" inputmode="numeric" min="0" max="100" step="1" value="${progress.credibility}" /></label>
+      <label class="tester-field"><span>Credibility (0–100)</span><input id="tester-cred" type="number" inputmode="numeric" min="0" max="100" step="1" value="${progress.credibility}" /></label>
       <button class="btn primary" data-action="tester-save">Save</button>
       <div class="tester-quick">
         <button class="btn ghost small" data-action="tester-reset">Reset progress</button>
@@ -263,25 +271,25 @@ const readNumber = (id: string, fallback: number): number => {
 
 const renderStart = (): string => `
   ${stage(`
-    <div class="sign">
+    <div class="sign window gold">
       <div class="sign-small">Tonight at</div>
       <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
       <div class="sign-tag">${tierName()} · Open ${hourLabel(TUNING.openingHour)} – ${hourLabel(clubNumbers(progress.upgrades).closingHour)}</div>
     </div>${badges()}`)}
   <main class="panel start">
     <div class="ledger">
-      <div><span>💵 Cash</span><b>${money(progress.cash)}</b></div>
-      <div><span>⭐ Credibility</span><b>${progress.credibility}</b></div>
-      <div><span>🌙 Nights run</span><b>${progress.nightsPlayed}</b></div>
-      ${progress.nightsPlayed > 0 ? `<div><span>🏆 Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
+      <div>${icon('cash')}<span>Cash</span><b>${money(progress.cash)}</b></div>
+      <div>${icon('credibility')}<span>Credibility</span><b>${progress.credibility}</b></div>
+      <div>${icon('night')}<span>Nights run</span><b>${progress.nightsPlayed}</b></div>
+      ${progress.nightsPlayed > 0 ? `<div>${icon('trophy')}<span>Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
       ${progress.rpg ? `<div><span>Owner</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
     </div>
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
-      <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
-      <button class="btn secondary" data-action="howto">❓ How to play</button>
+      <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
+      <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
-    <button class="btn secondary" data-action="checkin">Check in at a real club</button>
+    <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
     <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
     ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
     ${testerButton()}
@@ -291,19 +299,17 @@ const renderMoment = (night: Night): string => {
   const moment = night.current;
   if (!moment) return '';
   return `
-    ${stage(hud(night))}
+    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}${tonight && night.index === 0 ? arrivalNote(tonight) : ''}`)}
     <main class="panel moment">
-      ${tonight ? tonightLine(tonight) : ''}
-      ${tonight && night.index === 0 ? arrivalNote(tonight) : ''}
       <div class="story">
-        <h2><span class="title-emoji">${moment.emoji}</span> ${escapeHtml(moment.title)}</h2>
+        <h2 class="window-title">${icon(moment.icon)}${escapeHtml(moment.title)}</h2>
         <p>${escapeHtml(moment.text)}</p>
       </div>
-      <div class="choices">
+      <div class="choices menu">
         ${moment.choices
           .map(
             (c, i) =>
-              `<button class="btn choice" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
+              `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
           )
           .join('')}
       </div>
@@ -314,22 +320,21 @@ const renderResult = (night: Night, resolution: Resolution): string => {
   const { entry, takings } = resolution;
   const badge =
     entry.gamble === 'win'
-      ? '<span class="badge win">🎲 Paid off</span>'
+      ? `<span class="badge win">${icon('gamble')}Paid off</span>`
       : entry.gamble === 'lose'
-        ? '<span class="badge lose">🎲 Backfired</span>'
+        ? `<span class="badge lose">${icon('gamble')}Backfired</span>`
         : '';
   const shut = night.shutDown
-    ? `<div class="shutdown">🚓 Police closed you down. ⭐ −${TUNING.shutdownCredibilityPenalty}</div>`
+    ? `<div class="shutdown window alert">${icon('risk')}<span>Police closed you down. Credibility −${TUNING.shutdownCredibilityPenalty}</span></div>`
     : '';
   const last = night.shutDown || night.index + 1 >= night.club.momentsPerNight;
   return `
-    ${stage(hud(night))}
+    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}`)}
     <main class="panel result">
-      ${tonight ? tonightLine(tonight) : ''}
       <div class="story">
-        <div class="picked">${entry.emoji} ${escapeHtml(entry.choiceLabel)}</div>
+        <div class="picked window-title">${icon(entry.icon)}${escapeHtml(entry.choiceLabel)}</div>
         <p>${escapeHtml(entry.text)}</p>
-        <div class="chips">${badge}${deltaChips(entry.effect)}<span class="takings">🍸 Bar <b>${money(takings)}</b></span></div>
+        <div class="chips">${badge}${deltaChips(entry.effect)}<span class="takings">${icon('bar')}Bar <b>${money(takings)}</b></span></div>
       </div>
       ${shut}
       <button class="btn primary" data-action="next">${last ? 'Close up' : 'Keep going'}</button>
@@ -350,18 +355,18 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
   const hl = highlights(night);
   return `
     ${stage(`
-      <div class="sign">
+      <div class="sign window gold">
         <div class="sign-small">${night.shutDown ? 'Closed early' : `Lights on, ${hourLabel(night.club.closingHour)}`}</div>
         <div class="sign-title">${escapeHtml(progress.clubName)}</div>
         <div class="sign-tag">Night ${progress.nightsPlayed}</div>
       </div>`)}
     <main class="panel summary">
       <div class="ledger">
-        <div><span>💵 Cash earned</span><b class="${earned >= 0 ? 'up' : 'down'}">${earned >= 0 ? '+' : ''}${money(earned)}</b></div>
-        <div><span>⭐ Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
-        <div><span>👥 Crowd peak</span><b>${night.crowdPeak}</b></div>
-        <div><span>🍸 Bar takings</span><b>${money(night.takings)}</b></div>
-        ${tonight && tonight.booked.fee > 0 ? `<div><span>DJ fee</span><b class="down">${money(-tonight.booked.fee)}</b></div>` : ''}
+        <div>${icon('cash')}<span>Cash earned</span><b class="${earned >= 0 ? 'up' : 'down'}">${earned >= 0 ? '+' : ''}${money(earned)}</b></div>
+        <div>${icon('credibility')}<span>Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
+        <div>${icon('crowd')}<span>Crowd peak</span><b>${night.crowdPeak}</b></div>
+        <div>${icon('bar')}<span>Bar takings</span><b>${money(night.takings)}</b></div>
+        ${tonight && tonight.booked.fee > 0 ? `<div>${icon('music')}<span>DJ fee</span><b class="down">${money(-tonight.booked.fee)}</b></div>` : ''}
       </div>
       ${tonight ? tonightLine(tonight) : ''}
       ${
@@ -369,7 +374,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
           ? `<h3>Highlights</h3><ul class="highlights">${hl
               .map(
                 (e) =>
-                  `<li><span class="hl-emoji">${e.emoji}</span><div><b>${escapeHtml(e.momentTitle)}</b><p>${escapeHtml(e.text)}</p></div></li>`,
+                  `<li>${icon(e.icon)}<div><b>${escapeHtml(e.momentTitle)}</b><p>${escapeHtml(e.text)}</p></div></li>`,
               )
               .join('')}</ul>`
           : ''
@@ -378,7 +383,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
       ${levelUpLine(xpGained, levelsGained)}
       <button class="btn primary" data-action="again">Play another night</button>
-      <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
+      <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
 };
@@ -426,7 +431,7 @@ const screenHtml = (current: Screen): string => {
     case 'start':
       return renderStart();
     case 'prenight':
-      return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderPreNight(current.plan, progress)}`;
+      return `${stage(`<div class="shop-cash">${icon('cash', 2, 'Cash')}<b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderPreNight(current.plan, progress)}`;
     case 'moment':
       return renderMoment(current.night);
     case 'result':

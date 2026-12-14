@@ -1,6 +1,7 @@
 // Club add-ons bought between nights. Tune costs, effects and prerequisites here.
 // Each level's effect is the total at that level, not an addition to the level before.
 
+import type { IconKey } from '../ui/icons';
 import { MOMENTS, TUNING } from './moments';
 
 export type UpgradeCategory = 'rooms' | 'gear' | 'staff' | 'bar' | 'looks' | 'unlocks';
@@ -56,7 +57,7 @@ export interface Prerequisite {
 export interface Upgrade {
   id: string;
   category: UpgradeCategory;
-  emoji: string;
+  icon: IconKey;
   title: string;
   blurb: string;
   levels: readonly UpgradeLevel[];
@@ -73,7 +74,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'sound',
     category: 'gear',
-    emoji: '🔊',
+    icon: 'sound',
     title: 'Sound system',
     blurb: 'Bigger sound pulls people in off the street.',
     levels: [
@@ -86,7 +87,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'lighting',
     category: 'gear',
-    emoji: '💡',
+    icon: 'lighting',
     title: 'Lighting',
     blurb: 'A better show builds credibility every night.',
     levels: [
@@ -99,7 +100,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'floor',
     category: 'rooms',
-    emoji: '🪩',
+    icon: 'floor',
     title: 'Dance floor',
     blurb: 'More room before the floor counts as over capacity.',
     levels: [
@@ -112,7 +113,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'bar',
     category: 'bar',
-    emoji: '🍺',
+    icon: 'pint',
     title: 'Bar',
     blurb: 'Every guest spends more at the bar.',
     levels: [
@@ -125,7 +126,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'vip',
     category: 'rooms',
-    emoji: '🥂',
+    icon: 'vip',
     title: 'VIP area',
     blurb: 'Big spenders pay every moment, but bring a little heat.',
     levels: [
@@ -138,7 +139,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'door',
     category: 'staff',
-    emoji: '🦺',
+    icon: 'door',
     title: 'Door staff',
     blurb: 'A tighter door keeps trouble and risk down.',
     levels: [
@@ -153,7 +154,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'rooftop',
     category: 'rooms',
-    emoji: '🌃',
+    icon: 'rooftop',
     title: 'Rooftop terrace',
     blurb: 'More room and a summer crowd, until it rains.',
     levels: [{ cost: 6000, name: 'Rooftop terrace', effect: { capacity: 40, crowdDriftPerMoment: 2, unlockMoments: ['rooftop-rain'] } }],
@@ -163,7 +164,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'second-room',
     category: 'rooms',
-    emoji: '🚪',
+    icon: 'rooms',
     title: 'Second room',
     blurb: 'Play a second music style at the same time, for a second crowd.',
     levels: [
@@ -180,7 +181,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'courtyard',
     category: 'rooms',
-    emoji: '🚬',
+    icon: 'plant',
     title: 'Smoking courtyard',
     blurb: 'People step out instead of leaving. The neighbours may hear.',
     levels: [{ cost: 1800, name: 'Smoking courtyard', effect: { lateCrowdHold: 4, unlockMoments: ['courtyard-noise'] } }],
@@ -189,7 +190,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'cloakroom',
     category: 'rooms',
-    emoji: '🧥',
+    icon: 'hanger',
     title: 'Cloakroom',
     blurb: 'A small, steady income, and phones stop going missing.',
     levels: [{ cost: 1200, name: 'Cloakroom', effect: { cashPerMoment: 10, blockMoments: ['lost-phone'] } }],
@@ -198,7 +199,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'chillout',
     category: 'rooms',
-    emoji: '🛋️',
+    icon: 'sofa',
     title: 'Chill-out room',
     blurb: 'Somewhere to cool off, so risk climbs slower late in the night.',
     levels: [{ cost: 2500, name: 'Chill-out room', effect: { lateRiskRelief: 2 } }],
@@ -209,7 +210,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'fog',
     category: 'gear',
-    emoji: '🌫️',
+    icon: 'fog',
     title: 'Fog machine and lasers',
     blurb: 'A big boost to credibility. Fog can set off the fire alarm.',
     levels: [{ cost: 3500, name: 'Fog and lasers', effect: { credibilityPerNight: 4, unlockMoments: ['fire-alarm'] } }],
@@ -219,7 +220,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'strobe',
     category: 'gear',
-    emoji: '⚡',
+    icon: 'strobe',
     title: 'Strobe and LED wall',
     blurb: 'Pulls in a younger crowd early.',
     levels: [{ cost: 2200, name: 'Strobe and LED wall', effect: { startCrowd: 10, crowdDriftPerMoment: 2 } }],
@@ -228,7 +229,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'booth',
     category: 'gear',
-    emoji: '🎛️',
+    icon: 'booth',
     title: 'Better DJ booth',
     blurb: 'Guest DJs are happier and stop turning up late.',
     levels: [{ cost: 2000, name: 'Better DJ booth', effect: { credibilityPerNight: 1, blockMoments: ['dj-late'] } }],
@@ -237,7 +238,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'aircon',
     category: 'gear',
-    emoji: '❄️',
+    icon: 'cool',
     title: 'Air conditioning',
     blurb: 'The crowd stays longer on packed nights.',
     levels: [{ cost: 1600, name: 'Air conditioning', effect: { lateCrowdHold: 5 } }],
@@ -248,7 +249,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'security',
     category: 'staff',
-    emoji: '🛡️',
+    icon: 'shield',
     title: 'Security team',
     blurb: 'Lower risk, and fights are stopped before they start.',
     levels: [{ cost: 3000, name: 'Security team', effect: { riskCreepPerMoment: -1, blockMoments: ['fight'] } }],
@@ -258,7 +259,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'promoters',
     category: 'staff',
-    emoji: '📣',
+    icon: 'megaphone',
     title: 'Promoters',
     blurb: 'A longer queue and more guests early.',
     levels: [{ cost: 1500, name: 'Promoters', effect: { startCrowd: 20 } }],
@@ -267,7 +268,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'mixologist',
     category: 'staff',
-    emoji: '🧑‍🍳',
+    icon: 'shaker',
     title: 'Mixologist',
     blurb: 'Higher bar takings and showy cocktail moments.',
     levels: [{ cost: 2800, name: 'Mixologist', effect: { barSpendPerHead: 0.3, unlockMoments: ['signature-serve'] } }],
@@ -277,7 +278,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'photographer',
     category: 'staff',
-    emoji: '📸',
+    icon: 'camera',
     title: 'Photographer',
     blurb: 'Photos posted the next day build credibility.',
     levels: [{ cost: 1800, name: 'Photographer', effect: { credibilityPerNight: 3, unlockMoments: ['photo-viral'] } }],
@@ -286,7 +287,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'coatcheck',
     category: 'staff',
-    emoji: '🎟️',
+    icon: 'ticket',
     title: 'Coat check',
     blurb: 'A small income, and the crew keeps the floor dry.',
     levels: [{ cost: 900, name: 'Coat check', effect: { cashPerMoment: 8, blockMoments: ['spill'] } }],
@@ -298,7 +299,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'cocktails',
     category: 'bar',
-    emoji: '🍹',
+    icon: 'cocktail',
     title: 'Cocktail menu',
     blurb: 'Guests spend more, and cocktail specials come up.',
     levels: [{ cost: 1500, name: 'Cocktail menu', effect: { barSpendPerHead: 0.25, unlockMoments: ['cocktail-special'] } }],
@@ -308,7 +309,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'bottles',
     category: 'bar',
-    emoji: '🍾',
+    icon: 'bottle',
     title: 'Bottle service',
     blurb: 'Bottles to the VIP area every moment.',
     levels: [{ cost: 3000, name: 'Bottle service', effect: { cashPerMoment: 30 } }],
@@ -318,7 +319,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'foodtruck',
     category: 'bar',
-    emoji: '🌮',
+    icon: 'truck',
     title: 'Late-night food truck',
     blurb: 'Food outside keeps people around and earns a little.',
     levels: [{ cost: 2000, name: 'Food truck', effect: { lateCrowdHold: 3, cashPerMoment: 12 } }],
@@ -327,7 +328,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'water',
     category: 'bar',
-    emoji: '🚰',
+    icon: 'water',
     title: 'Free water station',
     blurb: 'Lowers risk and earns goodwill.',
     levels: [{ cost: 700, name: 'Water station', effect: { riskCreepPerMoment: -1, credibilityPerNight: 1 } }],
@@ -338,7 +339,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'neon',
     category: 'looks',
-    emoji: '🌈',
+    icon: 'neon',
     title: 'Neon colours',
     blurb: 'Change the colour of the club sign and neon.',
     cosmetic: true,
@@ -352,7 +353,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'tiles',
     category: 'looks',
-    emoji: '🟪',
+    icon: 'tiles',
     title: 'Floor tile patterns',
     blurb: 'A new pattern for the dance floor lights.',
     cosmetic: true,
@@ -365,7 +366,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'ball',
     category: 'looks',
-    emoji: '🪩',
+    icon: 'ball',
     title: 'Mirror ball',
     blurb: 'Swap the mirror ball.',
     cosmetic: true,
@@ -378,7 +379,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'outfits',
     category: 'looks',
-    emoji: '👔',
+    icon: 'shirt',
     title: 'Staff outfits',
     blurb: 'Matching outfits for the door and bar staff.',
     cosmetic: true,
@@ -391,7 +392,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'mascot',
     category: 'looks',
-    emoji: '🐧',
+    icon: 'penguin',
     title: 'Mascot',
     blurb: 'A dancing penguin by the DJ booth.',
     cosmetic: true,
@@ -403,7 +404,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'tier',
     category: 'unlocks',
-    emoji: '🏟️',
+    icon: 'tier',
     title: 'Club tier',
     blurb: 'Grow from a bar to a festival stage. Bigger venues draw bigger crowds and more attention.',
     levels: [
@@ -433,7 +434,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'licence',
     category: 'unlocks',
-    emoji: '🕔',
+    icon: 'licence',
     title: 'Late licence',
     blurb: 'Stay open until 5 am: three more moments of takings, and more risk.',
     levels: [{ cost: 8000, name: 'Open until 5 am', effect: { extraMoments: 3, extraHours: 2 } }],
@@ -443,7 +444,7 @@ export const UPGRADES: readonly Upgrade[] = [
   {
     id: 'clubnight',
     category: 'unlocks',
-    emoji: '📅',
+    icon: 'calendar',
     title: 'Club night',
     blurb: 'Pick a style for your regular night, like Techno Tuesdays. Its regulars come back, and bring friends.',
     levels: [
@@ -532,22 +533,30 @@ export const clubNumbers = (levels: UpgradeLevels): ClubNumbers => {
 };
 
 // Short lines for the upgrade screen: what a level does compared with no add-on.
-export const effectLines = (effect: UpgradeEffect): string[] => {
-  const lines: string[] = [];
+export interface EffectLine {
+  icon: IconKey;
+  text: string;
+}
+
+export const effectLines = (effect: UpgradeEffect): EffectLine[] => {
+  const lines: EffectLine[] = [];
+  const add = (icon: IconKey, text: string): void => {
+    lines.push({ icon, text });
+  };
   const signed = (n: number): string => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
-  if (effect.capacity) lines.push(`👥 Capacity ${signed(effect.capacity)}`);
-  if (effect.barSpendPerHead) lines.push(`🍸 ${signed(Math.round(effect.barSpendPerHead * 100))}¢ a head at the bar`);
-  if (effect.crowdDriftPerMoment) lines.push(`👥 ${signed(effect.crowdDriftPerMoment)} guests a moment`);
-  if (effect.startCrowd) lines.push(`👥 ${signed(effect.startCrowd)} guests at opening`);
-  if (effect.lateCrowdHold) lines.push(`👥 ${effect.lateCrowdHold} fewer leave late`);
-  if (effect.cashPerMoment) lines.push(`💵 ${signed(effect.cashPerMoment)} a moment`);
-  if (effect.credibilityPerNight) lines.push(`⭐ ${signed(effect.credibilityPerNight)} a night`);
-  if (effect.riskCreepPerMoment) lines.push(`🚨 ${signed(effect.riskCreepPerMoment)} risk a moment`);
-  if (effect.lateRiskRelief) lines.push(`🚨 −${effect.lateRiskRelief} risk a moment late`);
-  if (effect.startRisk) lines.push(`🚨 ${signed(effect.startRisk)} starting risk`);
-  if (effect.extraMoments) lines.push(`🕔 ${signed(effect.extraMoments)} moments a night`);
+  if (effect.capacity) add('crowd', `Capacity ${signed(effect.capacity)}`);
+  if (effect.barSpendPerHead) add('bar', `${signed(Math.round(effect.barSpendPerHead * 100))}¢ a head at the bar`);
+  if (effect.crowdDriftPerMoment) add('crowd', `${signed(effect.crowdDriftPerMoment)} guests a moment`);
+  if (effect.startCrowd) add('crowd', `${signed(effect.startCrowd)} guests at opening`);
+  if (effect.lateCrowdHold) add('crowd', `${effect.lateCrowdHold} fewer leave late`);
+  if (effect.cashPerMoment) add('cash', `${signed(effect.cashPerMoment)} a moment`);
+  if (effect.credibilityPerNight) add('credibility', `${signed(effect.credibilityPerNight)} a night`);
+  if (effect.riskCreepPerMoment) add('risk', `${signed(effect.riskCreepPerMoment)} risk a moment`);
+  if (effect.lateRiskRelief) add('risk', `−${effect.lateRiskRelief} risk a moment late`);
+  if (effect.startRisk) add('risk', `${signed(effect.startRisk)} starting risk`);
+  if (effect.extraMoments) add('clock', `${signed(effect.extraMoments)} moments a night`);
   const title = (id: string): string => MOMENTS.find((m) => m.id === id)?.title ?? id;
-  effect.unlockMoments?.forEach((id) => lines.push(`✨ New moment: ${title(id)}`));
-  effect.blockMoments?.forEach((id) => lines.push(`🚫 No more: ${title(id)}`));
+  effect.unlockMoments?.forEach((id) => add('maxed', `New moment: ${title(id)}`));
+  effect.blockMoments?.forEach((id) => add('locked', `No more: ${title(id)}`));
   return lines;
 };

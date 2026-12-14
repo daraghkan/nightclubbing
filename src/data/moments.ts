@@ -3,6 +3,7 @@
 // risk: 0–100, the night ends early if it reaches 100.
 
 import type { StatId } from './classes';
+import type { IconKey } from '../ui/icons';
 
 export type Stat = 'cash' | 'credibility' | 'crowd' | 'risk';
 
@@ -39,7 +40,7 @@ export type Phase = 'early' | 'mid' | 'late';
 
 export interface Moment {
   id: string;
-  emoji: string;
+  icon: IconKey;
   title: string;
   text: string;
   phases: Phase[];
@@ -72,7 +73,7 @@ export const TUNING = {
 export const MOMENTS: Moment[] = [
   {
     id: 'vip-door',
-    emoji: '🕶️',
+    icon: 'vip',
     title: 'VIP at the door',
     text: 'A soap star rolls up with six friends and no booking. The line is watching.',
     phases: ['early', 'mid'],
@@ -103,7 +104,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'rowdy-regulars',
-    emoji: '🍻',
+    icon: 'pint',
     title: 'Rowdy regulars',
     text: 'The Thursday crew is three jugs deep and singing louder than the PA.',
     phases: ['early', 'mid', 'late'],
@@ -129,7 +130,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'dj-late',
-    emoji: '🎧',
+    icon: 'booth',
     title: 'The DJ is late',
     text: 'Your headliner texts: "stuck in traffic, 40 mins". The floor is filling.',
     phases: ['early'],
@@ -160,7 +161,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'no-ice',
-    emoji: '🧊',
+    icon: 'ice',
     title: 'Out of ice',
     text: 'The bar just ran out of ice. Warm vodka sodas are coming.',
     phases: ['mid', 'late'],
@@ -186,7 +187,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'fight',
-    emoji: '🥊',
+    icon: 'fight',
     title: 'A fight starts',
     text: 'Shoving near the bar. Someone has their shirt off for no reason.',
     phases: ['mid', 'late'],
@@ -218,7 +219,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'influencer',
-    emoji: '📱',
+    icon: 'phone',
     title: 'Influencer wants free entry',
     text: '"I have 80k followers. I\'ll post a story if we get in free, plus drinks."',
     phases: ['early', 'mid'],
@@ -244,7 +245,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'capacity',
-    emoji: '🚪',
+    icon: 'crowd',
     title: 'At capacity',
     text: 'The clicker says you are full. The line goes round the block.',
     phases: ['mid', 'late'],
@@ -266,7 +267,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'noise',
-    emoji: '🔊',
+    icon: 'sound',
     title: 'Noise complaint',
     text: 'A neighbour in a dressing gown is at the door with a phone ready to call council.',
     phases: ['mid', 'late'],
@@ -297,7 +298,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'hens',
-    emoji: '👰',
+    icon: 'heart',
     title: 'Hens party',
     text: 'Twelve women in matching sashes want the dance floor and a shout-out.',
     phases: ['early', 'mid'],
@@ -318,7 +319,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'blogger',
-    emoji: '📝',
+    icon: 'notepad',
     title: 'Music critic spotted',
     text: 'A writer from the street press is propping up the bar, taking notes.',
     phases: ['mid', 'late'],
@@ -349,7 +350,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'fire-door',
-    emoji: '🧯',
+    icon: 'fire',
     title: 'Fire door propped open',
     text: 'Someone has wedged the fire exit open with a keg to smoke.',
     phases: ['mid', 'late'],
@@ -370,7 +371,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'rival-promo',
-    emoji: '🪩',
+    icon: 'megaphone',
     title: 'Rival promo night',
     text: 'The club two doors down is doing $5 drinks. Your crowd is checking phones.',
     phases: ['early', 'mid'],
@@ -401,7 +402,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'birthday',
-    emoji: '🎂',
+    icon: 'cake',
     title: 'Birthday booth',
     text: 'A group wants the booth for a 30th. They are waving a credit card.',
     phases: ['early', 'mid', 'late'],
@@ -418,7 +419,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'power-flicker',
-    emoji: '💡',
+    icon: 'bulb',
     title: 'Power flickers',
     text: 'The lights dip. The sound cuts for two seconds. Everyone groans.',
     phases: ['mid', 'late'],
@@ -443,7 +444,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'underage',
-    emoji: '🪪',
+    icon: 'card',
     title: 'Dodgy ID',
     text: 'Your door person flags a group with very new-looking licences.',
     phases: ['early', 'mid'],
@@ -460,7 +461,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'surprise-guest',
-    emoji: '🎤',
+    icon: 'mic',
     title: 'Surprise guest',
     text: 'A touring producer is in the crowd and offers to play a short set.',
     phases: ['mid', 'late'],
@@ -483,7 +484,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'spill',
-    emoji: '🫗',
+    icon: 'spill',
     title: 'Spill on the dance floor',
     text: 'A whole tray of cocktails just hit the floor. It is a slip zone.',
     phases: ['mid', 'late'],
@@ -506,7 +507,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'cops-walkthrough',
-    emoji: '🚓',
+    icon: 'risk',
     title: 'Police walk-through',
     text: 'Two officers step in for a look around. Your heart rate spikes.',
     phases: ['late'],
@@ -528,7 +529,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'last-drinks',
-    emoji: '🔔',
+    icon: 'bell',
     title: 'Last drinks call',
     text: 'It is getting late. The bar manager asks if you want to call last drinks early.',
     phases: ['late'],
@@ -550,7 +551,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'afterparty',
-    emoji: '🌅',
+    icon: 'sunrise',
     title: 'Afterparty request',
     text: 'The best dancers of the night ask if you will keep the doors open.',
     phases: ['late'],
@@ -573,7 +574,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'mystery-cash',
-    emoji: '💼',
+    icon: 'briefcase',
     title: 'Generous stranger',
     text: 'A man in a very shiny suit offers $500 to rent the back room "for a meeting".',
     phases: ['mid', 'late'],
@@ -596,7 +597,7 @@ export const MOMENTS: Moment[] = [
   // ---------- Moments that add-ons unlock or block (see src/data/upgrades.ts) ----------
   {
     id: 'lost-phone',
-    emoji: '📱',
+    icon: 'phone',
     title: 'Lost phone',
     text: 'A guest is in tears at the bar. Their phone was in their jacket, and the jacket is gone.',
     phases: ['mid', 'late'],
@@ -622,7 +623,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'rooftop-rain',
-    emoji: '🌧️',
+    icon: 'rain',
     title: 'Rain on the rooftop',
     text: 'A summer storm rolls in. The rooftop is full and the first drops are falling.',
     phases: ['early', 'mid', 'late'],
@@ -649,7 +650,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'courtyard-noise',
-    emoji: '🔊',
+    icon: 'sound',
     title: 'Courtyard too loud',
     text: 'The smoking courtyard is louder than the dance floor, and the flats next door have their windows open.',
     phases: ['mid', 'late'],
@@ -672,7 +673,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'fire-alarm',
-    emoji: '🚨',
+    icon: 'fire',
     title: 'Fog sets off the alarm',
     text: 'Too much fog in the booth. The fire panel is beeping and the sirens are next.',
     phases: ['mid', 'late'],
@@ -695,7 +696,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'cocktail-special',
-    emoji: '🍹',
+    icon: 'cocktail',
     title: 'Cocktail special',
     text: 'The bar wants to run a two-for-one on the new cocktail for the next half hour.',
     phases: ['early', 'mid'],
@@ -722,7 +723,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'signature-serve',
-    emoji: '🧑‍🍳',
+    icon: 'shaker',
     title: 'Signature serve',
     text: 'Your mixologist wants to set a drink on fire at the bar, for the crowd.',
     phases: ['mid', 'late'],
@@ -745,7 +746,7 @@ export const MOMENTS: Moment[] = [
   },
   {
     id: 'photo-viral',
-    emoji: '📸',
+    icon: 'camera',
     title: 'A photo takes off',
     text: 'Last weekend\'s photo of your dance floor is being shared everywhere. People are asking if you are open.',
     phases: ['early', 'mid'],
