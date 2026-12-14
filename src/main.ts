@@ -40,6 +40,7 @@ import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import { commandPanel, countBadge, isMenuSub, xpBar } from './commandMenu';
 import type { CommandMenuProps, MenuSub } from './commandMenu';
+import { keepTextOnPixels } from './ui/pixelSnap';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -1223,6 +1224,7 @@ if (import.meta.env.DEV) {
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
+keepTextOnPixels(document.body);
 startSync();
 // A friend's pass link opens the game with ?invite=<code>; rewards show on the street screen when earned.
 captureInvite();

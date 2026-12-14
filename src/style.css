@@ -123,6 +123,9 @@ body {
   line-height: 20px;
   font-variant-ligatures: none;
   font-synthesis: none;
+  /* macOS font smoothing thickens glyphs by a fraction of a pixel, which blurs their edges. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
