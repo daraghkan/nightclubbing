@@ -96,7 +96,7 @@ The club is drawn on a 180 x 260 canvas and scaled by whole device pixels, so it
 
 ## Credits
 
-- Font: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by Stefie Justprince, Copyright 2021 The Pixelify Sans Project Authors, under the [SIL Open Font License 1.1](public/fonts/PixelifySans-OFL.txt).
+- Font: [Fusion Pixel 8px](https://github.com/TakWolf/fusion-pixel-font) by TakWolf, Copyright 2022 TakWolf, under the [SIL Open Font License 1.1](public/fonts/FusionPixel-OFL.txt). The game ships a Latin subset, made with `scripts/make-pixel-font.py`.
 - Venue data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database Licence. See [docs/DATA.md](docs/DATA.md).
 
 ## Contributing

@@ -19,12 +19,18 @@
   The window frames are small SVGs in border-image, so their colours are written out in them.
 */
 
+/*
+  Text: Fusion Pixel 8px (public/fonts, SIL OFL 1.1), drawn on an 8-pixel em. Font sizes are only
+  16px, 24px or 32px, so each font pixel is 2, 3 or 4 CSS pixels and lands on whole screen pixels
+  at any device pixel ratio. Line heights are whole even pixels for the same reason. There is no
+  bold face and font-synthesis is off, so font-weight never smears a glyph: use colour instead.
+*/
 @font-face {
-  font-family: 'Pixelify Sans';
-  src: url('/fonts/PixelifySans.woff2') format('woff2');
-  font-weight: 400 700;
+  font-family: 'Fusion Pixel 8';
+  src: url('/fonts/FusionPixel8.woff2') format('woff2');
+  font-weight: 400;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 :root {
@@ -72,7 +78,7 @@
   --card: var(--c-slot);
   --card-edge: var(--c-slot-edge);
 
-  --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
+  --font-pixel: 'Fusion Pixel 8', ui-monospace, monospace;
   --px: 2px;
   --tap: 44px;
 
@@ -103,15 +109,20 @@ body {
   padding: 0;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   min-height: 100dvh;
   background: var(--c-night);
   color: var(--c-text);
   font-family: var(--font-pixel);
   font-size: 16px;
-  line-height: 1.25;
-  /* The font's fi and fl ligatures read as other letters at this size. */
+  line-height: 20px;
   font-variant-ligatures: none;
+  font-synthesis: none;
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
@@ -164,8 +175,8 @@ input {
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
   font-family: var(--font-pixel);
-  font-size: 15px;
-  line-height: 1.2;
+  font-size: 16px;
+  line-height: 20px;
   color: var(--c-text);
   text-align: center;
   pointer-events: none;
@@ -202,7 +213,7 @@ input {
 }
 
 .speech.small {
-  font-size: 12px;
+  font-size: 16px;
   padding: 0 4px 1px;
   border-width: 4px;
   border-image-width: 4px;
@@ -233,9 +244,9 @@ input {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 26px;
   color: var(--c-gold);
 }
 
@@ -264,9 +275,9 @@ input {
     inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-wall-dark),
     inset var(--px) var(--px) 0 var(--c-wall-light);
   font: inherit;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 18px;
   color: var(--c-text);
   text-shadow: var(--px) var(--px) 0 var(--c-outline);
   cursor: pointer;
@@ -309,7 +320,7 @@ input {
 
 .btn.small {
   min-height: var(--tap);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
@@ -337,7 +348,7 @@ input {
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   font-size: 16px;
   font-weight: 400;
-  line-height: 1.2;
+  line-height: 20px;
   text-shadow: none;
 }
 
@@ -348,12 +359,12 @@ input {
 
 .menu:has(> .menu-item:nth-child(4)) > .btn.menu-item {
   padding-left: 28px;
-  font-size: 15px;
-  line-height: 1.1;
+  font-size: 16px;
+  line-height: 18px;
 }
 
 .menu:has(> .menu-item:nth-child(4)) .hint {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .btn.menu-item::before {
@@ -395,7 +406,7 @@ input {
   padding: 2px 6px 2px 2px;
   background: var(--c-ink);
   box-shadow: inset 0 0 0 var(--px) var(--c-wall-mid);
-  font-size: 15px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -414,7 +425,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-amber);
 }
 
@@ -423,7 +434,7 @@ input {
   align-items: center;
   gap: 4px;
   padding: 2px 6px 2px 2px;
-  font-size: 15px;
+  font-size: 16px;
   background: var(--c-ink);
 }
 
@@ -484,20 +495,20 @@ input {
 .story p {
   margin: 0;
   font-size: 16px;
-  line-height: 1.2;
+  line-height: 20px;
 }
 
 /* ---------- Club name field, under Menu then Rename club ---------- */
 
 .club-name {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--c-pink);
   text-shadow:
     var(--px) var(--px) 0 var(--c-outline),
     0 var(--px) 0 var(--c-pink-dark);
   margin: 2px 0;
-  line-height: 1.1;
+  line-height: 28px;
 }
 
 .club-name {
@@ -534,16 +545,32 @@ input {
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   clip-path: var(--notch);
-  font-size: 18px;
+  font-size: 16px;
+}
+
+/* The label runs the full width of the tile, with the icon and value below it. */
+.ledger > div > span {
+  grid-row: 1;
+  grid-column: 1 / -1;
 }
 
 .ledger > div > .px-icon {
-  grid-row: span 2;
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.ledger > div > b {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.ledger > div:not(:has(> .px-icon)) > b {
+  grid-column: 1 / -1;
 }
 
 .ledger span {
   color: var(--c-muted);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .ledger b {
@@ -565,8 +592,8 @@ input {
   padding: calc(env(safe-area-inset-top) + 4px) 8px 6px;
   background: var(--c-ink);
   border-bottom: var(--px) solid var(--c-wall-light);
-  font-size: 15px;
-  line-height: 1.1;
+  font-size: 16px;
+  line-height: 18px;
 }
 
 .clock-time {
@@ -601,7 +628,7 @@ input {
 
 .stat small {
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .risk {
@@ -641,7 +668,7 @@ input {
 .picked {
   margin-bottom: 6px;
   flex-wrap: wrap;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .chips {
@@ -658,7 +685,7 @@ input {
   gap: 2px;
   margin-left: auto;
   color: var(--c-muted);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .takings b {
@@ -671,8 +698,8 @@ input {
   gap: 8px;
   padding: 2px 6px;
   color: var(--c-pink-light);
-  font-size: 15px;
-  line-height: 1.2;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 /* ---------- Summary ---------- */
@@ -682,8 +709,8 @@ input {
   margin: 6px 0 0;
   color: var(--c-cyan);
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-size: 14px;
+  letter-spacing: 2px;
+  font-size: 16px;
 }
 
 .highlights {
@@ -707,14 +734,14 @@ input {
 
 .highlights p {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .totals {
   text-align: center;
   color: var(--c-muted);
   margin: 2px 0;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .totals b {
@@ -731,7 +758,7 @@ input {
 .row .btn {
   gap: 6px;
   padding: 0 8px;
-  font-size: 15px;
+  font-size: 16px;
   white-space: nowrap;
 }
 
@@ -742,7 +769,7 @@ input {
   background: var(--c-lime);
   color: var(--c-outline);
   box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 20px;
   text-align: center;
   text-shadow: none;
@@ -778,8 +805,8 @@ input {
   padding: 2px 8px 2px 2px;
   border: 6px solid transparent;
   border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
-  font-size: 17px;
-  line-height: 1.2;
+  font-size: 16px;
+  line-height: 20px;
   color: var(--c-lime);
 }
 
@@ -800,7 +827,8 @@ input {
 
 .shop-head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
   color: var(--c-gold);
 }
 
@@ -848,11 +876,11 @@ input {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .up-kind {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -896,7 +924,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--c-lime);
   text-align: right;
 }
@@ -909,8 +937,8 @@ input {
 .up-blurb,
 .up-next {
   margin: 4px 0 0;
-  font-size: 15px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 .up-next {
@@ -926,13 +954,13 @@ input {
 }
 
 .up-next .chip {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .panel.prenight h3 {
   margin: 6px 0 0;
-  font-size: 14px;
-  letter-spacing: 0.12em;
+  font-size: 16px;
+  letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--c-cyan);
 }
@@ -941,7 +969,7 @@ input {
    the ceiling of the scene, under the HUD, so the moment panel keeps its size. */
 .tonight {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -954,7 +982,7 @@ input {
   padding: 2px 8px 4px;
   background: var(--c-ink);
   border-bottom: var(--px) solid var(--c-wall-mid);
-  line-height: 1.2;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -964,8 +992,8 @@ input {
   padding: 4px 8px;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
-  font-size: 15px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 .booking-note.late {
@@ -993,7 +1021,7 @@ input {
   min-height: var(--tap);
   padding: 0;
   justify-content: center;
-  line-height: 1;
+  line-height: 16px;
 }
 
 .btn.sound-toggle .px-icon {
@@ -1029,13 +1057,14 @@ input {
 
 .howto-card h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
+  line-height: 28px;
   color: var(--c-gold);
 }
 
 .howto-card p {
   margin: 0;
-  line-height: 1.4;
+  line-height: 22px;
 }
 
 .howto-card p .px-icon {
@@ -1098,7 +1127,7 @@ input {
 }
 
 .pass-kicker {
-  font-size: 12px;
+  font-size: 16px;
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--c-pink-light);
@@ -1106,20 +1135,20 @@ input {
 
 .pass-title {
   margin: 2px 0;
-  font-size: 30px;
-  line-height: 1;
+  font-size: 32px;
+  line-height: 32px;
   text-transform: uppercase;
   color: var(--c-gold);
   text-shadow: 2px 2px 0 var(--c-pink-dark);
 }
 
 .pass-club {
-  font-size: 18px;
+  font-size: 16px;
   color: var(--c-white);
 }
 
 .pass-rank {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--c-amber);
 }
 
@@ -1145,13 +1174,13 @@ input {
 }
 
 .pass-host {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--c-grey);
 }
 
 .pass-status {
   min-height: 1.2em;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--c-lime);
   overflow-wrap: anywhere;
 }
@@ -1224,7 +1253,8 @@ input {
 }
 
 .board-rank {
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
   text-align: center;
   color: var(--c-pink-light);
 }
@@ -1242,7 +1272,7 @@ input {
 }
 
 .board-name small {
-  font-size: 12px;
+  font-size: 16px;
   color: var(--c-grey);
 }
 
@@ -1251,7 +1281,7 @@ input {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .board-heat .chip {
@@ -1276,7 +1306,7 @@ input {
   background: transparent;
   color: var(--c-muted);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   cursor: pointer;
 }
 
@@ -1302,7 +1332,7 @@ input {
 /* Tester tools: only shown with ?tester=1. Dashed and amber so they never look like part of the game. */
 .btn.tester-btn {
   min-height: var(--tap);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   background: transparent;
   color: var(--c-amber);
@@ -1319,7 +1349,7 @@ input {
 }
 
 .tester-note {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -1327,7 +1357,7 @@ input {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -1339,7 +1369,7 @@ input {
   background: var(--c-ink);
   color: var(--c-text);
   font: inherit;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .tester-quick {
@@ -1374,7 +1404,7 @@ input {
 }
 
 .street-tag {
-  font-size: 12px;
+  font-size: 16px;
   text-align: center;
   color: var(--c-grey);
 }
@@ -1396,7 +1426,7 @@ input {
 
 .street-code {
   color: var(--c-gold);
-  letter-spacing: 1px;
+  letter-spacing: 2px;
 }
 
 .visit-panel {

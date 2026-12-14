@@ -17,7 +17,7 @@ The following are **not** covered by that licence. They are copyright Daragh Kan
 
 ## Third-party font
 
-The pixel font, Pixelify Sans (`public/fonts/PixelifySans.woff2`), is not ours. It is Copyright 2021 The Pixelify Sans Project Authors and licensed under the [SIL Open Font License 1.1](public/fonts/PixelifySans-OFL.txt). It is free to use, change and share under that licence.
+The pixel font, Fusion Pixel 8px (`public/fonts/FusionPixel8.woff2`, a subset of the original), is not ours. It is Copyright 2022 TakWolf and licensed under the [SIL Open Font License 1.1](public/fonts/FusionPixel-OFL.txt). It is free to use, change and share under that licence.
 
 ## What you may do
 
