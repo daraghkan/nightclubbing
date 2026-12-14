@@ -1,3 +1,75 @@
-# Nightclub Game
+<img src="public/icons/icon-192.png" alt="" width="72" height="72" align="right" />
 
-An ongoing multiplayer nightclub game for mobile browsers that also works solo.
+# Nightclubbing
+
+Run a nightclub, one night at a time. A pixel-art game for your phone's browser.
+
+Your club opens at 10 pm and closes at 3 am. Ten moments come up during the night: a VIP at the door, a late DJ, a fight on the floor, the police walking through. Each one has two or three choices that change your cash, credibility, crowd and risk. Between nights, spend what you earned on upgrades, and watch them appear in the club.
+
+<p>
+  <img src="docs/screenshots/scene-upgraded-390x844.png" alt="A packed, fully upgraded club with lasers, a VIP lounge and a choice at the bottom" width="240" />
+  <img src="docs/screenshots/upgrades-390x844.png" alt="The upgrade shop, with the club at the top and upgrades grouped by type" width="240" />
+  <img src="docs/screenshots/howto-1-390x844.png" alt="The first how-to-play card over the start screen" width="240" />
+</p>
+
+## How to play
+
+1. **Name your club and open for the night.**
+2. **Pick a choice for each moment.** Choices marked 🎲 are a gamble; the number is your chance of it paying off.
+3. **Watch the four numbers** in the bar at the top:
+   - 💵 **Cash** pays for everything, and the bar earns more the fuller the room.
+   - ⭐ **Credibility** brings bigger crowds and brighter lights. It carries over between nights.
+   - 👥 **Crowd** fills the bar, but going over capacity raises risk.
+   - 🚨 **Risk**: if it reaches 100, the police close you down for the night and you lose credibility.
+4. **Upgrade the club between nights.** Each upgrade has three levels and shows up in the scene:
+
+| Upgrade | What it does |
+| :--- | :--- |
+| 🔊 Sound system | More guests arrive each moment, and a little credibility each night. Without a bigger floor, a big crowd means more risk. |
+| 💡 Lighting | Credibility every night. Extra beams, an LED truss, then lasers. |
+| 🪩 Dance floor | Higher capacity and a few more guests. LED edge, podiums, then a full rebuild. |
+| 🍺 Bar | Every guest spends more. Beer taps, a second bartender, then a backlit back bar. |
+| 🥂 VIP area | Cash every moment, but VIPs bring a little risk. Rope, a VIP sign, then a gold lounge. |
+| 🦺 Door staff | Lower risk. A second bouncer, a door host, then an ID scanner and cameras. |
+
+Costs and effects are in `src/data/upgrades.ts`. Progress is saved in your browser.
+
+**Add it to your home screen** to play it like an app: in Safari, tap Share, then Add to Home Screen; in Chrome on Android, tap the menu, then Install app.
+
+## Run it yourself
+
+You need Node 22.18 or later and [pnpm](https://pnpm.io/).
+
+```sh
+pnpm install
+pnpm dev                     # dev server on port 5173, open to your local network
+pnpm build                   # type check, then build into dist/
+pnpm preview                 # serve the build on port 4173
+pnpm icons                   # redraw the app icons into public/icons/
+```
+
+Game data lives in two files:
+
+- `src/data/moments.ts`: the moments, their choices and effects, and the `TUNING` block.
+- `src/data/upgrades.ts`: the upgrades, their costs, effects and prerequisites.
+
+Test links open a night straight away, for checking the scene. They only work under `pnpm dev`:
+
+- `?scene=quiet`, `?scene=packed`, `?scene=heat` or `?scene=raid` set the starting numbers.
+- `?moment=<id>` makes that moment the first one, for example `?moment=fight`.
+- `?upgrades=max` gives the club every upgrade at the top level.
+
+Test links still save progress, so use a private window.
+
+### The club scene
+
+The club is drawn on a 180 x 260 canvas and scaled by whole device pixels, so it stays sharp. On short screens the ceiling is cut off first. The palette, sprites and layout are in `src/scene/sprites.ts`; drawing and animation are in `src/scene/clubScene.ts`.
+
+## Licence
+
+- **Code:** [GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only). If you run a changed version for other people over a network, you must share your source code with them.
+- **Name, logo and art: all rights reserved.** The name "Nightclubbing", the icons and the pixel art are not covered by the AGPL. The art is drawn in code, so `src/scene/sprites.ts`, `src/scene/clubScene.ts` and `scripts/make-icons.ts` are artwork, marked as such at the top of each file. See [TRADEMARKS.md](TRADEMARKS.md) for what you can and cannot do with them.
+
+## Contributing
+
+Contributions are welcome. Before your first pull request is merged, you sign a short [contributor licence agreement](CLA.md) by posting a comment; a bot walks you through it. It lets the project owner use your contribution in commercial versions of the game as well as under the AGPL. See [CONTRIBUTING.md](CONTRIBUTING.md).

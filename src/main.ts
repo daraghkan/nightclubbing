@@ -1,0 +1,487 @@
+import './style.css';
+import { MOMENTS, TUNING } from './data/moments';
+import type { Choice, Effect, Moment } from './data/moments';
+import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
+import type { Upgrade, UpgradeLevels } from './data/upgrades';
+import { advance, choose, clockLabel, highlights, isOver, nightProgress, startNight } from './game';
+import type { Night, Resolution, Stats } from './game';
+import { createClubScene, reactionFor } from './scene/clubScene';
+import type { SceneState } from './scene/clubScene';
+import { loadProgress, resetProgress, saveProgress } from './storage';
+import type { Progress } from './storage';
+
+type Screen =
+  | { kind: 'start' }
+  | { kind: 'moment'; night: Night }
+  | { kind: 'result'; night: Night; resolution: Resolution }
+  | { kind: 'summary'; night: Night; earned: number; credibilityGained: number }
+  | { kind: 'upgrades'; from: 'start' | 'summary' };
+
+const root = document.querySelector<HTMLDivElement>('#app');
+if (!root) throw new Error('Missing #app root element');
+const app: HTMLDivElement = root;
+
+let progress: Progress = loadProgress();
+let screen: Screen = { kind: 'start' };
+// The how-to-play card on show, or null when the overlay is closed.
+let howTo: number | null = progress.seenHowTo ? null : 0;
+let lastSummary: Screen | null = null;
+const scene = createClubScene();
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+
+const money = (value: number): string => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-AU')}`;
+const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
+
+const deltaChips = (effect: Effect): string => {
+  const chips: string[] = [];
+  if (effect.cash) chips.push(`<span class="chip ${effect.cash > 0 ? 'up' : 'down'}">💵 ${signed(effect.cash)}</span>`);
+  if (effect.credibility)
+    chips.push(`<span class="chip ${effect.credibility > 0 ? 'up' : 'down'}">⭐ ${signed(effect.credibility)}</span>`);
+  if (effect.crowd) chips.push(`<span class="chip ${effect.crowd > 0 ? 'up' : 'down'}">👥 ${signed(effect.crowd)}</span>`);
+  if (effect.risk) chips.push(`<span class="chip ${effect.risk > 0 ? 'down' : 'up'}">🚨 ${signed(effect.risk)}</span>`);
+  return chips.length > 0 ? chips.join('') : '<span class="chip">No change</span>';
+};
+
+// Slim HUD laid over the top of the club scene.
+const hud = (night: Night): string => {
+  const { cash, credibility, crowd, risk } = night.stats;
+  const riskClass = risk >= 70 ? 'hot' : risk >= 40 ? 'warm' : '';
+  const moment = Math.min(night.index + 1, TUNING.momentsPerNight);
+  return `
+    <header class="hud" aria-label="Moment ${moment} of ${TUNING.momentsPerNight}">
+      <span class="clock-time">${clockLabel(night.index)}</span>
+      <span class="stat" aria-label="Cash">💵<b>${money(cash)}</b></span>
+      <span class="stat" aria-label="Credibility">⭐<b>${credibility}</b></span>
+      <span class="stat" aria-label="Crowd">👥<b>${crowd}<small>/${night.club.capacity}</small></b></span>
+      <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">🚨<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
+      <span class="clock-bar" aria-hidden="true"><span style="width:${nightProgress(night.index) * 100}%"></span></span>
+    </header>`;
+};
+
+const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
+  `<div class="scene-slot" data-fit="${fit}">${overlay}</div>`;
+
+const choiceHint = (choice: Choice): string =>
+  'gamble' in choice
+    ? `<span class="hint" aria-label="${Math.round(choice.gamble.chance * 100)}% chance">🎲 ${Math.round(choice.gamble.chance * 100)}%</span>`
+    : '';
+
+const affordable = (): number =>
+  UPGRADES.filter((u) => {
+    const next = nextLevel(u, progress.upgrades);
+    return next !== null && next.cost <= progress.cash && missingPrerequisites(u, progress.upgrades).length === 0;
+  }).length;
+
+const affordableBadge = (): string => {
+  const count = affordable();
+  return count > 0 ? ` <span class="count" aria-label="${count} you can buy">${count}</span>` : '';
+};
+
+const pips = (upgrade: Upgrade, levels: UpgradeLevels): string => {
+  const level = levelOf(levels, upgrade.id);
+  return `<span class="pips" aria-label="Level ${level} of ${upgrade.levels.length}">${upgrade.levels
+    .map((_, i) => `<i class="${i < level ? 'on' : ''}"></i>`)
+    .join('')}</span>`;
+};
+
+const upgradeCard = (upgrade: Upgrade): string => {
+  const levels = progress.upgrades;
+  const level = levelOf(levels, upgrade.id);
+  const current = upgrade.levels[level - 1];
+  const next = nextLevel(upgrade, levels);
+  const missing = missingPrerequisites(upgrade, levels);
+  const needs = missing
+    .map((p) => `${upgradeById(p.id)?.title ?? p.id} level ${p.level}`)
+    .join(', ');
+  const action =
+    next === null
+      ? '<span class="maxed">Maxed out</span>'
+      : missing.length > 0
+        ? `<span class="locked">Needs ${escapeHtml(needs)}</span>`
+        : `<button class="btn buy" data-action="buy" data-id="${upgrade.id}" ${next.cost > progress.cash ? 'disabled' : ''}>${money(next.cost)}</button>`;
+  return `
+    <li class="upgrade">
+      <div class="up-head">
+        <span class="up-emoji">${upgrade.emoji}</span>
+        <div class="up-title"><b>${escapeHtml(upgrade.title)}</b>${pips(upgrade, levels)}</div>
+        ${action}
+      </div>
+      <p class="up-blurb">${current ? `Now: ${escapeHtml(current.name)}. ` : ''}${escapeHtml(upgrade.blurb)}</p>
+      ${
+        next
+          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${effectLines(next.effect)
+              .map((line) => `<span class="chip">${line}</span>`)
+              .join('')}</p>`
+          : ''
+      }
+    </li>`;
+};
+
+const renderUpgrades = (): string => `
+  ${stage(`<div class="shop-cash">💵 <b>${money(progress.cash)}</b></div>`, 'contain')}
+  <main class="panel upgrades">
+    <div class="shop-head">
+      <h2>Upgrade the club</h2>
+      <button class="btn ghost small done" data-action="done">Done</button>
+    </div>
+    ${CATEGORIES.map((c) => {
+      const items = UPGRADES.filter((u) => u.category === c.id);
+      return items.length > 0 ? `<h3>${c.title}</h3><ul class="upgrade-list">${items.map(upgradeCard).join('')}</ul>` : '';
+    }).join('')}
+  </main>`;
+
+const HOW_TO: readonly { emoji: string; title: string; body: string }[] = [
+  {
+    emoji: '🌙',
+    title: 'One night, ten moments',
+    body: 'Your club opens at 10 pm and closes at 3 am. Each moment brings a choice: tap one and see what happens. Choices marked 🎲 are a gamble, and the number is your chance.',
+  },
+  {
+    emoji: '📊',
+    title: 'Watch the numbers',
+    body: '💵 Cash pays for everything. ⭐ Credibility brings bigger crowds. 👥 A full room fills the bar, but going over capacity raises risk. 🚨 If risk reaches 100, the police close you down.',
+  },
+  {
+    emoji: '🛠️',
+    title: 'Build your club',
+    body: 'Cash and credibility carry over to the next night. Between nights, spend cash on upgrades: each one changes the numbers and shows up in your club.',
+  },
+];
+
+const renderHowTo = (index: number): string => {
+  const card = HOW_TO[index];
+  if (!card) return '';
+  const last = index === HOW_TO.length - 1;
+  return `
+    <div class="howto" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+      <div class="howto-card">
+        <button class="howto-skip" data-action="howto-close">Skip</button>
+        <div class="howto-emoji">${card.emoji}</div>
+        <h2 id="howto-title">${card.title}</h2>
+        <p>${card.body}</p>
+        <div class="howto-dots" aria-hidden="true">${HOW_TO.map((_, i) => `<i class="${i === index ? 'on' : ''}"></i>`).join('')}</div>
+        <button class="btn primary" data-action="${last ? 'howto-close' : 'howto-next'}">${last ? "Let's go" : 'Next'}</button>
+      </div>
+    </div>`;
+};
+
+const renderStart = (): string => `
+  ${stage(`
+    <div class="sign">
+      <div class="sign-small">Tonight at</div>
+      <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
+      <div class="sign-tag">Open 10 pm – 3 am</div>
+    </div>`)}
+  <main class="panel start">
+    <div class="ledger">
+      <div><span>💵 Cash</span><b>${money(progress.cash)}</b></div>
+      <div><span>⭐ Credibility</span><b>${progress.credibility}</b></div>
+      <div><span>🌙 Nights run</span><b>${progress.nightsPlayed}</b></div>
+      ${progress.nightsPlayed > 0 ? `<div><span>🏆 Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
+    </div>
+    <button class="btn primary" data-action="open">Open for the night</button>
+    <div class="row">
+      <button class="btn secondary" data-action="upgrades">🛠️ Upgrade the club${affordableBadge()}</button>
+      <button class="btn secondary" data-action="howto">❓ How to play</button>
+    </div>
+    ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
+  </main>`;
+
+const renderMoment = (night: Night): string => {
+  const moment = night.current;
+  if (!moment) return '';
+  return `
+    ${stage(hud(night))}
+    <main class="panel moment">
+      <div class="story">
+        <h2><span class="title-emoji">${moment.emoji}</span> ${escapeHtml(moment.title)}</h2>
+        <p>${escapeHtml(moment.text)}</p>
+      </div>
+      <div class="choices">
+        ${moment.choices
+          .map(
+            (c, i) =>
+              `<button class="btn choice" data-action="choose" data-index="${i}"><span>${escapeHtml(c.label)}</span>${choiceHint(c)}</button>`,
+          )
+          .join('')}
+      </div>
+    </main>`;
+};
+
+const renderResult = (night: Night, resolution: Resolution): string => {
+  const { entry, takings } = resolution;
+  const badge =
+    entry.gamble === 'win'
+      ? '<span class="badge win">🎲 Paid off</span>'
+      : entry.gamble === 'lose'
+        ? '<span class="badge lose">🎲 Backfired</span>'
+        : '';
+  const shut = night.shutDown
+    ? `<div class="shutdown">🚓 Police closed you down. ⭐ −${TUNING.shutdownCredibilityPenalty}</div>`
+    : '';
+  const last = night.shutDown || night.index + 1 >= TUNING.momentsPerNight;
+  return `
+    ${stage(hud(night))}
+    <main class="panel result">
+      <div class="story">
+        <div class="picked">${entry.emoji} ${escapeHtml(entry.choiceLabel)}</div>
+        <p>${escapeHtml(entry.text)}</p>
+        <div class="chips">${badge}${deltaChips(entry.effect)}<span class="takings">🍸 Bar <b>${money(takings)}</b></span></div>
+      </div>
+      ${shut}
+      <button class="btn primary" data-action="next">${last ? 'Close up' : 'Keep going'}</button>
+    </main>`;
+};
+
+const renderSummary = (night: Night, earned: number, credibilityGained: number): string => {
+  const hl = highlights(night);
+  return `
+    ${stage(`
+      <div class="sign">
+        <div class="sign-small">${night.shutDown ? 'Closed early' : 'Lights on, 3 am'}</div>
+        <div class="sign-title">${escapeHtml(progress.clubName)}</div>
+        <div class="sign-tag">Night ${progress.nightsPlayed}</div>
+      </div>`)}
+    <main class="panel summary">
+      <div class="ledger">
+        <div><span>💵 Cash earned</span><b class="${earned >= 0 ? 'up' : 'down'}">${earned >= 0 ? '+' : ''}${money(earned)}</b></div>
+        <div><span>⭐ Credibility</span><b class="${credibilityGained >= 0 ? 'up' : 'down'}">${signed(credibilityGained)}</b></div>
+        <div><span>👥 Crowd peak</span><b>${night.crowdPeak}</b></div>
+        <div><span>🍸 Bar takings</span><b>${money(night.takings)}</b></div>
+      </div>
+      ${
+        hl.length > 0
+          ? `<h3>Highlights</h3><ul class="highlights">${hl
+              .map(
+                (e) =>
+                  `<li><span class="hl-emoji">${e.emoji}</span><div><b>${escapeHtml(e.momentTitle)}</b><p>${escapeHtml(e.text)}</p></div></li>`,
+              )
+              .join('')}</ul>`
+          : ''
+      }
+      ${night.upgradeCredibility > 0 ? `<div class="totals">Your upgrades added ⭐ ${night.upgradeCredibility} at closing.</div>` : ''}
+      <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
+      <button class="btn primary" data-action="again">Play another night</button>
+      <button class="btn secondary" data-action="upgrades">🛠️ Upgrade the club${affordableBadge()}</button>
+      <button class="btn ghost small" data-action="home">Back to the street</button>
+    </main>`;
+};
+
+const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
+  upgrades: progress.upgrades,
+  crowd: night.stats.crowd,
+  capacity: night.club.capacity,
+  credibility: night.stats.credibility,
+  risk: night.stats.risk,
+  shutDown: night.shutDown,
+  reaction,
+  phase,
+  motion: 'live',
+});
+
+const sceneFor = (current: Screen): SceneState => {
+  switch (current.kind) {
+    case 'start':
+    case 'upgrades':
+      return {
+        upgrades: progress.upgrades,
+        crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
+        capacity: clubNumbers(progress.upgrades).capacity,
+        credibility: progress.credibility,
+        risk: 0,
+        shutDown: false,
+        reaction: null,
+        phase: 'open',
+        motion: 'live',
+      };
+    case 'moment':
+      return nightScene(current.night, reactionFor(current.night.current?.id), 'open');
+    case 'result':
+      return nightScene(current.night, null, 'open');
+    case 'summary':
+      return nightScene(current.night, null, 'closed');
+  }
+};
+
+const screenHtml = (current: Screen): string => {
+  switch (current.kind) {
+    case 'start':
+      return renderStart();
+    case 'moment':
+      return renderMoment(current.night);
+    case 'result':
+      return renderResult(current.night, current.resolution);
+    case 'summary':
+      return renderSummary(current.night, current.earned, current.credibilityGained);
+    case 'upgrades':
+      return renderUpgrades();
+  }
+};
+
+const render = (): void => {
+  app.className = `screen-${screen.kind}`;
+  app.innerHTML = screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo));
+  scene.update(sceneFor(screen));
+  const slot = app.querySelector<HTMLElement>('.scene-slot');
+  if (slot) scene.mount(slot);
+};
+
+const finishNight = (night: Night): void => {
+  const earned = night.stats.cash - night.startCash;
+  const credibilityGained = night.stats.credibility - night.startCredibility;
+  progress = {
+    ...progress,
+    cash: night.stats.cash,
+    credibility: night.stats.credibility,
+    nightsPlayed: progress.nightsPlayed + 1,
+    bestNight: Math.max(progress.bestNight, earned),
+  };
+  saveProgress(progress);
+  screen = { kind: 'summary', night, earned, credibilityGained };
+  lastSummary = screen;
+};
+
+const buy = (id: string): void => {
+  const upgrade = upgradeById(id);
+  if (!upgrade) return;
+  const next = nextLevel(upgrade, progress.upgrades);
+  if (!next || next.cost > progress.cash || missingPrerequisites(upgrade, progress.upgrades).length > 0) return;
+  progress = {
+    ...progress,
+    cash: progress.cash - next.cost,
+    upgrades: { ...progress.upgrades, [id]: levelOf(progress.upgrades, id) + 1 },
+  };
+  saveProgress(progress);
+};
+
+const closeHowTo = (): void => {
+  howTo = null;
+  if (!progress.seenHowTo) {
+    progress = { ...progress, seenHowTo: true };
+    saveProgress(progress);
+  }
+};
+
+// Test links for checking the scene, in development builds only. ?scene=quiet|packed|heat|raid opens a
+// night straight away with these stats; ?moment=<id> from src/data/moments.ts makes that the first
+// moment. Both work together.
+interface TestLink {
+  preset: Partial<Stats> | undefined;
+  moment: Moment | undefined;
+  maxUpgrades: boolean;
+}
+
+const readTestLink = (): TestLink | null => {
+  const presets: Readonly<Record<string, Partial<Stats>>> = {
+    quiet: { crowd: 22, credibility: 5, risk: 10 },
+    packed: { crowd: 205, credibility: 85, risk: 35 },
+    heat: { crowd: 130, credibility: 45, risk: 88 },
+    raid: { crowd: 150, credibility: 60, risk: 99 },
+  };
+  const params = new URLSearchParams(window.location.search);
+  const preset = presets[params.get('scene') ?? ''];
+  const moment = MOMENTS.find((m) => m.id === params.get('moment'));
+  const maxUpgrades = params.get('upgrades') === 'max';
+  return preset !== undefined || moment !== undefined || maxUpgrades ? { preset, moment, maxUpgrades } : null;
+};
+
+const testLink: TestLink | null = import.meta.env.DEV ? readTestLink() : null;
+
+const openNight = (): void => {
+  const night = startNight(progress.cash, progress.credibility, clubNumbers(progress.upgrades));
+  if (testLink?.preset) night.stats = { ...night.stats, ...testLink.preset };
+  const firstMoment = testLink?.moment;
+  if (firstMoment) {
+    if (night.current) night.used.delete(night.current.id);
+    night.current = firstMoment;
+    night.used.add(firstMoment.id);
+  }
+  screen = { kind: 'moment', night };
+};
+
+const handle = (action: string, target: HTMLElement): void => {
+  switch (action) {
+    case 'open':
+    case 'again':
+      openNight();
+      break;
+    case 'home':
+      screen = { kind: 'start' };
+      break;
+    case 'reset':
+      progress = resetProgress(progress.seenHowTo);
+      lastSummary = null;
+      break;
+    case 'upgrades':
+      screen = { kind: 'upgrades', from: screen.kind === 'summary' ? 'summary' : 'start' };
+      break;
+    case 'done':
+      screen = screen.kind === 'upgrades' && screen.from === 'summary' && lastSummary ? lastSummary : { kind: 'start' };
+      break;
+    case 'buy': {
+      const id = target.dataset.id;
+      if (screen.kind !== 'upgrades' || id === undefined) return;
+      buy(id);
+      // Keep the list where it was, so buying does not jump to the top.
+      const list = app.querySelector<HTMLElement>('.panel.upgrades');
+      const scroll = list?.scrollTop ?? 0;
+      render();
+      const after = app.querySelector<HTMLElement>('.panel.upgrades');
+      if (after) after.scrollTop = scroll;
+      return;
+    }
+    case 'howto':
+      howTo = 0;
+      break;
+    case 'howto-next':
+      howTo = howTo === null ? null : howTo + 1;
+      break;
+    case 'howto-close':
+      closeHowTo();
+      break;
+    case 'choose': {
+      if (screen.kind !== 'moment') return;
+      const index = Number(target.dataset.index);
+      const resolution = choose(screen.night, index);
+      if (!resolution) return;
+      screen = { kind: 'result', night: screen.night, resolution };
+      break;
+    }
+    case 'next': {
+      if (screen.kind !== 'result') return;
+      const night = screen.night;
+      advance(night);
+      if (isOver(night)) finishNight(night);
+      else screen = { kind: 'moment', night };
+      break;
+    }
+    default:
+      return;
+  }
+  render();
+  window.scrollTo({ top: 0 });
+};
+
+app.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
+  const action = target?.dataset.action;
+  if (target && action) handle(action, target);
+});
+
+app.addEventListener('change', (event) => {
+  const target = event.target as HTMLElement | null;
+  if (target instanceof HTMLInputElement && target.id === 'club-name') {
+    const name = target.value.trim();
+    progress = { ...progress, clubName: name.length > 0 ? name : progress.clubName };
+    saveProgress(progress);
+  }
+});
+
+if (testLink?.maxUpgrades) {
+  progress = { ...progress, upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, u.levels.length])), seenHowTo: true };
+  howTo = null;
+}
+if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight();
+render();

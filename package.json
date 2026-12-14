@@ -1,0 +1,28 @@
+{
+  "name": "nightclubbing",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Run a nightclub one night at a time. A pixel-art game for mobile browsers.",
+  "license": "AGPL-3.0-only",
+  "author": "Daragh Kan",
+  "homepage": "https://github.com/daraghkan/nightclubbing",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daraghkan/nightclubbing.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
+    "icons": "node scripts/make-icons.ts"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
