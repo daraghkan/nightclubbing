@@ -114,6 +114,14 @@ const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 const money = (value: number): string => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-AU')}`;
+// The night HUD has one line at 360 px, so cash from $10,000 shows as $12.3k, $245k or $1.23m there.
+const shortMoney = (value: number): string => {
+  const size = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+  if (size < 10_000) return money(value);
+  if (size < 1_000_000) return `${sign}$${(size / 1000).toFixed(size < 100_000 ? 1 : 0)}k`;
+  return `${sign}$${(size / 1_000_000).toFixed(2)}m`;
+};
 const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
 
 const deltaChips = (effect: Effect): string => {
@@ -144,7 +152,7 @@ const hud = (night: Night): string => {
   return `
     <header class="hud" aria-label="Moment ${moment} of ${moments}">
       <span class="clock-time">${clockLabel(night.index, night.club)}</span>
-      <span class="stat" aria-label="Cash">${icon('cash')}<b>${money(cash)}</b></span>
+      <span class="stat" aria-label="Cash ${money(cash)}">${icon('cash')}<b>${shortMoney(cash)}</b></span>
       <span class="stat" aria-label="Credibility">${icon('credibility')}<b>${credibility}</b></span>
       <span class="stat" aria-label="Crowd">${icon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
       <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">${icon('risk')}<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
