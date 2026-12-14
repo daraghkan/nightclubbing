@@ -4,9 +4,11 @@ import { DEFAULT_DOOR, isDoorPolicyId } from './data/doorPolicies';
 import type { DoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import type { StyleId } from './data/styles';
-import { cleanLevels } from './data/upgrades';
+import { cleanLevels, clubNumbers } from './data/upgrades';
 import type { UpgradeLevels } from './data/upgrades';
 import type { RpgState } from './rpg';
+import { RENT, defaultRoster, parseRoster } from './staff';
+import type { Roster } from './staff';
 import { classSpec, parseSpec } from './looks';
 import type { LookSpec } from './looks';
 
@@ -34,6 +36,16 @@ export interface Progress {
   ownerLook: LookSpec | null;
   // One look per crew member, in the same order as rpg.crew.
   crewLooks: readonly LookSpec[];
+  // Who works tonight, and the money side of running the club (src/staff.ts).
+  roster: Roster;
+  // Rent is paid at closing on this night (counted like nightsPlayed).
+  rentDueNight: number;
+  // Rent and wages the club could not pay yet, late fees included.
+  owed: number;
+  // Rent days in a row that ended with money still owed.
+  missedRents: number;
+  // Last night's crowd peak, for the roster advice. 0 before the first night.
+  lastCrowdPeak: number;
 }
 
 // Three save slots, each under its own key, plus the slot in play.
@@ -63,7 +75,15 @@ export const defaultProgress = (): Progress => ({
   ownerName: '',
   ownerLook: null,
   crewLooks: [],
+  roster: defaultRoster(clubNumbers({}).capacity),
+  rentDueNight: RENT.cycle,
+  owed: 0,
+  missedRents: 0,
+  lastCrowdPeak: 0,
 });
+
+const wholeNumber = (value: unknown, otherwise: number): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : otherwise;
 
 const parseGigs = (value: unknown): Record<string, number> => {
   if (typeof value !== 'object' || value === null) return {};
@@ -127,6 +147,15 @@ const parseProgress = (value: unknown): Progress | null => {
     ownerName: typeof v.ownerName === 'string' ? v.ownerName.slice(0, 20) : '',
     ownerLook: rpg && v.ownerLook !== null && v.ownerLook !== undefined ? parseSpec(v.ownerLook, classSpec(rpg.ownerClass)) : null,
     crewLooks: rpg ? rpg.crew.map((id, i) => parseSpec(savedCrew[i], classSpec(id))) : [],
+    // Older saves get a roster sized to their club, and a full week before the first rent.
+    roster: parseRoster(v.roster, clubNumbers(upgrades).capacity),
+    rentDueNight:
+      typeof v.rentDueNight === 'number' && Number.isInteger(v.rentDueNight) && v.rentDueNight > v.nightsPlayed
+        ? v.rentDueNight
+        : v.nightsPlayed + RENT.cycle,
+    owed: wholeNumber(v.owed, 0),
+    missedRents: wholeNumber(v.missedRents, 0),
+    lastCrowdPeak: wholeNumber(v.lastCrowdPeak, 0),
   };
 };
 

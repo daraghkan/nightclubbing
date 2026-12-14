@@ -9,9 +9,13 @@ export type Stat = 'cash' | 'credibility' | 'crowd' | 'risk';
 
 export type Effect = Partial<Record<Stat, number>>;
 
+export type StaffRole = 'bar' | 'security';
+
 export interface Outcome {
   text: string;
   effect: Effect;
+  // Bar staff or guards gained or lost for the rest of the night.
+  staff?: Partial<Record<StaffRole, number>>;
 }
 
 export interface Gamble {
@@ -28,7 +32,13 @@ export interface StatCheck {
   min: number;
 }
 
-export type Choice = ({ label: string; outcome: Outcome } | { label: string; gamble: Gamble }) & { check?: StatCheck };
+// A choice only open with this many staff of a role on tonight's roster (src/staff.ts).
+export interface StaffNeed {
+  role: StaffRole;
+  min: number;
+}
+
+export type Choice = ({ label: string; outcome: Outcome } | { label: string; gamble: Gamble }) & { check?: StatCheck; needs?: StaffNeed };
 
 export interface Requirement {
   minCrowd?: number;
@@ -195,6 +205,7 @@ export const MOMENTS: Moment[] = [
     choices: [
       {
         label: 'Security throws them out',
+        needs: { role: 'security', min: 1 },
         outcome: { text: 'Swift and clean. The floor cheers.', effect: { risk: -10, crowd: -4 } },
       },
       {
@@ -759,6 +770,62 @@ export const MOMENTS: Moment[] = [
       {
         label: 'Stay mysterious',
         outcome: { text: 'Scarcity works. The right people turn up.', effect: { credibility: 5, crowd: 6 } },
+      },
+    ],
+  },
+
+  // ---------- Staff moments: they come up once two or more bar staff are on the roster (src/staff.ts) ----------
+  {
+    id: 'sick-call',
+    icon: 'phone',
+    title: 'A bartender calls in sick',
+    text: 'Ten minutes before doors, one of tonight\'s bar staff texts: "So sorry, can\'t make it."',
+    phases: ['early'],
+    locked: true,
+    choices: [
+      {
+        label: 'Run the bar one short',
+        outcome: { text: 'The rest cover the gap. The queue at the bar gets longer.', effect: {}, staff: { bar: -1 } },
+      },
+      {
+        label: 'Call in a casual',
+        outcome: { text: 'A casual is there by eleven, on double time.', effect: { cash: -110 } },
+      },
+      {
+        label: 'Work the bar yourself',
+        gamble: {
+          chance: 0.6,
+          stat: 'hustle',
+          win: { text: 'You pour faster than anyone. The regulars love seeing the owner on the taps.', effect: { credibility: 3 } },
+          lose: { text: 'You are slow and keep getting pulled away. The bar runs one short anyway.', effect: { credibility: -1 }, staff: { bar: -1 } },
+        },
+      },
+    ],
+  },
+  {
+    id: 'pay-rise',
+    icon: 'bar',
+    title: 'The bar wants a raise',
+    text: 'Mid-shift, your longest-serving bartender says the team is underpaid and might walk.',
+    phases: ['mid'],
+    locked: true,
+    choices: [
+      {
+        label: 'Pay a bonus tonight',
+        outcome: { text: 'Cash in hand at close. The team picks up the pace.', effect: { cash: -120, credibility: 2, risk: -3 } },
+      },
+      {
+        label: 'Hear them out after close',
+        gamble: {
+          chance: 0.55,
+          stat: 'charm',
+          win: { text: 'They feel heard and stay. Nobody walks.', effect: { credibility: 1 } },
+          lose: { text: 'Not good enough. One of them takes off their apron and leaves.', effect: { credibility: -2 }, staff: { bar: -1 } },
+        },
+      },
+      {
+        label: 'Tell them there is the door',
+        outcome: { text: 'Two walk out on the spot, and the rest go quiet.', effect: { credibility: -4 }, staff: { bar: -2 } },
       },
     ],
   },

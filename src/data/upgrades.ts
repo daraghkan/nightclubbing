@@ -499,6 +499,8 @@ export interface ClubNumbers {
   closingHour: number;
   unlockedMoments: ReadonlySet<string>;
   blockedMoments: ReadonlySet<string>;
+  // Bar staff and security guards on shift (src/staff.ts). Null: no staffing rules, every guest is served.
+  staff: { bar: number; security: number } | null;
 }
 
 const activeEffects = (levels: UpgradeLevels): UpgradeEffect[] =>
@@ -529,6 +531,7 @@ export const clubNumbers = (levels: UpgradeLevels): ClubNumbers => {
     closingHour: TUNING.closingHour + total('extraHours'),
     unlockedMoments: new Set(effects.flatMap((e) => e.unlockMoments ?? [])),
     blockedMoments: new Set(effects.flatMap((e) => e.blockMoments ?? [])),
+    staff: null,
   };
 };
 

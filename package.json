@@ -22,7 +22,8 @@
     "icons": "node scripts/make-icons.ts",
     "simulate-djs": "node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts",
     "venues": "node scripts/fetch-venues.ts",
-    "simulate-classes": "node --import ./scripts/ts-resolve.ts scripts/simulate-classes.ts"
+    "simulate-classes": "node --import ./scripts/ts-resolve.ts scripts/simulate-classes.ts",
+    "simulate-economy": "node --import ./scripts/ts-resolve.ts scripts/simulate-economy.ts"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
