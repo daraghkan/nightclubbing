@@ -30,6 +30,10 @@ Rules in `functions/_lib/invites.ts`, granted on the server when a save is check
 
 Farming limits: rewards follow checked nights only (at most 2 plus 20 an hour per club); an account can be invited once, only while under 7 days old and before it has played; an inviter can bring at most 10 accounts a week and earns at most 5 rewards of each kind a week. The friend always gets their own reward.
 
+## Street and visits
+
+Rules in `functions/_lib/street.ts`. A tip gives the club $100 and +1 credibility (collected by its owner from a window on the street screen) and the visitor $50. A visitor is paid for at most 3 visits a day, a club takes at most 5 tips a day, and each visitor can tip each club once a day. Nothing a visitor does can take anything away from a club.
+
 ## Email sign-in: not switched on yet
 
 Sign-in by email link is built, but no email provider is set up, so the Send sign-in link button says it is not switched on yet. Sending goes through one small interface, `Mailer` in `functions/_lib/mail.ts`. To switch it on, the owner picks a provider (for example Resend, Postmark or Cloudflare Email Service), adds its API key as a secret in the Pages project, and a `Mailer` for that provider is added in `mailerFor`. The sender address needs a domain the provider can send from.
@@ -61,6 +65,11 @@ The local database lives in `.wrangler/` (ignored by git). Look inside it with `
 | `POST /api/invite/accept` | Records that a friend's link brought this account. Only a new account (under 7 days old, no night played, never invited) can accept; an inviter can bring at most 10 a week. |
 | `GET /api/rewards` | This account's invite rewards, with the friend's club name and which side of the invite it was on. |
 | `POST /api/rewards/claim` | Claims a reward once; the game adds it to the club in play. |
+| `GET /api/street` | Friends' clubs (from invites or added by code), then up to 6 of the hottest other clubs, each saying whether you tipped it today. |
+| `POST /api/friends` | Adds the account with this invite code as a friend, both ways. 20 a day, 100 friends at most. No rewards. |
+| `GET /api/visit/:club` | What a visitor sees: public name, tier, nights, heat and the club's look (add-ons, decor, owner and crew looks). Never the owner's name or cash. |
+| `POST /api/visit/:club/tip` | Leaves a tip, once a day per club (Melbourne day). |
+| `GET /api/gifts?club=<id>`, `POST /api/gifts` | Tips waiting for one of your clubs, and collecting them. |
 | `GET /api/board?club=<id>` | The 20 hottest clubs that have run a night and synced in the last 30 days, by server heat, with public names. With a club id, also that club's place among all of them. No account needed. |
 
 Requests that need the account send `Authorization: Bearer <accountId>.<secret>`. The server keeps only a SHA-256 hash of the secret and compares hashes in constant time.

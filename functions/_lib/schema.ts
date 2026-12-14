@@ -69,6 +69,33 @@ const MIGRATIONS: readonly (readonly string[])[] = [
       UNIQUE (account_id, kind, friend_id)
     )`,
   ],
+  // The shared street: friends, visits and the tips visitors leave.
+  [
+    `CREATE TABLE IF NOT EXISTS friends (
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      friend_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (account_id, friend_id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS visits (
+      visitor_id TEXT NOT NULL,
+      club_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      rewarded INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (visitor_id, club_id, day)
+    )`,
+    'CREATE INDEX IF NOT EXISTS visits_by_club ON visits (club_id, day)',
+    `CREATE TABLE IF NOT EXISTS gifts (
+      id TEXT PRIMARY KEY,
+      club_id TEXT NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+      cash INTEGER NOT NULL,
+      credibility INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      claimed_at INTEGER
+    )`,
+    'CREATE INDEX IF NOT EXISTS gifts_by_club ON gifts (club_id, claimed_at)',
+  ],
 ];
 
 let ready: Promise<void> | null = null;

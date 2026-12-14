@@ -34,6 +34,8 @@ import { board, playerHeat, playerRank, renderBoard } from './hottest';
 import { finishSignIn, handleAccount, renderAccountPanel, takeSignInToken } from './online/accountPanel';
 import { refreshBoard } from './online/board';
 import { captureInvite, checkRewards, claimReward, nextReward, renderReward, REWARDS, startInvites } from './online/invites';
+import { checkGifts, claimGifts, handleStreet, renderGifts, renderStreet, renderVisitPanel, waitingGifts } from './online/street';
+import type { VisitedClub } from './online/street';
 import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
@@ -58,6 +60,8 @@ type Screen =
   // Changing the decor from the upgrade screen.
   | { kind: 'decor'; choice: DecorId; from: 'start' | 'summary' }
   | { kind: 'rpg'; view: RpgView }
+  // Visiting another player's club from the street (src/online/street.ts).
+  | { kind: 'visit'; club: VisitedClub }
   // Title, save slots and character creation (src/creator/menus.ts).
   | MenuScreen;
 
@@ -382,6 +386,7 @@ const renderStart = (): string => `
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
     <button class="btn secondary" data-action="pass-open">${icon('ticket')}Invite a friend: free entry</button>
     <button class="btn secondary" data-action="board-open">${icon('trophy')}Hottest clubs${rankTag()}</button>
+    <button class="btn secondary" data-action="street-open">${icon('door')}Your street: visit friends</button>
     <div class="row">
       <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
       ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
@@ -551,6 +556,23 @@ const sceneFor = (current: Screen): SceneState => {
         phase: 'open',
         motion: 'live',
       };
+    case 'visit': {
+      const club = current.club.progress;
+      return {
+        upgrades: club.upgrades,
+        decor: club.decor,
+        player: ownerFigure(club),
+        crew: crewFigures(club),
+        crowd: Math.round(TUNING.startCrowdBase + club.credibility * TUNING.startCrowdPerCredibility),
+        capacity: clubNumbers(club.upgrades).capacity,
+        credibility: club.credibility,
+        risk: 0,
+        shutDown: false,
+        reaction: null,
+        phase: 'open',
+        motion: 'live',
+      };
+    }
     case 'moment':
       return nightScene(current.night, reactionFor(current.night.current?.id), 'open');
     case 'result':
@@ -588,6 +610,8 @@ const screenHtml = (current: Screen): string => {
       });
     case 'rpg':
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
+    case 'visit':
+      return `${stage('<div class="shop-cash"><span>Visiting</span></div>', 'contain')}${renderVisitPanel(current.club)}`;
     case 'title':
     case 'slots':
     case 'create':
@@ -615,6 +639,9 @@ const musicCueFor = (current: Screen): MusicCue => {
     case 'summary':
     case 'rpg':
       return { style: null, intensity: 0 };
+    // A visited club plays its own music, quietly.
+    case 'visit':
+      return { style: current.club.progress.lastStyle, intensity: 0.3 };
     // Music starts on the first tap on the title screen and plays through character creation.
     case 'title':
     case 'slots':
@@ -629,6 +656,12 @@ const rewardWindow = (): string => {
   return reward && screen.kind === 'start' && progress.rpg && howTo === null && passStatus === null && !boardOpen ? renderReward(reward) : '';
 };
 
+// Tips visitors left show on the street screen too, after any invite reward.
+const giftsWindow = (): string => {
+  const g = waitingGifts();
+  return g && screen.kind === 'start' && progress.rpg && howTo === null && passStatus === null && !boardOpen && !nextReward() ? renderGifts(g) : '';
+};
+
 const render = (): void => {
   unmountMenu();
   app.className = `screen-${screen.kind}`;
@@ -639,7 +672,9 @@ const render = (): void => {
     (boardOpen ? renderBoard(board(progress, previousHeat())) : '') +
     (testerOn && testerOpen ? renderTester() : '') +
     renderAccountPanel() +
-    rewardWindow();
+    rewardWindow() +
+    renderStreet() +
+    giftsWindow();
   if (passStatus !== null) mountPass(app);
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
@@ -762,6 +797,34 @@ const openNight = (booking: Tonight | null): void => {
 };
 
 const handle = (action: string, target: HTMLElement): void => {
+  if (action === 'gifts-claim') {
+    void claimGifts().then((g) => {
+      if (g && g.tips > 0) {
+        progress = { ...progress, cash: progress.cash + g.cash, credibility: Math.min(100, progress.credibility + g.credibility) };
+        saveProgress(progress);
+      }
+      render();
+    });
+    return;
+  }
+  if (action.startsWith('street-')) {
+    // The street and visits: the first render shows the change at once, the second once the server answers.
+    void handleStreet(action, target, app, screen.kind === 'visit' ? screen.club : null).then((outcome) => {
+      if (outcome.to === 'visit') screen = { kind: 'visit', club: outcome.club };
+      if (outcome.to === 'street') screen = { kind: 'start' };
+      if (outcome.to === 'cash') {
+        if (outcome.amount > 0) {
+          progress = { ...progress, cash: progress.cash + outcome.amount };
+          saveProgress(progress);
+        }
+        if (screen.kind === 'visit') screen = { kind: 'visit', club: outcome.club };
+      }
+      if (action === 'street-close') void checkGifts().then((waiting) => waiting && render());
+      render();
+    });
+    render();
+    return;
+  }
   if (action === 'reward-claim') {
     const id = target.dataset.reward ?? '';
     void claimReward(id).then((reward) => {
@@ -1135,7 +1198,7 @@ const showRewards = (): void => {
   });
 };
 onRewards(showRewards);
-window.setTimeout(() => void startInvites().then(showRewards), 3_500);
+window.setTimeout(() => void startInvites().then(showRewards).then(() => checkGifts()).then((waiting) => waiting && screen.kind === 'start' && render()), 3_500);
 // A sign-in link from an email opens the game with ?sign-in=<token>.
 const signInToken = takeSignInToken();
 if (signInToken !== null) {
