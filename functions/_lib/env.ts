@@ -1,0 +1,8 @@
+// Bindings and settings from the Cloudflare Pages project (Settings > Bindings and Variables).
+// DB is the D1 database. It is missing until the owner binds it, and every route then answers 503,
+// which the game treats the same as being offline. See docs/server-setup.md.
+export interface Env {
+  DB?: D1Database;
+  // Mixed into the daily hash used to rate-limit new accounts per network. Optional; set as a secret.
+  RATE_LIMIT_SALT?: string;
+}

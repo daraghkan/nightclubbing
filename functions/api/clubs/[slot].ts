@@ -1,0 +1,66 @@
+// PUT /api/clubs/:slot saves one slot's club; DELETE /api/clubs/:slot removes it.
+// PUT with clubId null starts a new club in the slot (a new game), replacing whatever was there.
+// PUT with a clubId updates that club; a save older than the stored one is refused as stale.
+
+import { authenticate, newAccountId } from '../../_lib/auth';
+import { check, MAX_SAVE_BYTES, parseSave, parseSlot, STARTING } from '../../_lib/clubs';
+import type { Checked } from '../../_lib/clubs';
+import { ApiError, json, readJson } from '../../_lib/http';
+import { hit } from '../../_lib/rateLimit';
+import { route } from '../../_lib/route';
+
+interface StoredClub extends Checked {
+  id: string;
+  last_played: string;
+  created_at: number;
+  updated_at: number;
+}
+
+// Saves a minute per account, across all slots. The game syncs after each night and when it is put away.
+const SAVES_PER_MINUTE = 12;
+
+export const onRequestPut = route(async ({ request, db, params }) => {
+  const accountId = await authenticate(db, request);
+  const slot = parseSlot(params.slot);
+  await hit(db, `save:${accountId}`, SAVES_PER_MINUTE, 60_000);
+  const { clubId, save } = parseSave(await readJson(request, MAX_SAVE_BYTES + 1_000));
+  const now = Date.now();
+  const stored = await db
+    .prepare('SELECT id, last_played, created_at, updated_at, nights, credibility, tier FROM clubs WHERE account_id = ? AND slot = ?')
+    .bind(accountId, slot)
+    .first<StoredClub>();
+
+  if (clubId === null) {
+    const id = newAccountId();
+    const checked = check(STARTING, save, 0, 0);
+    await db.batch([
+      db.prepare('DELETE FROM clubs WHERE account_id = ? AND slot = ?').bind(accountId, slot),
+      db
+        .prepare(
+          `INSERT INTO clubs (id, account_id, slot, club_name, progress_json, last_played, nights, credibility, tier, claimed_nights, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(id, accountId, slot, save.clubName, save.progressJson, save.lastPlayed, checked.nights, checked.credibility, checked.tier, save.nights, now, now),
+    ]);
+    return json({ clubId: id, checked }, 201);
+  }
+
+  if (!stored || stored.id !== clubId) throw new ApiError(409, 'conflict');
+  if (save.lastPlayed < stored.last_played) throw new ApiError(409, 'stale');
+  const checked = check(stored, save, (now - stored.updated_at) / 3_600_000, (now - stored.created_at) / 3_600_000);
+  await db
+    .prepare(
+      `UPDATE clubs SET club_name = ?, progress_json = ?, last_played = ?, nights = ?, credibility = ?, tier = ?, claimed_nights = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .bind(save.clubName, save.progressJson, save.lastPlayed, checked.nights, checked.credibility, checked.tier, save.nights, now, stored.id)
+    .run();
+  return json({ clubId: stored.id, checked });
+});
+
+export const onRequestDelete = route(async ({ request, db, params }) => {
+  const accountId = await authenticate(db, request);
+  const slot = parseSlot(params.slot);
+  await db.prepare('DELETE FROM clubs WHERE account_id = ? AND slot = ?').bind(accountId, slot).run();
+  return new Response(null, { status: 204 });
+});

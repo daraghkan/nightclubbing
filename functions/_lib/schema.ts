@@ -1,0 +1,57 @@
+// The database schema, applied by the server itself on first use, so the owner never has to run SQL.
+// Each entry runs once, in order; schema_version records how far a database has got. Only ever add entries.
+
+const MIGRATIONS: readonly (readonly string[])[] = [
+  [
+    `CREATE TABLE IF NOT EXISTS accounts (
+      id TEXT PRIMARY KEY,
+      secret_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      last_seen_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS clubs (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      slot INTEGER NOT NULL,
+      club_name TEXT NOT NULL,
+      progress_json TEXT NOT NULL,
+      last_played TEXT NOT NULL,
+      nights INTEGER NOT NULL,
+      credibility INTEGER NOT NULL,
+      tier INTEGER NOT NULL,
+      claimed_nights INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      UNIQUE (account_id, slot)
+    )`,
+    `CREATE TABLE IF NOT EXISTS rate_limits (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    )`,
+  ],
+];
+
+let ready: Promise<void> | null = null;
+
+const migrate = async (db: D1Database): Promise<void> => {
+  await db.prepare('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)').run();
+  const row = await db.prepare('SELECT version FROM schema_version LIMIT 1').first<{ version: number }>();
+  const current = row?.version ?? 0;
+  for (let v = current; v < MIGRATIONS.length; v += 1) {
+    const statements = (MIGRATIONS[v] ?? []).map((sql) => db.prepare(sql));
+    const mark = v === 0 && row === null ? 'INSERT INTO schema_version (version) VALUES (?)' : 'UPDATE schema_version SET version = ?';
+    await db.batch([...statements, db.prepare(mark).bind(v + 1)]);
+  }
+};
+
+// Runs the migrations once per server instance. A failure is retried on the next request.
+export const ensureSchema = (db: D1Database): Promise<void> => {
+  if (ready === null) {
+    ready = migrate(db).catch((error: unknown) => {
+      ready = null;
+      throw error;
+    });
+  }
+  return ready;
+};

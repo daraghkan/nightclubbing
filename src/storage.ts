@@ -196,9 +196,17 @@ const readSlot = (slot: number): Slot | null => {
   return { progress, lastPlayed: typeof v.lastPlayed === 'string' ? v.lastPlayed : new Date(0).toISOString() };
 };
 
+// Told about every slot saved or deleted, so the online sync (src/online/sync.ts) knows what changed.
+type SlotListener = (slot: number, kind: 'write' | 'delete') => void;
+const slotListeners: SlotListener[] = [];
+export const onSlotChange = (listener: SlotListener): void => {
+  slotListeners.push(listener);
+};
+
 const writeSlot = (slot: number, progress: Progress): void => {
   const value: Slot = { progress, lastPlayed: new Date().toISOString() };
   window.localStorage.setItem(slotKey(slot), JSON.stringify(value));
+  slotListeners.forEach((listener) => listener(slot, 'write'));
 };
 
 // Moves the single save from before slots into slot 1 (or the first empty slot). The old keys are removed only once the
@@ -268,6 +276,7 @@ export const loadSlot = (slot: number): Progress | null => listSlots()[slot - 1]
 export const deleteSlot = (slot: number): void => {
   try {
     window.localStorage.removeItem(slotKey(slot));
+    slotListeners.forEach((listener) => listener(slot, 'delete'));
   } catch (error: unknown) {
     console.warn(`Could not delete save slot ${slot}.`, error);
   }

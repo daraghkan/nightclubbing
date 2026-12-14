@@ -49,6 +49,7 @@ You need Node 22.18 or later and [pnpm](https://pnpm.io/).
 ```sh
 pnpm install
 pnpm dev                     # dev server on port 5173, open to your local network
+pnpm dev:server              # the game plus its server (/api) and a local database, on port 8788
 pnpm build                   # type check, then build into dist/
 pnpm preview                 # serve the build on port 4173
 pnpm icons                   # redraw the app icons into public/icons/
@@ -56,6 +57,8 @@ pnpm simulate-djs            # balance check for music styles and DJs
 pnpm simulate-classes        # balance check for owner classes
 pnpm simulate-economy        # balance check for rent and wages
 ```
+
+The game's server (guest accounts and synced saves) is Cloudflare Pages Functions in `functions/` with a D1 database. Setup steps and the routes are in [docs/server-setup.md](docs/server-setup.md). The game plays the same without it.
 
 Game data lives in these files:
 

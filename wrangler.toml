@@ -1,0 +1,10 @@
+# For local testing only (pnpm dev:server). There is deliberately no pages_build_output_dir key, so
+# Cloudflare Pages ignores this file and production keeps its bindings from the dashboard
+# (docs/server-setup.md). The database id below is a placeholder that only the local copy uses.
+name = "nightclubbing"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nightclubbing"
+database_id = "00000000-0000-0000-0000-000000000000"
