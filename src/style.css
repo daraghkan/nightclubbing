@@ -14,6 +14,7 @@
   - .slot: a sunken box inside a window, for list rows and stat boxes.
   - .speech: a speech bubble in the window style, with a pixel tail pointing down. Position it
     with left and top at the speaker's head; .small for the club scene.
+  - .pass-overlay with .pass: the free entry pass (src/share/pass.ts), a gold ticket with a torn stub.
   The window frames are small SVGs in border-image, so their colours are written out in them.
 */
 
@@ -1071,6 +1072,128 @@ input {
 
 .howto-card p .px-icon {
   vertical-align: -6px;
+}
+
+/* The free entry pass: a gold ticket over the stub with the Share button. */
+.pass-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(7, 4, 13, 0.86);
+}
+
+.pass {
+  width: 100%;
+  max-width: 340px;
+  animation: pass-in 240ms steps(4) both;
+}
+
+.pass-ticket,
+.pass-stub {
+  border: 6px solid transparent;
+  border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
+  text-align: center;
+}
+
+.pass-ticket {
+  padding: 10px 12px 12px;
+  background: linear-gradient(var(--c-wall-mid), var(--c-wall-dark));
+  background-clip: padding-box;
+}
+
+.pass-stub {
+  position: relative;
+  margin-top: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* A row of punched holes between the ticket and the stub. */
+.pass-stub::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -10px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--c-gold) 0 4px, transparent 4px 10px);
+}
+
+.pass p {
+  margin: 0;
+}
+
+.pass-kicker {
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--c-pink-light);
+}
+
+.pass-title {
+  margin: 2px 0;
+  font-size: 30px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--c-gold);
+  text-shadow: 2px 2px 0 var(--c-pink-dark);
+}
+
+.pass-club {
+  font-size: 18px;
+  color: var(--c-white);
+}
+
+.pass-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0 8px;
+}
+
+.pass-owner {
+  width: 60px;
+  height: 108px;
+  image-rendering: pixelated;
+}
+
+.pass-qr {
+  width: 148px;
+  height: 148px;
+  image-rendering: pixelated;
+  border: 4px solid var(--c-outline);
+}
+
+.pass-host {
+  font-size: 13px;
+  color: var(--c-grey);
+}
+
+.pass-status {
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--c-lime);
+  overflow-wrap: anywhere;
+}
+
+@keyframes pass-in {
+  from {
+    transform: translateY(24px) scale(0.92);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pass {
+    animation: none;
+  }
 }
 
 .howto-skip {
