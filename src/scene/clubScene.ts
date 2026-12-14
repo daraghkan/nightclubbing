@@ -91,8 +91,8 @@ const MOVE_SECONDS = 3.6;
 const SAY_CYCLE = 17;
 const SAY_START = 5;
 const SAY_SECONDS = 3.2;
-// Keep bubbles below the HUD, tonight's music and the booking note at the top of the scene.
-const SAY_MIN_TOP = 116;
+// Gap kept between a bubble and the HUD, tonight's music and the booking note over the scene.
+const SAY_CLEARANCE = 4;
 const BEAT_SECONDS = 0.5;
 const WALK_SPEED = 34;
 const EXIT_SPEED = 48;
@@ -1285,7 +1285,13 @@ export const createClubScene = (): ClubScene => {
     const centre = Math.min(Math.max(headX, w / 2 + 4), slot.clientWidth - w / 2 - 4);
     bubble.style.left = `${Math.round(centre)}px`;
     bubble.style.setProperty('--tail', `${Math.round(Math.min(w - 10, Math.max(10, headX - centre + w / 2)))}px`);
-    if (headY - h - 8 < SAY_MIN_TOP) bubble.hidden = true;
+    // Hide it where it would reach the bars over the top of the scene.
+    const slotTop = slot.getBoundingClientRect().top;
+    const barsBottom = Array.from(slot.querySelectorAll<HTMLElement>('.hud, .tonight, .booking-note')).reduce(
+      (low, el) => Math.max(low, el.getBoundingClientRect().bottom - slotTop),
+      0,
+    );
+    if (headY - h - 12 < barsBottom + SAY_CLEARANCE) bubble.hidden = true;
   };
 
   const shouldAnimate = (): boolean =>
