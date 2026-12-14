@@ -26,4 +26,8 @@ const devMailer: Mailer = {
   returnsLinks: true,
 };
 
-export const mailerFor = (env: Env): Mailer | null => (env.EMAIL_DEV_LINKS === '1' ? devMailer : null);
+// The test sender works only on this computer, even if EMAIL_DEV_LINKS were set in Cloudflare by mistake:
+// handing links back in the reply would let anyone sign in as any email.
+const isLocal = (request: Request): boolean => ['localhost', '127.0.0.1'].includes(new URL(request.url).hostname);
+
+export const mailerFor = (env: Env, request: Request): Mailer | null => (env.EMAIL_DEV_LINKS === '1' && isLocal(request) ? devMailer : null);

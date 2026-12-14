@@ -5,7 +5,7 @@ import { listSlots } from '../storage';
 import { request } from './api';
 import type { Credentials } from './api';
 import { ensureAccount, readAccount } from './identity';
-import { adoptAccount, flush } from './sync';
+import { adoptAccount } from './sync';
 import type { ServerClub } from './sync';
 
 type Panel =
@@ -132,8 +132,16 @@ export const handleAccount = async (action: string, root: HTMLElement): Promise<
     }
     case 'account-switch': {
       if (panel?.view !== 'switch') return 'stay';
-      // Sends anything this phone has not uploaded yet to its old account first, so nothing is lost there.
-      await flush();
+      // A guest account with no email can never be reached again once this phone leaves it, so its clubs come
+      // off the board and the street. This phone's clubs that are not replaced move to the new account.
+      const old = readAccount();
+      if (old && old.accountId !== panel.account.accountId) {
+        const me = await request<{ email: string | null }>('GET', '/api/account', { credentials: old });
+        if (me.ok && me.data.email === null) {
+          for (const slot of [1, 2, 3]) await request<null>('DELETE', `/api/clubs/${slot}`, { credentials: old });
+        }
+      }
+      if (panel?.view !== 'switch') return 'stay';
       adoptAccount(panel.account, panel.clubs);
       panel = { view: 'message', title: 'Signed in', text: `This phone now plays the clubs of ${panel.email}.` };
       return 'reload';

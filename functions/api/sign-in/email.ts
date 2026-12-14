@@ -34,7 +34,7 @@ export const onRequestPost = route(async ({ request, db, env }) => {
   const body = await readJson(request, 1_000);
   if (!isRecord(body)) throw new ApiError(400, 'bad_request');
   const email = cleanEmail(body.email);
-  const mailer = mailerFor(env);
+  const mailer = mailerFor(env, request);
   if (!mailer) throw new ApiError(503, 'email_unavailable');
   await hit(db, `sign-in:account:${accountId}`, 3, 3_600_000);
   await hit(db, `sign-in:email:${email}`, 5, 86_400_000);

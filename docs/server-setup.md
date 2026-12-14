@@ -25,7 +25,7 @@ The repo's `wrangler.toml` is for local testing only. It has no `pages_build_out
 
 Sign-in by email link is built, but no email provider is set up, so the Send sign-in link button says it is not switched on yet. Sending goes through one small interface, `Mailer` in `functions/_lib/mail.ts`. To switch it on, the owner picks a provider (for example Resend, Postmark or Cloudflare Email Service), adds its API key as a secret in the Pages project, and a `Mailer` for that provider is added in `mailerFor`. The sender address needs a domain the provider can send from.
 
-Locally, `wrangler.toml` sets `EMAIL_DEV_LINKS = "1"`, so the link shows in the Account window instead of being emailed. Never set that variable in Cloudflare: it would let anyone sign in to any email address.
+Locally, `wrangler.toml` sets `EMAIL_DEV_LINKS = "1"`, so the link shows in the Account window instead of being emailed. Never set that variable in Cloudflare. The test sender also refuses to run anywhere but `localhost`, because handing links back would let anyone sign in to any email address.
 
 ## Running it locally
 
