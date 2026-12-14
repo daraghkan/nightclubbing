@@ -92,7 +92,7 @@ export const UPGRADES: readonly Upgrade[] = [
       { cost: 1800, name: 'LED truss strip', effect: { credibilityPerNight: 4 } },
       { cost: 4000, name: 'Beam show', effect: { credibilityPerNight: 6, crowdDriftPerMoment: 2 } },
     ],
-    scene: 'Two more lamps and beams, then a colour-chasing truss strip, then more beams.',
+    scene: 'Two more lamps and beams, then a colour-chasing truss strip, then every lamp at once.',
   },
   {
     id: 'floor',

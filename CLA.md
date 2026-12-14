@@ -26,7 +26,7 @@ This means the owner may, for example, sell the game, run it as a paid service, 
 
 ## 4. Patents
 
-If you own or control a patent that your contribution would infringe, you give the owner, and anyone who receives the project from the owner, a permanent, worldwide, non-exclusive, free and irrevocable licence under that patent to make, use, sell, offer to sell, import and otherwise deal in your contribution, alone or as part of the project. If you start a patent case claiming that the project or your contribution infringes a patent, the patent licences you received under this agreement for the project end on the date the case is filed.
+If you own or control a patent that your contribution would infringe, you give the owner, and anyone who receives the project from the owner, a permanent, worldwide, non-exclusive, free and irrevocable licence under that patent to make, use, sell, offer to sell, import and otherwise deal in your contribution, alone or as part of the project. If anyone who received this patent licence starts a patent case claiming that the project or your contribution infringes a patent, their patent licence under this agreement ends on the date the case is filed.
 
 ## 5. Moral rights
 

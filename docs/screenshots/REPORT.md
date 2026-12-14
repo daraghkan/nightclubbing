@@ -1,5 +1,7 @@
 # 16-bit club scene: report
 
+> Written before the public release. The commit hashes below are from the private prototype branch and are not in this repository's history; that work is in the first `feat:` commit on `main`.
+
 Branch `feat-one-night-prototype`. Commits:
 
 - `adea8dc` feat: redraw the club scene in a 16-bit style with a readable dance floor

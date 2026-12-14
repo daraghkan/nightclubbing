@@ -80,7 +80,7 @@ jobs:
                   path: PATH,
                   branch: BRANCH,
                   sha: fileSha,
-                  message: `chore: ${user.login} signed the CLA in #${number}`,
+                  message: `chore: ${user.login} signed the CLA in #${number} [CF-Pages-Skip]`,
                   content: Buffer.from(`${JSON.stringify(signatures, null, 2)}\n`).toString('base64'),
                 });
               }

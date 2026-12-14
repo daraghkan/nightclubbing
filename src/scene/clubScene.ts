@@ -840,9 +840,11 @@ export const createClubScene = (): ClubScene => {
     });
   };
 
-  const drawBeams = (t: number, beat: number, band: number, extraLamps: boolean): void => {
+  const drawBeams = (t: number, beat: number, band: number, lightingLevel: number): void => {
+    const extraLamps = lightingLevel >= 1;
     const lamps: readonly number[] = extraLamps ? [...LAYOUT.lampXs, ...UPGRADE_LAYOUT.extraLampXs] : LAYOUT.lampXs;
-    const beams = Math.min(lamps.length, band + 1 + (extraLamps ? 2 : 0));
+    // Lighting level 3 runs every lamp at once.
+    const beams = lightingLevel >= 3 ? lamps.length : Math.min(lamps.length, band + 1 + (extraLamps ? 2 : 0));
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < beams; i += 1) {
       const lampX = lamps[(i * 3 + 1) % lamps.length] ?? 90;
@@ -1187,7 +1189,7 @@ export const createClubScene = (): ClubScene => {
 
     if (musicOn) {
       drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band, lv('tiles'));
-      if (band >= 1 || lv('lighting') >= 1) drawBeams(t, beat, band, lv('lighting') >= 1);
+      if (band >= 1 || lv('lighting') >= 1) drawBeams(t, beat, band, lv('lighting'));
     }
     if (lv('lighting') >= 2) drawTrussStrip(beat, musicOn);
     if (lv('floor') >= 1 && musicOn) drawFloorEdge(beat, lv('floor'));
