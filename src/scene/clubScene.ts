@@ -69,8 +69,8 @@ export const POLICE_RISK = 70;
 const PLAYER_SPOT = { x: 22, y: 214 } as const;
 const CREW_SPOTS: readonly { x: number; y: number; flip: boolean }[] = [
   { x: 160, y: 214, flip: true },
-  { x: 6, y: 190, flip: false },
-  { x: 174, y: 190, flip: true },
+  { x: 14, y: 190, flip: false },
+  { x: 166, y: 190, flip: true },
 ];
 const BEAT_SECONDS = 0.5;
 const WALK_SPEED = 34;

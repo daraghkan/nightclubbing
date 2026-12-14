@@ -28,6 +28,24 @@
   font-size: 20px;
 }
 
+.head-buttons {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+/* In a menu header the Music button sits in the row, not over the club scene. */
+.head-buttons .btn.sound-toggle {
+  position: static;
+}
+
+/* The main button stays in reach at the bottom while the screen scrolls. */
+.create-screen > .btn.primary {
+  position: sticky;
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  z-index: 5;
+}
+
 /* ---------- Title ---------- */
 
 .title-screen {
@@ -548,10 +566,13 @@
   outline: var(--px) solid var(--c-select);
 }
 
-/* Small portraits on the owner screen and the start screen. */
-.mini-face {
-  width: 20px;
-  height: 36px;
-  image-rendering: pixelated;
-  vertical-align: middle;
+/* Start screen: the title screen button sits over the club, beside the Music button and clear of
+   the badges, which keep 120px free on the right. */
+.btn.title-button {
+  position: absolute;
+  right: calc(var(--tap) + 8px);
+  bottom: 8px;
+  z-index: 2;
+  width: auto;
+  padding: 0 10px;
 }

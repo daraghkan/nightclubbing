@@ -55,6 +55,10 @@ export interface MenuState {
 
 export const menuState: MenuState = { confirm: null, credits: false };
 
+// The Music on/off button from main.ts, shown in each menu screen's header.
+let musicButton = '';
+const headButtons = (back: string): string => `<div class="head-buttons">${musicButton}${back}</div>`;
+
 // What main.ts does after a menu action.
 export type MenuResult =
   | { to: 'menu'; screen: MenuScreen }
@@ -168,7 +172,7 @@ const renderSlots = (mode: 'load' | 'new'): string => `
   <main class="menu-screen slots-screen">
     <div class="shop-head">
       <h2>${mode === 'load' ? 'Load game' : 'Pick a slot'}</h2>
-      <button class="btn ghost small done" data-action="menu-title">Back</button>
+      ${headButtons('<button class="btn ghost small done" data-action="menu-title">Back</button>')}
     </div>
     ${mode === 'new' ? '<p class="up-blurb">All three slots are full. Pick one to start over in.</p>' : ''}
     <ul class="save-list">${listSlots()
@@ -212,8 +216,8 @@ const classInfo = (index: number): string => {
 };
 
 const STEP_TITLES: Readonly<Record<Purpose, string>> = {
-  new: 'New game',
-  adopt: 'Your owner',
+  new: 'Pick your class',
+  adopt: 'Pick your class',
   crew: 'Hire crew',
   'edit-owner': 'Your look',
 };
@@ -221,12 +225,12 @@ const STEP_TITLES: Readonly<Record<Purpose, string>> = {
 const stepHead = (flow: Flow, title: string): string => `
   <div class="shop-head">
     <h2>${escapeHtml(title)}</h2>
-    <button class="btn ghost small done" data-action="cc-back">${flow.step === 'class' || flow.purpose === 'edit-owner' ? 'Cancel' : 'Back'}</button>
+    ${headButtons(`<button class="btn ghost small done" data-action="cc-back">${flow.step === 'class' || flow.purpose === 'edit-owner' ? 'Cancel' : 'Back'}</button>`)}
   </div>`;
 
 const renderClassStep = (flow: Flow): string => `
   <main class="menu-screen create-screen">
-    ${stepHead(flow, flow.purpose === 'crew' ? 'Hire crew: pick a class' : `${STEP_TITLES[flow.purpose]}: pick a class`)}
+    ${stepHead(flow, flow.purpose === 'crew' ? 'Hire crew' : STEP_TITLES[flow.purpose])}
     <div class="carousel" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Classes. Use the arrow keys or swipe to turn the stage.">
       <button class="btn secondary small carousel-arrow left" data-turn="-1" aria-label="Previous class">&lt;</button>
       <button class="btn secondary small carousel-arrow right" data-turn="1" aria-label="Next class">&gt;</button>
@@ -255,7 +259,7 @@ const renderLookStep = (flow: Flow, progress: Progress): string => {
   const cls = classById(classAt(flow.classIndex));
   return `
     <main class="menu-screen create-screen">
-      ${stepHead(flow, flow.purpose === 'edit-owner' ? 'Your look' : `${cls?.name ?? ''}: your look`)}
+      ${stepHead(flow, flow.purpose === 'edit-owner' ? 'Your look' : `${cls?.name ?? ''} look`)}
       <div class="look-editor"></div>
       ${lookNext(flow, progress)}
     </main>`;
@@ -279,11 +283,12 @@ const renderNameStep = (flow: Flow): string => {
     </main>`;
 };
 
-export const renderMenu = (screen: MenuScreen, progress: Progress): string => {
+export const renderMenu = (screen: MenuScreen, progress: Progress, music: string): string => {
+  musicButton = music;
   let body: string;
   switch (screen.kind) {
     case 'title':
-      body = renderTitle();
+      body = renderTitle() + music;
       break;
     case 'slots':
       body = renderSlots(screen.mode);

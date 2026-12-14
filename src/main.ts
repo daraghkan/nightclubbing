@@ -22,7 +22,6 @@ import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 import { crewLookList, handleMenu, menuState, mountMenu, newFlow, ownerLook, renderMenu } from './creator/menus';
 import type { MenuScreen } from './creator/menus';
-import { lookImage } from './creator/sprite';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -277,25 +276,20 @@ const readNumber = (id: string, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback;
 };
 
-const ownerFace = (): string => {
-  const look = ownerLook(progress);
-  return look ? `<img class="mini-face" src="${lookImage(look, 1)}" alt="" width="20" height="36" />` : '';
-};
-
 const renderStart = (): string => `
   ${stage(`
     <div class="sign window gold">
       <div class="sign-small">Tonight at</div>
       <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
       <div class="sign-tag">${tierName()} · Open ${hourLabel(TUNING.openingHour)} – ${hourLabel(clubNumbers(progress.upgrades).closingHour)}</div>
-    </div>${badges()}`)}
+    </div>${badges()}<button class="btn ghost small title-button" data-action="menu-title" aria-label="Save and go to the title screen">Title</button>`)}
   <main class="panel start">
     <div class="ledger">
       <div>${icon('cash')}<span>Cash</span><b>${money(progress.cash)}</b></div>
       <div>${icon('credibility')}<span>Credibility</span><b>${progress.credibility}</b></div>
       <div>${icon('night')}<span>Nights run</span><b>${progress.nightsPlayed}</b></div>
       ${progress.nightsPlayed > 0 ? `<div>${icon('trophy')}<span>Best night</span><b>${money(progress.bestNight)}</b></div>` : ''}
-      ${progress.rpg ? `<div>${ownerFace()}<span>${escapeHtml(progress.ownerName || 'Owner')}</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
+      ${progress.rpg ? `<div><span>${escapeHtml(progress.ownerName || 'Owner')}</span><b>${escapeHtml(ownerLabel(progress.rpg))}</b></div><div><span>${escapeHtml(ownerXpTile(progress.rpg).label)}</span><b>${escapeHtml(ownerXpTile(progress.rpg).value)}</b></div>` : ''}
     </div>
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
@@ -307,7 +301,6 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
       ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
     </div>
-    <button class="btn ghost small" data-action="menu-title">Save and go to the title screen</button>
     ${testerButton()}
   </main>`;
 
@@ -466,10 +459,9 @@ const screenHtml = (current: Screen): string => {
     case 'rpg':
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
     case 'title':
-      return `${renderMenu(current, progress)}${soundButton()}`;
     case 'slots':
     case 'create':
-      return renderMenu(current, progress);
+      return renderMenu(current, progress, soundButton());
   }
 };
 

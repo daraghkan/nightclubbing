@@ -164,7 +164,7 @@ export const parseSpec = (value: unknown, fallback: LookSpec): LookSpec => {
     outerColour: colour(v.outerColour, fallback.outerColour),
     footwear: pick(FOOTWEAR, v.footwear, fallback.footwear),
     shoeColour: colour(v.shoeColour, fallback.shoeColour),
-    print: v.print === null ? null : colour(v.print, fallback.print ?? PRINT_SWATCHES[0] ?? '#ffffff'),
+    print: v.print === null ? null : v.print === undefined ? fallback.print : colour(v.print, fallback.print ?? PRINT_SWATCHES[0] ?? '#ffffff'),
     sunglasses: flag(v.sunglasses, fallback.sunglasses),
     earrings: flag(v.earrings, fallback.earrings),
     chain: flag(v.chain, fallback.chain),
