@@ -453,11 +453,6 @@ input {
   background: var(--c-night);
 }
 
-.screen-summary .scene-slot {
-  flex: none;
-  height: min(var(--scene-h, 56dvh), 56dvh);
-}
-
 .scene-canvas {
   display: block;
   flex: none;
@@ -492,27 +487,8 @@ input {
   line-height: 1.2;
 }
 
-/* ---------- Club sign over the scene, on the start and summary screens ---------- */
+/* ---------- Club name field, under Menu then Rename club ---------- */
 
-.sign {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 8px);
-  left: 12px;
-  right: 12px;
-  z-index: 2;
-  text-align: center;
-  padding: 6px 10px 8px;
-  line-height: normal;
-}
-
-.sign-small {
-  color: var(--c-cyan);
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  font-size: 13px;
-}
-
-.sign-title,
 .club-name {
   font-size: 28px;
   font-weight: 700;
@@ -538,11 +514,6 @@ input {
 
 .club-name:focus {
   border-bottom-color: var(--c-select);
-}
-
-.sign-tag {
-  color: var(--c-lime);
-  font-size: 15px;
 }
 
 /* ---------- Ledger: stat boxes in two columns ---------- */
@@ -748,10 +719,6 @@ input {
 
 .totals b {
   color: var(--c-text);
-}
-
-.screen-summary .btn.primary {
-  margin-top: 4px;
 }
 
 /* ---------- Start and summary: secondary buttons ---------- */
