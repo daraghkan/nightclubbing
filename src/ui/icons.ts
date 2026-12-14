@@ -227,6 +227,18 @@ const ICONS = {
     '.MMMm..mm.',
     '..mm......',
   ],
+  pin: [
+    '...RRRR...',
+    '..RRRRRR..',
+    '.RRWWRRRr.',
+    '.RRWWRRRr.',
+    '.RRRRRRRr.',
+    '..RRRRRr..',
+    '...RRRr...',
+    '....Rr....',
+    '....r.....',
+    '..........',
+  ],
   // Add-ons.
   sound: [
     '.DDDDDDDD.',

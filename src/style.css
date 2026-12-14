@@ -55,6 +55,19 @@
   --c-slot-edge: var(--c-wall-light);
   --c-select: var(--c-gold);
 
+  /* Older names, kept so screens written before the restyle still pick up the palette. */
+  --text: var(--c-text);
+  --muted: var(--c-muted);
+  --pink: var(--c-pink);
+  --cyan: var(--c-cyan);
+  --lime: var(--c-lime);
+  --amber: var(--c-amber);
+  --red: var(--c-red);
+  --bg: var(--c-ink);
+  --bg-2: var(--c-wall-dark);
+  --card: var(--c-slot);
+  --card-edge: var(--c-slot-edge);
+
   --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
   --px: 2px;
   --tap: 44px;
@@ -246,7 +259,7 @@ input {
 .btn.menu-item {
   justify-content: space-between;
   min-height: var(--tap);
-  padding: 6px 10px 6px 34px;
+  padding: 4px 10px 4px 34px;
   text-align: left;
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
@@ -373,7 +386,7 @@ input {
   min-height: 250px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin-top: -6px;
   padding: 6px 10px calc(env(safe-area-inset-bottom) + 8px);
   border: 6px solid transparent;
@@ -383,13 +396,13 @@ input {
 }
 
 .story h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
 }
 
 .story p {
   margin: 0;
   font-size: 16px;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 /* ---------- Club sign over the scene, on the start and summary screens ---------- */
@@ -870,27 +883,51 @@ input {
   color: var(--c-cyan);
 }
 
-/* Tonight's music and DJ, and what happened to the booking, above a moment. */
+/* Tonight's music and DJ, and what happened to the booking. On the night screens they sit over
+   the ceiling of the scene, under the HUD, so the moment panel keeps its size. */
 .tonight {
   margin: 0;
   font-size: 14px;
   color: var(--c-muted);
 }
 
+.scene-slot .tonight {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 36px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 2px 8px 4px;
+  background: var(--c-ink);
+  border-bottom: var(--px) solid var(--c-wall-mid);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .booking-note {
   padding: 4px 8px;
-  background: var(--c-slot);
-  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
+  border: 6px solid transparent;
+  border-image: var(--frame) 3 fill / 6px / 0 stretch;
   font-size: 15px;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .booking-note.late {
-  box-shadow: inset 0 0 0 var(--px) var(--c-amber);
+  border-image-source: var(--frame-gold);
 }
 
 .booking-note.cancelled {
-  box-shadow: inset 0 0 0 var(--px) var(--c-red);
+  border-image-source: var(--frame-alert);
+}
+
+.scene-slot .booking-note {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 62px);
+  left: 8px;
+  right: 8px;
+  z-index: 2;
 }
 
 .btn.sound-toggle {
@@ -920,6 +957,8 @@ input {
 
 .howto-card {
   position: relative;
+  border: 6px solid transparent;
+  border-image: var(--frame) 3 fill / 6px / 0 stretch;
   width: 100%;
   max-width: 400px;
   display: flex;

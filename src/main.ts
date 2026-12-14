@@ -210,7 +210,7 @@ const renderHowTo = (index: number): string => {
   const last = index === HOW_TO.length - 1;
   return `
     <div class="howto" role="dialog" aria-modal="true" aria-labelledby="howto-title">
-      <div class="howto-card window">
+      <div class="howto-card">
         <button class="howto-skip" data-action="howto-close">Skip</button>
         <div class="howto-icon">${icon(card.icon, 4)}</div>
         <h2 id="howto-title">${card.title}</h2>
@@ -244,7 +244,7 @@ const testerButton = (): string =>
 
 const renderTester = (): string => `
   <div class="howto tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
-    <div class="howto-card window tester-card">
+    <div class="howto-card tester-card">
       <button class="howto-skip" data-action="tester-close">Close</button>
       <h2 id="tester-title">Tester tools</h2>
       <p class="tester-note">For play-testing only. Changes save straight away.</p>
@@ -289,7 +289,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
       <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
-    <button class="btn secondary" data-action="checkin">Check in at a real club</button>
+    <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
     <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
     ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
     ${testerButton()}
@@ -299,10 +299,8 @@ const renderMoment = (night: Night): string => {
   const moment = night.current;
   if (!moment) return '';
   return `
-    ${stage(hud(night))}
+    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}${tonight && night.index === 0 ? arrivalNote(tonight) : ''}`)}
     <main class="panel moment">
-      ${tonight ? tonightLine(tonight) : ''}
-      ${tonight && night.index === 0 ? arrivalNote(tonight) : ''}
       <div class="story">
         <h2 class="window-title">${icon(moment.icon)}${escapeHtml(moment.title)}</h2>
         <p>${escapeHtml(moment.text)}</p>
@@ -331,9 +329,8 @@ const renderResult = (night: Night, resolution: Resolution): string => {
     : '';
   const last = night.shutDown || night.index + 1 >= night.club.momentsPerNight;
   return `
-    ${stage(hud(night))}
+    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}`)}
     <main class="panel result">
-      ${tonight ? tonightLine(tonight) : ''}
       <div class="story">
         <div class="picked window-title">${icon(entry.icon)}${escapeHtml(entry.choiceLabel)}</div>
         <p>${escapeHtml(entry.text)}</p>
