@@ -3,10 +3,12 @@
 // PUT with a clubId updates that club; a save older than the stored one is refused as stale, and one with
 // fewer nights is refused as a conflict (a new game), after which the game sends it again as a new club.
 
+import { heatOf } from '../../../src/data/heat';
 import { authenticate, newAccountId } from '../../_lib/auth';
 import { check, MAX_SAVE_BYTES, parseSave, parseSlot, STARTING } from '../../_lib/clubs';
 import type { Checked } from '../../_lib/clubs';
 import { ApiError, json, readJson } from '../../_lib/http';
+import { publicName } from '../../_lib/names';
 import { hit } from '../../_lib/rateLimit';
 import { route } from '../../_lib/route';
 
@@ -39,12 +41,15 @@ export const onRequestPut = route(async ({ request, db, params }) => {
       db.prepare('DELETE FROM clubs WHERE account_id = ? AND slot = ?').bind(accountId, slot),
       db
         .prepare(
-          `INSERT INTO clubs (id, account_id, slot, club_name, progress_json, last_played, nights, credibility, tier, claimed_nights, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO clubs (id, account_id, slot, club_name, public_name, progress_json, last_played, nights, credibility, tier, heat, claimed_nights, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(id, accountId, slot, save.clubName, save.progressJson, save.lastPlayed, checked.nights, checked.credibility, checked.tier, save.nights, now, now),
+        .bind(
+          id, accountId, slot, save.clubName, publicName(save.clubName), save.progressJson, save.lastPlayed,
+          checked.nights, checked.credibility, checked.tier, heatOf(checked), save.nights, now, now,
+        ),
     ]);
-    return json({ clubId: id, checked }, 201);
+    return json({ clubId: id, checked, heat: heatOf(checked) }, 201);
   }
 
   // Nights only ever grow within one club, so fewer nights than before means a new game in this slot.
@@ -53,12 +58,16 @@ export const onRequestPut = route(async ({ request, db, params }) => {
   const checked = check(stored, save, (now - stored.updated_at) / 3_600_000, (now - stored.created_at) / 3_600_000);
   await db
     .prepare(
-      `UPDATE clubs SET club_name = ?, progress_json = ?, last_played = ?, nights = ?, credibility = ?, tier = ?, claimed_nights = ?, updated_at = ?
+      `UPDATE clubs SET club_name = ?, public_name = ?, progress_json = ?, last_played = ?, nights = ?, credibility = ?, tier = ?, heat = ?,
+         claimed_nights = ?, updated_at = ?
        WHERE id = ?`,
     )
-    .bind(save.clubName, save.progressJson, save.lastPlayed, checked.nights, checked.credibility, checked.tier, save.nights, now, stored.id)
+    .bind(
+      save.clubName, publicName(save.clubName), save.progressJson, save.lastPlayed,
+      checked.nights, checked.credibility, checked.tier, heatOf(checked), save.nights, now, stored.id,
+    )
     .run();
-  return json({ clubId: stored.id, checked });
+  return json({ clubId: stored.id, checked, heat: heatOf(checked) });
 });
 
 export const onRequestDelete = route(async ({ request, db, params }) => {

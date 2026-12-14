@@ -20,6 +20,9 @@ export const LIMITS = {
   // Club tier levels bought per night run.
   tierPerNight: 1,
   maxTier: 10,
+  // Checked nights a club needs before each tier level counts: Club, Superclub, Festival stage. The levels
+  // cost $5,000, $15,000 and $40,000 (src/data/upgrades.ts), so honest play takes about this long.
+  tierMinNights: [3, 10, 25],
 } as const;
 
 export interface ClaimedSave {
@@ -102,6 +105,7 @@ export const check = (previous: Checked, claimed: ClaimedSave, hoursSinceSync: n
   const credRoom = gained * LIMITS.credibilityPerNight + Math.floor(Math.min(1, Math.max(0, hoursSinceSync)) * LIMITS.credibilityPerHour);
   const credibility = Math.min(claimed.credibility, previous.credibility + credRoom);
   // Room for one level more than nights gained, so a tier bought after the last night counts at the next sync.
-  const tier = Math.min(claimed.tier, previous.tier + (gained > 0 ? gained * LIMITS.tierPerNight + 1 : 0));
+  const earned = LIMITS.tierMinNights.filter((n) => nights >= n).length;
+  const tier = Math.min(claimed.tier, earned, previous.tier + (gained > 0 ? gained * LIMITS.tierPerNight + 1 : 0));
   return { nights, credibility: Math.max(0, credibility), tier: Math.max(0, tier) };
 };

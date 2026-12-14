@@ -31,6 +31,7 @@ import type { DecorId } from './scene/decor';
 import type { MenuScreen } from './creator/menus';
 import { mountPass, renderPass, sharePass } from './share/pass';
 import { board, playerHeat, playerRank, renderBoard } from './hottest';
+import { refreshBoard } from './online/board';
 import { startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
@@ -917,6 +918,10 @@ const handle = (action: string, target: HTMLElement): void => {
       return;
     case 'board-open':
       boardOpen = true;
+      // Shows the board straight away, then again with the player clubs once they arrive.
+      void refreshBoard().then((changed) => {
+        if (changed && boardOpen) render();
+      });
       break;
     case 'board-close':
       boardOpen = false;
@@ -1087,3 +1092,5 @@ if (import.meta.env.DEV) {
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
 startSync();
+// Loads the online board in the background, so the street screen's place uses it from the next screen on.
+window.setTimeout(() => void refreshBoard(), 4_000);

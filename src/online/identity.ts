@@ -33,11 +33,20 @@ const writeAccount = (account: Credentials | null): void => {
 export const forgetAccount = (): void => writeAccount(null);
 
 // The account, made silently the first time the server can be reached. Null while offline or with no server.
-export const ensureAccount = async (): Promise<Credentials | null> => {
+// Calls made while one is on its way share it, so only one account is made.
+let making: Promise<Credentials | null> | null = null;
+
+export const ensureAccount = (): Promise<Credentials | null> => {
   const saved = readAccount();
-  if (saved) return saved;
-  const result = await request<Credentials>('POST', '/api/account');
-  if (!result.ok) return null;
-  writeAccount(result.data);
-  return result.data;
+  if (saved) return Promise.resolve(saved);
+  making ??= request<Credentials>('POST', '/api/account')
+    .then((result) => {
+      if (!result.ok) return null;
+      writeAccount(result.data);
+      return result.data;
+    })
+    .finally(() => {
+      making = null;
+    });
+  return making;
 };

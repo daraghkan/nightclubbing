@@ -1,8 +1,12 @@
-// Hottest clubs: your club ranked against computer-run rival clubs on the street.
-// The rivals are made up, and their heat comes from the night count alone, so the board needs no saved data.
-// When real players arrive (accounts and a server), they replace the rivals; see docs/online-leaderboard.md.
+// Hottest clubs: your club ranked against other clubs on the street.
+// Online, the other clubs are real players' clubs from the server (src/online/board.ts), with made-up
+// rivals filling the gaps. Offline, the rivals alone: their heat comes from the night count, so they need
+// no saved data. See docs/online-leaderboard.md.
 
+import { heatOf } from './data/heat';
 import { levelOf } from './data/upgrades';
+import { onlineBoard, ownClubId } from './online/board';
+import type { OnlineBoard } from './online/board';
 import type { Progress } from './storage';
 
 interface Rival {
@@ -27,15 +31,8 @@ const RIVALS: readonly Rival[] = [
   { name: 'The Last Tram', scene: 'Late-night pub', start: 40, growth: 5, peakNight: 25 },
 ];
 
-// Credibility counts most; a bigger club tier and a run of nights add to it.
-export const HEAT = { perCredibility: 8, perTier: 120, perNight: 4, nightCap: 30 } as const;
-
 export const playerHeat = (progress: Progress): number =>
-  Math.round(
-    progress.credibility * HEAT.perCredibility +
-      levelOf(progress.upgrades, 'tier') * HEAT.perTier +
-      Math.min(progress.nightsPlayed, HEAT.nightCap) * HEAT.perNight,
-  );
+  heatOf({ credibility: progress.credibility, tier: levelOf(progress.upgrades, 'tier'), nights: progress.nightsPlayed });
 
 // A steady wobble of up to 30 either way, so rivals have good and bad weeks.
 const wobble = (index: number, night: number): number => {
@@ -56,19 +53,51 @@ export interface BoardRow {
   moved: number;
 }
 
-const rank = (progress: Progress, night: number, heat: number): { name: string; scene: string; heat: number; you: boolean }[] =>
-  [
-    { name: progress.clubName, scene: 'Your club', heat, you: true },
-    ...RIVALS.map((r, i) => ({ name: r.name, scene: r.scene, heat: rivalHeat(r, i, night), you: false })),
-  ].sort((a, b) => b.heat - a.heat || Number(b.you) - Number(a.you));
+interface Entry {
+  key: string;
+  name: string;
+  scene: string;
+  heat: number;
+  you: boolean;
+}
+
+// The board always has ten clubs at least: yours, real ones, then rivals to fill.
+const BOARD_SIZE = 10;
+const TIERS = ['Bar', 'Club', 'Superclub', 'Festival stage'];
+
+const realScene = (tier: number, nights: number): string =>
+  `Player club: ${TIERS[tier] ?? 'Bar'}, ${nights} ${nights === 1 ? 'night' : 'nights'}`;
+
+const rank = (progress: Progress, night: number, heat: number, online: OnlineBoard | null): Entry[] => {
+  const own = ownClubId();
+  const real: Entry[] = (online?.clubs ?? [])
+    .filter((c) => c.clubId !== own)
+    .map((c) => ({ key: `club:${c.clubId}`, name: c.name, scene: realScene(c.tier, c.nights), heat: c.heat, you: false }));
+  const rivals: Entry[] = RIVALS.slice(0, Math.max(0, BOARD_SIZE - 1 - real.length)).map((r, i) => ({
+    key: `rival:${r.name}`,
+    name: r.name,
+    scene: r.scene,
+    heat: rivalHeat(r, i, night),
+    you: false,
+  }));
+  return [{ key: 'you', name: progress.clubName, scene: 'Your club', heat, you: true }, ...real, ...rivals].sort(
+    (a, b) => b.heat - a.heat || Number(b.you) - Number(a.you),
+  );
+};
+
+export const isOnlineBoard = (): boolean => onlineBoard() !== null;
 
 export const board = (progress: Progress, previousHeat: number | null): BoardRow[] => {
   const night = progress.nightsPlayed;
-  const now = rank(progress, night, playerHeat(progress));
-  const before = night > 0 ? rank(progress, night - 1, previousHeat ?? playerHeat(progress)) : now;
+  const online = onlineBoard();
+  const now = rank(progress, night, playerHeat(progress), online);
+  const before = night > 0 ? rank(progress, night - 1, previousHeat ?? playerHeat(progress), online) : now;
   return now.map((row, i) => {
-    const was = before.findIndex((b) => b.name === row.name && b.you === row.you);
-    return { ...row, rank: i + 1, moved: was < 0 ? 0 : was - i };
+    const was = before.findIndex((b) => b.key === row.key);
+    // Below the top clubs the server sent, your place comes from the server's count of every club.
+    const last = i === now.length - 1 && online?.you && online.total > now.length;
+    const place = row.you && last && online?.you ? Math.max(i + 1, online.you.rank) : i + 1;
+    return { name: row.name, scene: row.scene, heat: row.heat, you: row.you, rank: place, moved: was < 0 ? 0 : was - i };
   });
 };
 
@@ -89,7 +118,11 @@ export const renderBoard = (rows: readonly BoardRow[]): string => {
           <h2 id="board-title">Hottest clubs</h2>
           <button class="btn ghost small done" data-action="board-close">Close</button>
         </div>
-        <p class="hint">Heat comes from credibility, your club tier and nights run. Rivals change every night.</p>
+        <p class="hint">${
+          isOnlineBoard()
+            ? 'Player clubs from the street, with heat checked by the server. Made-up rivals fill the gaps.'
+            : 'Heat comes from credibility, your club tier and nights run. Rivals change every night.'
+        }</p>
         <ol class="board-list">
           ${rows
             .map(
