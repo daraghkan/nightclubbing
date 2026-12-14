@@ -16,7 +16,6 @@
 | Weekly street rankings | Rankings reset weekly so new players can still win a week. Depends on accounts. | 3 | 4 | 6 | 3 | Open |
 | Remove or lock down the tester tools | `?tester=1` turns on a panel that sets cash and credibility, in production builds too. Remove it, or limit it to admin accounts, once accounts and server-held state exist. | 3 | 1 | 5 | 2 | Open |
 | Art for icon-only add-ons | Second room, smoking courtyard, cloakroom, chill-out room, mixologist, coat check, cocktail menu, bottle service, late licence and club night show as badges over the scene. Draw them in the club, or as extra rooms, if the scene grows. Club tier shows only on the sign. | 3 | 4 | 5 | 1 | Open |
-| Late DJ triggers the late-DJ moment | A late DJ only shrinks the night and shows a note. Make a late roll bring up the `dj-late` moment as the first moment. | 3 | 2 | 4 | 1 | Open |
 | Trim the scene palette | The 16-bit scene uses about 100 fixed colours (`src/scene/sprites.ts`), above the 32 to 64 aimed for. Merge near-duplicate shades and ramp highlights if a tighter retro look is wanted. | 2 | 2 | 3 | 1 | Open |
 | Fill the side gaps beside the scene | The scene scales by whole device pixels, so at 390 px wide it is 360 px wide with 15 px gaps each side, filled with a dark gradient. Draw extra wall and street into those gaps, or widen the canvas on wider phones. | 2 | 2 | 3 | 1 | Open |
 | Crews and shared weekly goals | Optional small groups working on a shared goal, such as a street festival. Later. | 2 | 7 | 6 | 5 | Open |

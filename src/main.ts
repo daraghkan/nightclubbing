@@ -1,6 +1,7 @@
 import './style.css';
 import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
+import { DJ_LATE_MOMENT } from './booking';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
@@ -517,7 +518,8 @@ const openNight = (booking: Tonight | null): void => {
   night.startCash = progress.cash;
   night.startCredibility = progress.credibility;
   if (testLink?.preset) night.stats = { ...night.stats, ...testLink.preset };
-  const firstMoment = testLink?.moment;
+  const lateMoment = booking?.arrival === 'late' ? MOMENTS.find((m) => m.id === DJ_LATE_MOMENT) : undefined;
+  const firstMoment = testLink?.moment ?? (lateMoment && !night.club.blockedMoments.has(DJ_LATE_MOMENT) ? lateMoment : undefined);
   if (firstMoment) {
     if (night.current) night.used.delete(night.current.id);
     night.current = firstMoment;

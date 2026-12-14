@@ -2,6 +2,7 @@
 
 | Summary | Instructions & Context | Urgency | Effort | Impact | Risk | Completed |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| Late DJs bring up the late-DJ moment | A late DJ now opens the night on "The DJ is late"; on any other night that moment no longer appears, so it never contradicts the booking. The free playlist stays bookable with negative cash. | 4 | 1 | 5 | 1 | 2026-12-14 17:18 |
 | Pre-night screen: music style and DJ booking | Before each night pick a style (and a second room style), then a resident, guest or the free playlist. Guests lock behind credibility and the Club tier add-on, with the reason shown. The booking changes the night, and the booked style's music plays with a remembered Music on/off button. | 6 | 5 | 8 | 2 | 2026-12-14 17:15 |
 | Second room and club night use music styles | Second room adds half of a second style. Club night picks a style whose nights bring regulars that grow each time. | 5 | 3 | 7 | 2 | 2026-12-14 17:15 |
 | Music for minimal and trance, hip hop risk lowered | Two new loops in the Web Audio engine. Hip hop shutdowns now match drum and bass; balance re-checked against all current add-ons (`docs/dj-balance.md`). | 5 | 3 | 6 | 1 | 2026-12-14 17:15 |

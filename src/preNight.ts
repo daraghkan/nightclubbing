@@ -121,7 +121,7 @@ const djCard = (dj: Dj, state: PreNight, progress: Progress): string => {
   const numbers = djAt(dj, gigs);
   const reason = lockReason(dj, progress.credibility, progress.upgrades);
   const favourite = dj.styles.includes(state.style);
-  const affordable = numbers.fee <= progress.cash;
+  const affordable = numbers.fee === 0 || numbers.fee <= progress.cash;
   const late = lateChanceAt(dj, progress.upgrades);
   const action =
     reason !== null
@@ -200,7 +200,8 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
   if (!style || !dj) return null;
   const gigs = progress.residentGigs[dj.id] ?? 0;
   if (lockReason(dj, progress.credibility, progress.upgrades) !== null) return null;
-  if (djAt(dj, gigs).fee > progress.cash) return null;
+  const fee = djAt(dj, gigs).fee;
+  if (fee > 0 && fee > progress.cash) return null;
   const secondStyle = state.secondStyle && hasSecondRoom(progress) ? (styleById(state.secondStyle) ?? null) : null;
   const club: ClubNumbers = clubNumbers(progress.upgrades);
   const arrival = rollArrival(dj, progress.upgrades, random);
@@ -237,7 +238,7 @@ export const arrivalNote = (tonight: Tonight): string => {
         ? `${dj.name} cancelled this morning. You got ${money(fullFee - booked.fee)} back, lost ${money(booked.fee)} on flights, and lost ${-booked.credibilityNow} credibility. The house playlist covers.`
         : `${dj.name} called in sick. Full refund, but you lost ${-booked.credibilityNow} credibility. The house playlist covers.`
       : arrival === 'late'
-        ? `${dj.name} is running late. No crowd at opening from them, and half the credibility.`
+        ? `${dj.name} is running late. No crowd at opening from them, and half the credibility. Someone has to fill in.`
         : `${dj.name} is in the booth, on time.`;
   return `<div class="booking-note ${arrival}">${escapeHtml(text)}</div>`;
 };

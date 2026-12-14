@@ -13,6 +13,8 @@ import type { ClubNumbers, UpgradeLevels } from './data/upgrades';
 
 export type Arrival = 'on-time' | 'late' | 'cancelled';
 
+export const DJ_LATE_MOMENT = 'dj-late';
+
 // Booked for a style they do not list, a DJ brings this share of their draw and credibility.
 export const OFF_STYLE_SHARE = 0.5;
 // Share of a guest's fee you lose when they cancel (flights and hotel). Residents refund it all.
@@ -153,6 +155,9 @@ export const bookNight = (input: BookingInput): BookedNight => {
   const clubNightRisk = isClubNight ? CLUB_NIGHT.startRisk : 0;
 
   const fee = cancelled ? (dj.kind === 'guest' ? numbers.fee * GUEST_CANCEL_KEEP : 0) : numbers.fee;
+  // The late-DJ moment comes up only when the booked DJ really is late (src/main.ts makes it the first moment).
+  const djLate = late && dj.fee > 0;
+  const blockedMoments = djLate ? club.blockedMoments : new Set([...club.blockedMoments, DJ_LATE_MOMENT]);
 
   return {
     club: {
@@ -166,6 +171,7 @@ export const bookNight = (input: BookingInput): BookedNight => {
       cashPerMoment: club.cashPerMoment + Math.round(fromStyles((s) => s.cashPerMoment)),
       credibilityPerNight:
         club.credibilityPerNight + Math.round(fromStyles((s) => s.credibilityPerNight) + djCredibility + clubNightCred),
+      blockedMoments,
     },
     fee: Math.round(fee),
     credibilityNow: cancelled ? -CANCEL_CREDIBILITY[dj.kind] : 0,
