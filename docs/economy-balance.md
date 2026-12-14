@@ -27,14 +27,17 @@ Cash is the median, less anything owed. No run took a credibility hit for late r
 
 | Club and roster | Bar staff | Guards | Gross | Wages | Rent a night | Profit | Costs | Shutdowns |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: | :---: | :---: |
-| Starting club, starting roster | 3 | 3 | $1,225 | $520 | $143 | $562 | 54% | 0% |
-| Starting club, half | 2 | 1 | $1,051 | $300 | $143 | $608 | 42% | 12% |
-| Starting club, double | 6 | 4 | $1,327 | $780 | $143 | $404 | 70% | 0% |
+| Starting club, new game roster | 2 | 2 | $1,058 | $380 | $143 | $535 | 49% | 3% |
+| Starting club, sized to the crowd | 3 | 3 | $1,250 | $520 | $143 | $587 | 53% | 0% |
+| Starting club, half of sized | 2 | 1 | $1,057 | $300 | $143 | $614 | 42% | 11% |
+| Starting club, double of sized | 8 | 6 | $1,303 | $1,060 | $143 | $100 | 92% | 0% |
 | Top club, sized to the crowd | 11 | 8 | $12,766 | $2,030 | $1,743 | $8,993 | 30% | 6% |
-| Top club, half | 6 | 5 | $9,625 | $1,490 | $1,743 | $6,392 | 34% | 29% |
-| Top club, double | 26 | 18 | $13,515 | $3,730 | $1,743 | $8,042 | 40% | 1% |
+| Top club, half of sized | 6 | 5 | $9,625 | $1,490 | $1,743 | $6,392 | 34% | 29% |
+| Top club, double of sized | 26 | 18 | $13,515 | $3,730 | $1,743 | $8,042 | 40% | 1% |
 | Top club, guest DJ, sized | 13 | 9 | $25,218 | $2,230 | $1,743 | $17,003 | 33% | 5% |
 
 The top club adds two crew to the wages. Costs include the DJ fee.
 
-Reading: at the top club, wages and rent take about 30% of the gross. Half the staff loses about $2,600 a night and shuts down 29% of nights. Double the staff loses about $950 a night. At the starting club, running lean earns slightly more but shuts down one night in eight.
+Reading: at the top club, wages and rent take about 30% of the gross. Half the staff loses about $2,600 a night and shuts down 29% of nights. Double the staff loses about $950 a night. At the starting club, running lean earns slightly more but shuts down one night in nine, and doubling the staff wipes out most of the profit.
+
+"Sized" means the roster a careful player picks for the usual crowd peak: enough bar staff for 90% of the peak, and guards for all of it. A new game starts with 2 bar staff and 2 guards.

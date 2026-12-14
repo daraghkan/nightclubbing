@@ -206,13 +206,16 @@ const EVERYTHING: UpgradeLevels = Object.fromEntries(
   UPGRADES.filter((u) => u.id !== 'second-room' && u.id !== 'clubnight').map((u) => [u.id, u.levels.length]),
 );
 const topNights = 1000;
-const top = (label: string, levels: UpgradeLevels, credibility: number, scale: number, dj: Dj): void => {
+// scale: the roster sized to the usual crowd peak times this, or 'start' for the roster a new game starts with.
+const top = (label: string, levels: UpgradeLevels, credibility: number, scale: number | 'start', dj: Dj): void => {
   const capacity = clubNumbers(levels).capacity;
   let roster: Roster = defaultRoster(capacity);
   // A first pass finds the usual crowd peak; the roster is then sized to it (scale 1), or under or over.
   const probe = playNight(100000, credibility, levels, roster, dj, 'careful').night.crowdPeak;
   const sized = rosterFor(probe, roster);
-  roster = { ...sized, bar: Math.max(1, Math.round(sized.bar * scale)), security: Math.max(0, Math.round(sized.security * scale)) };
+  if (scale !== 'start') {
+    roster = { ...sized, bar: Math.max(1, Math.round(sized.bar * scale)), security: Math.max(0, Math.round(sized.security * scale)) };
+  }
   let takings = 0;
   let other = 0;
   let fees = 0;
@@ -242,6 +245,7 @@ top('Playlist, twice the staff', EVERYTHING, 80, 2, PLAYLIST);
 top(`${guest.name}, roster sized to the crowd`, EVERYTHING, 80, 1, guest);
 console.log('');
 console.log('=== Starting club (no add-ons, credibility 10), playlist, careful choices ===');
-top('Starting roster', {}, 10, 1, PLAYLIST);
+top('New game roster', {}, 10, 'start', PLAYLIST);
+top('Roster sized to the crowd', {}, 10, 1, PLAYLIST);
 top('Half the staff', {}, 10, 0.5, PLAYLIST);
 top('Twice the staff', {}, 10, 2, PLAYLIST);
