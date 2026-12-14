@@ -22,6 +22,7 @@ import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 import { crewFigures, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
 import type { MenuScreen } from './creator/menus';
+import { board, playerHeat, playerRank, renderBoard } from './hottest';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -45,6 +46,8 @@ let progress: Progress = loadProgress();
 let screen: Screen = { kind: 'title' };
 // The how-to-play card on show, or null when the overlay is closed. It opens once a game starts.
 let howTo: number | null = null;
+// The hottest clubs board: null when closed.
+let boardOpen = false;
 // Stops the title logo, class carousel or look editor when their screen goes.
 let unmountMenu: () => void = () => undefined;
 let lastSummary: Screen | null = null;
@@ -276,6 +279,25 @@ const readNumber = (id: string, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback;
 };
 
+// The club's heat before tonight, from the last summary, so the board can show places gained.
+const previousHeat = (): number | null =>
+  lastSummary?.kind === 'summary'
+    ? playerHeat({ ...progress, credibility: lastSummary.night.startCredibility, nightsPlayed: Math.max(0, progress.nightsPlayed - 1) })
+    : null;
+
+const rankTag = (): string => {
+  const you = playerRank(board(progress, previousHeat()));
+  return you ? `<span class="hint">#${you.rank}</span>` : '';
+};
+
+const streetLine = (): string => {
+  const rows = board(progress, previousHeat());
+  const you = playerRank(rows);
+  if (!you) return '';
+  const moved = you.moved > 0 ? `, up ${you.moved}` : you.moved < 0 ? `, down ${-you.moved}` : '';
+  return `<div class="totals">${icon('trophy')}Hottest clubs: <b>#${you.rank}</b> of ${rows.length}${moved}</div>`;
+};
+
 const renderStart = (): string => `
   ${stage(`
     <div class="sign window gold">
@@ -297,6 +319,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
+    <button class="btn secondary" data-action="board-open">${icon('trophy')}Hottest clubs${rankTag()}</button>
     <div class="row">
       <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
       ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
@@ -391,6 +414,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
       ${night.upgradeCredibility !== 0 ? `<div class="totals">Your club, music, DJ and owner added ${signed(night.upgradeCredibility)} credibility at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
       ${levelUpLine(xpGained, levelsGained)}
+      ${streetLine()}
       <button class="btn primary" data-action="again">Play another night</button>
       <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
@@ -495,7 +519,10 @@ const render = (): void => {
   unmountMenu();
   app.className = `screen-${screen.kind}`;
   app.innerHTML =
-    screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo)) + (testerOn && testerOpen ? renderTester() : '');
+    screenHtml(screen) +
+    (howTo === null ? '' : renderHowTo(howTo)) +
+    (boardOpen ? renderBoard(board(progress, previousHeat())) : '') +
+    (testerOn && testerOpen ? renderTester() : '');
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
@@ -697,6 +724,12 @@ const handle = (action: string, target: HTMLElement): void => {
       return;
     case 'howto':
       howTo = 0;
+      break;
+    case 'board-open':
+      boardOpen = true;
+      break;
+    case 'board-close':
+      boardOpen = false;
       break;
     case 'howto-next':
       howTo = howTo === null ? null : howTo + 1;
