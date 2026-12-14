@@ -1,7 +1,7 @@
 // The title screen, save slots and character creation: pick a class on the turning stage, change
 // the look, then name the owner and the club. Crew hires and "Your look" reuse the same steps.
 
-import { CLASSES, CREW, LOCKED_CLASSES, STATS, STAT_RANGE, classById } from '../data/classes';
+import { CLASSES, CREW, STATS, STAT_RANGE, classById } from '../data/classes';
 import type { ClassId } from '../data/classes';
 import { classLook, classSpec, toLook } from '../looks';
 import type { LookSpec } from '../looks';
@@ -236,10 +236,6 @@ const renderClassStep = (flow: Flow): string => `
       <button class="btn secondary small carousel-arrow right" data-turn="1" aria-label="Next class">&gt;</button>
     </div>
     <section class="window class-info" aria-live="polite">${classInfo(flow.classIndex)}</section>
-    <details class="locked-list">
-      <summary>${LOCKED_CLASSES.length} more classes, coming later</summary>
-      <ul>${LOCKED_CLASSES.map((c) => `<li><b>${escapeHtml(c.name)}</b> ${escapeHtml(c.blurb)}</li>`).join('')}</ul>
-    </details>
     <button class="btn primary" data-action="cc-choose">${flow.purpose === 'crew' ? 'Choose' : 'Choose this class'}</button>
   </main>`;
 
@@ -312,7 +308,6 @@ export const mountMenu = (screen: MenuScreen, root: HTMLElement): (() => void) =
       const info = root.querySelector<HTMLElement>('.class-info');
       const carousel = mountCarousel(stage, {
         classes: CLASSES.map((c) => c.id),
-        lockedCount: LOCKED_CLASSES.length,
         start: flow.classIndex,
         onFront: (index) => {
           flow.classIndex = index;
