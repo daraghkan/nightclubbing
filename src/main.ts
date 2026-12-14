@@ -22,6 +22,7 @@ import { loadProgress, resetProgress, saveProgress } from './storage';
 import type { Progress } from './storage';
 import { crewFigures, handleMenu, menuState, mountMenu, newFlow, ownerFigure, renderMenu } from './creator/menus';
 import type { MenuScreen } from './creator/menus';
+import { mountPass, renderPass, sharePass } from './share/pass';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -45,6 +46,8 @@ let progress: Progress = loadProgress();
 let screen: Screen = { kind: 'title' };
 // The how-to-play card on show, or null when the overlay is closed. It opens once a game starts.
 let howTo: number | null = null;
+// The free entry pass overlay: null when closed, otherwise the status line under its Share button.
+let passStatus: string | null = null;
 // Stops the title logo, class carousel or look editor when their screen goes.
 let unmountMenu: () => void = () => undefined;
 let lastSummary: Screen | null = null;
@@ -297,6 +300,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="howto">${icon('help')}How to play</button>
     </div>
     <button class="btn secondary" data-action="checkin">${icon('pin')}Check in at a real club</button>
+    <button class="btn secondary" data-action="pass-open">${icon('vip')}Invite a friend: free entry</button>
     <div class="row">
       <button class="btn secondary" data-action="owner">${progress.rpg && perksOwed(progress.rpg) > 0 ? 'Owner and crew: pick a perk' : 'Owner and crew'}</button>
       ${progress.rpg ? '<button class="btn secondary" data-action="edit-look">Your look</button>' : ''}
@@ -393,6 +397,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number, 
       ${levelUpLine(xpGained, levelsGained)}
       <button class="btn primary" data-action="again">Play another night</button>
       <button class="btn secondary" data-action="upgrades">${icon('build')}Upgrades${affordableBadge()}</button>
+      <button class="btn secondary" data-action="pass-open">${icon('vip')}Invite a friend: free entry</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
 };
@@ -495,7 +500,11 @@ const render = (): void => {
   unmountMenu();
   app.className = `screen-${screen.kind}`;
   app.innerHTML =
-    screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo)) + (testerOn && testerOpen ? renderTester() : '');
+    screenHtml(screen) +
+    (howTo === null ? '' : renderHowTo(howTo)) +
+    (passStatus === null ? '' : renderPass(progress, passStatus)) +
+    (testerOn && testerOpen ? renderTester() : '');
+  if (passStatus !== null) mountPass(app);
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
@@ -698,6 +707,21 @@ const handle = (action: string, target: HTMLElement): void => {
     case 'howto':
       howTo = 0;
       break;
+    case 'pass-open':
+      passStatus = '';
+      break;
+    case 'pass-close':
+      passStatus = null;
+      break;
+    case 'pass-share':
+      void sharePass(progress).then((status) => {
+        if (passStatus === null) return;
+        passStatus = status;
+        // Only the status line changes, so the pass does not animate in again.
+        const line = app.querySelector<HTMLElement>('.pass-status');
+        if (line) line.textContent = status;
+      });
+      return;
     case 'howto-next':
       howTo = howTo === null ? null : howTo + 1;
       break;
