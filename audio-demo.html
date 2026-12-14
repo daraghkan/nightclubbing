@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Music demo</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0614;
+        --panel: #1a1030;
+        --text: #f3eaff;
+        --accent: #ff4fd8;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.4 system-ui, sans-serif;
+      }
+      h1 {
+        font-size: 1.2rem;
+      }
+      #styles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 8px;
+      }
+      button {
+        padding: 14px 10px;
+        border: 2px solid var(--accent);
+        border-radius: 6px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+      }
+      label {
+        display: block;
+        margin-top: 16px;
+      }
+      input[type='range'] {
+        width: 100%;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .row button {
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Nightclubbing music (dev only)</h1>
+    <p>Tap a style to start. Switching style waits for the end of the bar.</p>
+    <div id="styles"></div>
+    <label
+      >Intensity (crowd) <output id="intensity-value">0.30</output>
+      <input id="intensity" type="range" min="0" max="1" step="0.01" value="0.3"
+    /></label>
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+    <label><input id="mute" type="checkbox" /> Mute</label>
+    <div class="row">
+      <button id="stop" type="button">Stop</button>
+      <button id="download" type="button">Download 28 s WAV</button>
+    </div>
+    <p id="status">Stopped</p>
+    <script type="module" src="/src/audio/demo.ts"></script>
+  </body>
+</html>
