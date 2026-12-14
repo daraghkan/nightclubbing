@@ -1,0 +1,552 @@
+// DJs you can book for a night. Tune fees, draw and reliability here; src/booking.ts applies them.
+// Guest names are affectionate parodies of well-known DJs. They are made-up characters: no real
+// person is involved in, or endorses, this game, and bios joke only about the pun.
+// Resident names are original and made up.
+// Balance check: node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts
+
+import type { StyleId } from './styles';
+
+export type DjKind = 'resident' | 'guest';
+
+// The Club tier add-on level: 0 Bar, 1 Club, 2 Superclub, 3 Festival stage (see clubTier in src/booking.ts).
+export type ClubTier = 0 | 1 | 2 | 3;
+
+export interface Unlock {
+  minCredibility: number;
+  minClubTier: ClubTier;
+}
+
+// How a resident improves with each gig at your club, up to maxGigs.
+export interface Growth {
+  feePerGig: number;
+  drawPerGig: number;
+  credibilityPerGig: number;
+  maxGigs: number;
+}
+
+export interface Dj {
+  id: string;
+  name: string;
+  kind: DjKind;
+  bio: string;
+  // Styles they play best. Booked for any other style, their draw, spend and credibility halve.
+  styles: readonly StyleId[];
+  fee: number;
+  // Extra guests at opening.
+  openingDraw: number;
+  // Extra guests arriving each moment before the late part of the night.
+  draw: number;
+  // Dollars added to what each guest spends per moment (fans pay more at the door and bar).
+  // This is what makes a guest worth it: it pays more the more people the club holds.
+  spendPerHead: number;
+  // Credibility added at closing time, if the police did not shut you down.
+  credibility: number;
+  // Chance they turn up late (opening draw lost, half credibility).
+  lateChance: number;
+  // Chance they cancel on the day (no draw or spend, a credibility hit, most of the fee back).
+  cancelChance: number;
+  unlock: Unlock;
+  growth?: Growth;
+}
+
+const RESIDENT_UNLOCK: Unlock = { minCredibility: 0, minClubTier: 0 };
+const RESIDENT_GROWTH: Growth = { feePerGig: 8, drawPerGig: 0.1, credibilityPerGig: 0.15, maxGigs: 20 };
+
+export const RESIDENTS: readonly Dj[] = [
+  {
+    id: 'laneway-lou',
+    name: 'Laneway Lou',
+    kind: 'resident',
+    bio: 'Started in a bluestone laneway with one speaker and a lot of hope.',
+    styles: ['house', 'disco'],
+    fee: 120,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 0,
+    credibility: 1,
+    lateChance: 0.04,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'hook-turn',
+    name: 'Hook Turn',
+    kind: 'resident',
+    bio: 'Gets to the drop by going the long way round. Always on the right side eventually.',
+    styles: ['techno', 'minimal'],
+    fee: 110,
+    openingDraw: 0,
+    draw: 1,
+    spendPerHead: 0,
+    credibility: 2,
+    lateChance: 0.05,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'tash-thornbury',
+    name: 'Tash Thornbury',
+    kind: 'resident',
+    bio: 'Owns three mirror balls and a fog machine called Kevin.',
+    styles: ['disco', 'house'],
+    fee: 100,
+    openingDraw: 6,
+    draw: 1,
+    spendPerHead: 0,
+    credibility: 0,
+    lateChance: 0.03,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'four-seasons-kaz',
+    name: 'Four Seasons Kaz',
+    kind: 'resident',
+    bio: 'Sunshine, rain, hail and a cold change, all in one set.',
+    styles: ['trance', 'house'],
+    fee: 110,
+    openingDraw: 2,
+    draw: 3,
+    spendPerHead: 0,
+    credibility: 0,
+    lateChance: 0.05,
+    cancelChance: 0.02,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'night-tram',
+    name: 'Night Tram',
+    kind: 'resident',
+    bio: 'Runs all night, mostly on time, and never stops between stations.',
+    styles: ['dnb', 'techno'],
+    fee: 100,
+    openingDraw: 2,
+    draw: 3,
+    spendPerHead: 0,
+    credibility: 1,
+    lateChance: 0.08,
+    cancelChance: 0.02,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'mc-smith-street',
+    name: 'MC Smith Street',
+    kind: 'resident',
+    bio: 'Knows every word, every bouncer and every kebab shop on the strip.',
+    styles: ['hiphop'],
+    fee: 130,
+    openingDraw: 8,
+    draw: 2,
+    spendPerHead: 0,
+    credibility: 1,
+    lateChance: 0.05,
+    cancelChance: 0.02,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'dimmie-sim',
+    name: 'Dimmie Sim',
+    kind: 'resident',
+    bio: 'Steamed or fried, always on the decks by ten.',
+    styles: ['hiphop', 'dnb'],
+    fee: 90,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 0,
+    credibility: 0,
+    lateChance: 0.04,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'parma-pete',
+    name: 'Parma Pete',
+    kind: 'resident',
+    bio: 'Every set comes with chips and salad. Nobody eats the salad.',
+    styles: ['house', 'disco'],
+    fee: 80,
+    openingDraw: 3,
+    draw: 1,
+    spendPerHead: 0,
+    credibility: 0,
+    lateChance: 0.03,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'brunswick-bea',
+    name: 'Brunswick Bea',
+    kind: 'resident',
+    bio: 'Owns more records than furniture, and is fine with that.',
+    styles: ['minimal', 'techno'],
+    fee: 120,
+    openingDraw: 0,
+    draw: 0,
+    spendPerHead: 0,
+    credibility: 3,
+    lateChance: 0.04,
+    cancelChance: 0.01,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+  {
+    id: 'cold-change',
+    name: 'Cold Change',
+    kind: 'resident',
+    bio: 'The room drops ten degrees when the beat does.',
+    styles: ['trance', 'dnb'],
+    fee: 100,
+    openingDraw: 2,
+    draw: 3,
+    spendPerHead: 0,
+    credibility: 0,
+    lateChance: 0.06,
+    cancelChance: 0.02,
+    unlock: RESIDENT_UNLOCK,
+    growth: RESIDENT_GROWTH,
+  },
+];
+
+const SMALL: Unlock = { minCredibility: 20, minClubTier: 0 };
+const MID: Unlock = { minCredibility: 40, minClubTier: 1 };
+const BIG: Unlock = { minCredibility: 60, minClubTier: 2 };
+const HEADLINER: Unlock = { minCredibility: 75, minClubTier: 3 };
+
+export const GUESTS: readonly Dj[] = [
+  // Small names: worth a try once the club has some credibility.
+  {
+    id: 'ben-u-oh',
+    name: 'Ben U-Oh',
+    kind: 'guest',
+    bio: 'Unidentified flying records. Nobody knows what comes next, including Ben.',
+    styles: ['house', 'techno', 'dnb'],
+    fee: 620,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 0.35,
+    credibility: 3,
+    lateChance: 0.08,
+    cancelChance: 0.03,
+    unlock: SMALL,
+  },
+  {
+    id: 'five-tet',
+    name: 'Five Tet',
+    kind: 'guest',
+    bio: 'Brings five of everything, just in case.',
+    styles: ['house', 'minimal'],
+    fee: 650,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 0.35,
+    credibility: 4,
+    lateChance: 0.06,
+    cancelChance: 0.03,
+    unlock: SMALL,
+  },
+  {
+    id: 'floating-pints',
+    name: 'Floating Pints',
+    kind: 'guest',
+    bio: 'Deep cuts, and a perfect head on every pour.',
+    styles: ['house', 'disco'],
+    fee: 650,
+    openingDraw: 6,
+    draw: 2,
+    spendPerHead: 0.4,
+    credibility: 2,
+    lateChance: 0.06,
+    cancelChance: 0.03,
+    unlock: SMALL,
+  },
+  {
+    id: 'jamie-yy',
+    name: 'Jamie yy',
+    kind: 'guest',
+    bio: 'Why? Why not.',
+    styles: ['house', 'disco'],
+    fee: 680,
+    openingDraw: 6,
+    draw: 2,
+    spendPerHead: 0.4,
+    credibility: 3,
+    lateChance: 0.06,
+    cancelChance: 0.04,
+    unlock: SMALL,
+  },
+  {
+    id: 'andy-sea',
+    name: 'Andy Sea',
+    kind: 'guest',
+    bio: 'Drum and bass, straight off the ocean floor. Mind the undertow.',
+    styles: ['dnb'],
+    fee: 575,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 0.4,
+    credibility: 2,
+    lateChance: 0.08,
+    cancelChance: 0.03,
+    unlock: SMALL,
+  },
+  {
+    id: 'dj-jazzy-chef',
+    name: 'DJ Jazzy Chef',
+    kind: 'guest',
+    bio: 'Scratches records and plates. Both come out crispy.',
+    styles: ['hiphop', 'disco'],
+    fee: 620,
+    openingDraw: 8,
+    draw: 2,
+    spendPerHead: 0.35,
+    credibility: 2,
+    lateChance: 0.07,
+    cancelChance: 0.03,
+    unlock: SMALL,
+  },
+  // Mid names: need some upgrades and a following.
+  {
+    id: 'kerri-candler',
+    name: 'Kerri Candler',
+    kind: 'guest',
+    bio: 'Lights one candle at the start of every set. It burns until sunrise.',
+    styles: ['house'],
+    fee: 1550,
+    openingDraw: 6,
+    draw: 3,
+    spendPerHead: 0.85,
+    credibility: 4,
+    lateChance: 0.06,
+    cancelChance: 0.03,
+    unlock: MID,
+  },
+  {
+    id: 'honey-mustard',
+    name: 'Honey Mustard',
+    kind: 'guest',
+    bio: 'Sweet at first, then a kick you did not see coming.',
+    styles: ['house', 'disco'],
+    fee: 1750,
+    openingDraw: 8,
+    draw: 3,
+    spendPerHead: 0.95,
+    credibility: 4,
+    lateChance: 0.07,
+    cancelChance: 0.04,
+    unlock: MID,
+  },
+  {
+    id: 'laurent-garnish',
+    name: 'Laurent Garnish',
+    kind: 'guest',
+    bio: 'Finishes every mix with a sprig of parsley.',
+    styles: ['techno', 'house'],
+    fee: 1600,
+    openingDraw: 6,
+    draw: 3,
+    spendPerHead: 0.8,
+    credibility: 5,
+    lateChance: 0.06,
+    cancelChance: 0.03,
+    unlock: MID,
+  },
+  // A Melbourne take on a South African name: the opposite of a black coffee.
+  {
+    id: 'flat-white',
+    name: 'Flat White',
+    kind: 'guest',
+    bio: 'Smooth, strong and the most-ordered thing in Melbourne. Never served black.',
+    styles: ['house'],
+    fee: 1700,
+    openingDraw: 8,
+    draw: 3,
+    spendPerHead: 1,
+    credibility: 3,
+    lateChance: 0.08,
+    cancelChance: 0.04,
+    unlock: MID,
+  },
+  {
+    id: 'tricep',
+    name: 'Tricep',
+    kind: 'guest',
+    bio: 'Like the famous duo, plus one. Mostly arms in the air.',
+    styles: ['house', 'trance'],
+    fee: 1650,
+    openingDraw: 8,
+    draw: 3,
+    spendPerHead: 0.95,
+    credibility: 3,
+    lateChance: 0.06,
+    cancelChance: 0.04,
+    unlock: MID,
+  },
+  {
+    id: 'charlotte-de-twitte',
+    name: 'Charlotte de Twitte',
+    kind: 'guest',
+    bio: 'Techno so dark the birds stop singing, then start again at 140 bpm.',
+    styles: ['techno'],
+    fee: 1550,
+    openingDraw: 6,
+    draw: 3,
+    spendPerHead: 0.8,
+    credibility: 5,
+    lateChance: 0.07,
+    cancelChance: 0.04,
+    unlock: MID,
+  },
+  {
+    id: 'amelie-lentils',
+    name: 'Amelie Lentils',
+    kind: 'guest',
+    bio: 'Hard, fast and high in protein.',
+    styles: ['techno', 'trance'],
+    fee: 1600,
+    openingDraw: 6,
+    draw: 3,
+    spendPerHead: 0.85,
+    credibility: 4,
+    lateChance: 0.07,
+    cancelChance: 0.04,
+    unlock: MID,
+  },
+  // Big names: a bigger room and a real reputation first.
+  {
+    id: 'peggy-gouda',
+    name: 'Peggy Gouda',
+    kind: 'guest',
+    bio: 'Aged to perfection. The sets get sharper every year.',
+    styles: ['house', 'disco'],
+    fee: 3100,
+    openingDraw: 10,
+    draw: 3,
+    spendPerHead: 1.6,
+    credibility: 5,
+    lateChance: 0.08,
+    cancelChance: 0.05,
+    unlock: BIG,
+  },
+  {
+    id: 'salmon',
+    name: 'Salmon',
+    kind: 'guest',
+    bio: 'Swims upstream through the crowd to reach the booth.',
+    styles: ['house', 'techno'],
+    fee: 3100,
+    openingDraw: 10,
+    draw: 3,
+    spendPerHead: 1.55,
+    credibility: 6,
+    lateChance: 0.08,
+    cancelChance: 0.05,
+    unlock: BIG,
+  },
+  {
+    id: 'sven-bath',
+    name: 'Sven Bath',
+    kind: 'guest',
+    bio: 'Runs a long, hot set. Bring a towel.',
+    styles: ['techno', 'trance'],
+    fee: 2850,
+    openingDraw: 8,
+    draw: 3,
+    spendPerHead: 1.4,
+    credibility: 7,
+    lateChance: 0.1,
+    cancelChance: 0.05,
+    unlock: BIG,
+  },
+  {
+    id: 'ricardo-villalobsters',
+    name: 'Ricardo Villalobsters',
+    kind: 'guest',
+    bio: 'Sets are measured in tides, not hours.',
+    styles: ['minimal', 'techno'],
+    fee: 2300,
+    openingDraw: 4,
+    draw: 2,
+    spendPerHead: 1.1,
+    credibility: 9,
+    lateChance: 0.1,
+    cancelChance: 0.06,
+    unlock: BIG,
+  },
+  {
+    id: 'armin-van-burger',
+    name: 'Armin van Burger',
+    kind: 'guest',
+    bio: 'Builds every breakdown like a stack: bun, patty, hands in the air.',
+    styles: ['trance'],
+    fee: 3350,
+    openingDraw: 12,
+    draw: 4,
+    spendPerHead: 1.75,
+    credibility: 3,
+    lateChance: 0.06,
+    cancelChance: 0.04,
+    unlock: BIG,
+  },
+  // Headliners: the top of the street.
+  {
+    id: 'carl-socks',
+    name: 'Carl Socks',
+    kind: 'guest',
+    bio: 'Plays three decks at once and has never lost a sock in the wash.',
+    styles: ['techno', 'house'],
+    fee: 4400,
+    openingDraw: 12,
+    draw: 3,
+    spendPerHead: 2.1,
+    credibility: 8,
+    lateChance: 0.06,
+    cancelChance: 0.04,
+    unlock: HEADLINER,
+  },
+  {
+    id: 'fred-again-again',
+    name: 'Fred again again..',
+    kind: 'guest',
+    bio: 'Promised one more track. Then again. Then again.',
+    styles: ['house', 'dnb', 'hiphop'],
+    fee: 4900,
+    openingDraw: 15,
+    draw: 3,
+    spendPerHead: 2.35,
+    credibility: 6,
+    lateChance: 0.08,
+    cancelChance: 0.05,
+    unlock: HEADLINER,
+  },
+];
+
+export const DJS: readonly Dj[] = [...RESIDENTS, ...GUESTS];
+
+export const djById = (id: string): Dj | undefined => DJS.find((d) => d.id === id);
+
+// No DJ: the house playlist. Free, never late, but nobody comes for it.
+export const PLAYLIST: Dj = {
+  id: 'playlist',
+  name: 'House playlist',
+  kind: 'resident',
+  bio: 'A laptop behind the bar. Free, and it never cancels.',
+  styles: ['house', 'techno', 'disco', 'dnb', 'hiphop', 'minimal', 'trance'],
+  fee: 0,
+  openingDraw: 0,
+  draw: 0,
+  spendPerHead: 0,
+  credibility: -1,
+  lateChance: 0,
+  cancelChance: 0,
+  unlock: RESIDENT_UNLOCK,
+};
+
+export const bookableById = (id: string): Dj | undefined => (id === PLAYLIST.id ? PLAYLIST : djById(id));

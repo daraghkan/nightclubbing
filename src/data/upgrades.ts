@@ -44,6 +44,8 @@ export interface UpgradeLevel {
   effect: UpgradeEffect;
   // Needed before this level can be bought, on top of the add-on's own prerequisites.
   requires?: readonly Prerequisite[];
+  // Effects that depend on the night's booking (src/booking.ts), shown as extra lines on the upgrade screen.
+  notes?: readonly string[];
 }
 
 export interface Prerequisite {
@@ -163,8 +165,15 @@ export const UPGRADES: readonly Upgrade[] = [
     category: 'rooms',
     emoji: '🚪',
     title: 'Second room',
-    blurb: 'A second sound draws a second crowd.',
-    levels: [{ cost: 7000, name: 'Second room', effect: { capacity: 60, crowdDriftPerMoment: 3 } }],
+    blurb: 'Play a second music style at the same time, for a second crowd.',
+    levels: [
+      {
+        cost: 7000,
+        name: 'Second room',
+        effect: { capacity: 60, crowdDriftPerMoment: 3 },
+        notes: ['Pick a second style each night: half its crowd, cash and credibility'],
+      },
+    ],
     requires: [{ id: 'sound', level: 1 }],
     scene: 'icon',
   },
@@ -436,8 +445,15 @@ export const UPGRADES: readonly Upgrade[] = [
     category: 'unlocks',
     emoji: '📅',
     title: 'Club night',
-    blurb: 'A regular weekly night, like Techno Tuesdays, that builds a loyal crowd.',
-    levels: [{ cost: 3500, name: 'Weekly club night', effect: { startCrowd: 15, credibilityPerNight: 2 } }],
+    blurb: 'Pick a style for your regular night, like Techno Tuesdays. Its regulars come back, and bring friends.',
+    levels: [
+      {
+        cost: 3500,
+        name: 'Weekly club night',
+        effect: {},
+        notes: ['Nights in your club night style: +2 credibility and regulars at opening', 'More regulars each club night, up to +30'],
+      },
+    ],
     requires: [{ id: 'sound', level: 1 }],
     scene: 'icon',
   },
