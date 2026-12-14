@@ -25,7 +25,8 @@
 }
 
 .menu-screen .shop-head h2 {
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .head-buttons {
@@ -77,7 +78,8 @@
 
 .title-menu .btn.menu-item {
   min-height: 52px;
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .title-menu .btn.menu-item:disabled {
@@ -101,7 +103,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -159,7 +161,7 @@
 
 .menu-card p {
   margin: 0;
-  line-height: 1.35;
+  line-height: 22px;
 }
 
 .menu-card a {
@@ -210,18 +212,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .save-info b {
-  font-size: 17px;
+  font-size: 16px;
   color: var(--c-gold);
   overflow-wrap: anywhere;
 }
 
 .save-date {
   color: var(--c-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .save-actions {
@@ -265,7 +267,8 @@
   top: 42%;
   width: var(--tap);
   padding: 0;
-  font-size: 22px;
+  font-size: 24px;
+  line-height: 28px;
   z-index: 2;
 }
 
@@ -311,8 +314,8 @@
 
 .class-info p {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.3;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .class-blurb {
@@ -337,7 +340,7 @@
   grid-template-columns: 64px 1fr 22px;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .stat-bars b {
@@ -434,7 +437,7 @@
 }
 
 .ed-label {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -449,7 +452,8 @@
 
 .ed-cycle .btn {
   padding: 0;
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .ed-swatches {
@@ -545,7 +549,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-muted);
 }
 
@@ -557,7 +561,7 @@
   border-radius: 0;
   background: var(--c-ink);
   color: var(--c-text);
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .name-fields input:focus-visible {
@@ -587,8 +591,8 @@
 
 .decor-info p {
   margin: 2px 0 0;
-  font-size: 14px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 .decor-grid {
@@ -615,8 +619,8 @@
   background: var(--c-slot);
   color: var(--c-muted);
   font-family: var(--font-pixel);
-  font-size: 13px;
-  line-height: 1.1;
+  font-size: 16px;
+  line-height: 18px;
   text-align: center;
   cursor: pointer;
 }
@@ -642,8 +646,8 @@
 
 .decor-note {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 /* Upgrade screen: the decor in use, with a button to change it. */

@@ -40,6 +40,7 @@ import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import { commandPanel, countBadge, isMenuSub, xpBar } from './commandMenu';
 import type { CommandMenuProps, MenuSub } from './commandMenu';
+import { keepTextOnPixels } from './ui/pixelSnap';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -113,6 +114,14 @@ const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 const money = (value: number): string => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-AU')}`;
+// Short cash for tight spots: $12.3k, $245k or $1.23m. The night HUD uses it from $10,000.
+const shortMoney = (value: number): string => {
+  const size = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+  if (size < 10_000) return money(value);
+  if (size < 1_000_000) return `${sign}$${(size / 1000).toFixed(size < 100_000 ? 1 : 0)}k`;
+  return `${sign}$${(size / 1_000_000).toFixed(2)}m`;
+};
 const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0');
 
 const deltaChips = (effect: Effect): string => {
@@ -143,7 +152,7 @@ const hud = (night: Night): string => {
   return `
     <header class="hud" aria-label="Moment ${moment} of ${moments}">
       <span class="clock-time">${clockLabel(night.index, night.club)}</span>
-      <span class="stat" aria-label="Cash">${icon('cash')}<b>${money(cash)}</b></span>
+      <span class="stat" aria-label="Cash ${money(cash)}">${icon('cash')}<b>${shortMoney(cash)}</b></span>
       <span class="stat" aria-label="Credibility">${icon('credibility')}<b>${credibility}</b></span>
       <span class="stat" aria-label="Crowd">${icon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
       <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">${icon('risk')}<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
@@ -370,7 +379,8 @@ const menuProps = (): CommandMenuProps => {
     ownerLevel: progress.rpg ? ownerLabel(progress.rpg) : 'No owner yet',
     xpLabel: xp ? `${xp.label}: ${xp.value}` : '',
     xpShare: xpShare(),
-    cash: money(progress.cash),
+    // The panel fits $999,999; past that it shows $1.23m.
+    cash: Math.abs(progress.cash) < 1_000_000 ? money(progress.cash) : shortMoney(progress.cash),
     credibility: progress.credibility,
     rentWhen: due.nights <= 1 ? 'due tonight' : `in ${due.nights} nights`,
     rentAmount: money(due.amount),
@@ -1223,6 +1233,7 @@ if (import.meta.env.DEV) {
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
+keepTextOnPixels(document.body);
 startSync();
 // A friend's pass link opens the game with ?invite=<code>; rewards show on the street screen when earned.
 captureInvite();

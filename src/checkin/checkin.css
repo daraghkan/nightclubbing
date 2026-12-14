@@ -14,17 +14,18 @@
   margin: 0;
   padding-left: 1.1em;
   color: var(--c-muted);
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .checkin-note {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--c-amber) !important;
 }
 
 .checkin-reward {
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
   font-weight: 700;
   color: var(--c-lime) !important;
 }
@@ -60,7 +61,7 @@
 }
 
 .checkin-credit {
-  font-size: 13px !important;
+  font-size: 16px !important;
   color: var(--c-muted) !important;
   text-align: center;
 }

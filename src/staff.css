@@ -9,13 +9,15 @@
 .stepper .btn {
   width: var(--tap);
   padding: 0;
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .stepper b {
   min-width: 2ch;
   text-align: center;
-  font-size: 20px;
+  font-size: 24px;
+  line-height: 28px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -24,7 +26,7 @@
   min-width: 96px;
   min-height: var(--tap);
   padding: 0 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .upgrade.is-off .up-title b,
@@ -34,8 +36,8 @@
 
 .panel.staff h3 {
   margin: 6px 0 0;
-  font-size: 14px;
-  letter-spacing: 0.12em;
+  font-size: 16px;
+  letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--c-cyan);
 }
@@ -49,7 +51,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .bill-row > span,
@@ -66,7 +68,7 @@
 
 .bill .up-blurb {
   color: var(--c-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* A receipt: one row per line, the total under a rule. */
@@ -80,7 +82,7 @@
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   clip-path: var(--notch);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .bill-lines li {
@@ -94,7 +96,7 @@
   margin-top: 2px;
   padding-top: 4px;
   border-top: var(--px) dashed var(--c-wall-light);
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .money-note {
@@ -103,8 +105,8 @@
   align-items: center;
   gap: 6px;
   padding: 2px 4px;
-  font-size: 15px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 20px;
 }
 
 .money-note > span {
@@ -139,6 +141,6 @@
 }
 
 .shop-cash.wages-tag span {
-  font-size: 13px;
+  font-size: 16px;
   color: var(--c-muted);
 }
