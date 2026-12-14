@@ -2,6 +2,7 @@ import './style.css';
 import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
+import { openCheckIn } from './checkin/ui';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
 import type { Upgrade, UpgradeLevels } from './data/upgrades';
@@ -265,6 +266,7 @@ const renderStart = (): string => `
       <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
       <button class="btn secondary" data-action="howto">❓ How to play</button>
     </div>
+    <button class="btn secondary" data-action="checkin">Check in at a real club</button>
     ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
     ${testerButton()}
   </main>`;
@@ -599,6 +601,16 @@ const handle = (action: string, target: HTMLElement): void => {
       if (after) after.scrollTop = scroll;
       return;
     }
+    case 'checkin':
+      openCheckIn({
+        tester: testerOn,
+        addCredibility: (amount) => {
+          progress = { ...progress, credibility: Math.min(100, progress.credibility + amount) };
+          saveProgress(progress);
+          render();
+        },
+      });
+      return;
     case 'howto':
       howTo = 0;
       break;
