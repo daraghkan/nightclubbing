@@ -31,6 +31,7 @@ import type { DecorId } from './scene/decor';
 import type { MenuScreen } from './creator/menus';
 import { mountPass, renderPass, sharePass } from './share/pass';
 import { board, playerHeat, playerRank, renderBoard } from './hottest';
+import { startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
 import type { IconKey } from './ui/icons';
 
@@ -1085,3 +1086,4 @@ if (import.meta.env.DEV) {
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
+startSync();

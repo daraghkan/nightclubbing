@@ -1,0 +1,57 @@
+# Game server: setup and how it works
+
+The server is Cloudflare Pages Functions in `functions/`, with one Cloudflare D1 database. It runs on the same Pages project as the game, so there is no second service to deploy. Every route lives under `/api/`, so the game's own files never go through a Function (that keeps the free tier for real requests).
+
+The game works without the server. Until the database is bound, every route answers `503 {"error":"no_database"}` and the game carries on with saves on the phone only.
+
+## Owner steps in the Cloudflare dashboard
+
+Do these once. They need the Cloudflare account that hosts the `nightclubbing` Pages project.
+
+1. **Create the database.** Go to Storage and Databases > D1 SQL Database > Create. Name it `nightclubbing`, keep the default location, and click Create. The free plan is enough.
+2. **Bind it to production.** Go to Workers and Pages > `nightclubbing` > Settings > Bindings. With the environment set to **Production**, click Add > D1 database. Set the variable name to `DB` (exactly that) and the database to `nightclubbing`. Save.
+3. **Bind it to previews.** On the same page, switch the environment to **Preview** and add the same binding: `DB` to `nightclubbing`. Without it, pull request previews run with online features off.
+   - Previews then share the live database. That is fine while there are few players. For a separate one, create `nightclubbing-preview` in step 1 and bind that here instead.
+4. **Add the rate-limit salt.** In Settings > Variables and Secrets, click Add, choose type **Secret**, name it `RATE_LIMIT_SALT` and paste any long random text (for example from a password generator). Do it for Production and Preview. The server hashes network addresses with it to count new accounts a day; without it the salt is a fixed value from this public repo, and the hash could be reversed. The privacy page relies on this step.
+5. **Redeploy.** Bindings take effect on the next deployment: Deployments > the latest production deployment > ... > Retry deployment, or merge any pull request.
+
+There is no SQL to run. The server creates and upgrades its own tables on first use (`functions/_lib/schema.ts`).
+
+**Check it worked:** open https://nightclubbing.pages.dev/api/health. `{"ok":true}` means the server and database are ready; `{"error":"no_database"}` means the binding is missing or the deployment is older than the binding.
+
+The repo's `wrangler.toml` is for local testing only. It has no `pages_build_output_dir` key on purpose, so Cloudflare ignores it and the dashboard bindings stay in charge. Do not add that key unless the bindings move into the file.
+
+## Running it locally
+
+```sh
+pnpm dev:server   # builds, then serves the game and /api on http://localhost:8788 with a local database
+```
+
+The local database lives in `.wrangler/` (ignored by git). Look inside it with `pnpm exec wrangler d1 execute nightclubbing --local --command "select * from clubs"`. Plain `pnpm dev` has no server, which the game treats as offline.
+
+## Routes
+
+| Route | What it does |
+| :--- | :--- |
+| `GET /api/health` | `{"ok":true}` when the database is ready. |
+| `POST /api/account` | Makes a guest account. Returns `accountId` and `secret` once. At most 20 a day from one network. Expired counters are removed on each call. |
+| `GET /api/clubs` | The account's clubs with their saves and checked numbers. |
+| `PUT /api/clubs/:slot` | Saves slot 1 to 3. `clubId: null` starts a new club there; otherwise the save must be for the club already in that slot and no older than the stored one. At most 12 saves a minute per account. |
+| `DELETE /api/clubs/:slot` | Removes that slot's club. |
+
+Requests that need the account send `Authorization: Bearer <accountId>.<secret>`. The server keeps only a SHA-256 hash of the secret and compares hashes in constant time.
+
+## Checked numbers (anti-cheat)
+
+The save is stored as sent, so the player gets it back. Beside it the server keeps the numbers it stands behind: nights, credibility and club tier (`check` in `functions/_lib/clubs.ts`). The board and invite rewards will use only these.
+
+- Nights never go down, and a club can have at most 2 plus 20 for every hour since it first reached the server.
+- Credibility can rise by at most 30 for each night gained, plus up to 10 an hour for check-ins. It stays within 0 to 100.
+- Club tier can rise by at most one more than the nights gained.
+- A claim over the limit is capped, not refused, and catches up on later syncs, so an honest fast player loses nothing for long. A save from before accounts starts from a new club's numbers and catches up at 20 nights an hour.
+
+These stop typed-in numbers and the tester tools from topping the board. They do not stop someone who plays honestly fast, and the save itself is still worked out in the browser.
+
+## What the game does
+
+`src/online/` holds the browser side. On launch the game makes a guest account in the background (`identity.ts`). Every save marks its slot as changed; changes go up 20 seconds after the last save, when the game is put away, and when the phone comes back online (`sync.ts`). Account details and the slot-to-club links are kept under their own keys (`nightclubbing:account`, `nightclubbing:sync`), apart from the save slots.

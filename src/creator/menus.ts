@@ -141,6 +141,7 @@ const renderCredits = (): string => `
       <p>Pixel font: Pixelify Sans, by the Pixelify Sans Project Authors, under the SIL Open Font License 1.1.</p>
       <p>Real club locations for check-ins: &copy; OpenStreetMap contributors, under the Open Database Licence.</p>
       <p>The code is open source under the AGPL-3.0. The name, logo and art are not; see TRADEMARKS.md on <a href="https://github.com/daraghkan/nightclubbing" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p>What the game keeps about you: <a href="/privacy.html">Privacy</a>.</p>
       <button class="btn primary" data-action="menu-credits-close">Close</button>
     </div>
   </div>`;

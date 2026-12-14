@@ -1,33 +1,31 @@
 # Online hottest clubs: plan
 
-Status: not built. Player accounts and a server were approved as the next job (2026-12-14), so the online board comes with them (phase 3), and phases 1 and 2 are only needed if real players should see each other sooner.
+Status: the server foundation is built (guest accounts and synced saves, 2026-12-14). The board still ranks against made-up rivals; server-recorded heat is the next step. Server setup and routes: `docs/server-setup.md`.
 
 ## What exists today
 
-- **No server and no stored scores.** The board in the game (`src/hottest.ts`) ranks your club against nine made-up rival clubs. Your heat is worked out from your save each time the board opens; the rivals' heat is worked out from your night count. Nothing is sent anywhere.
-- **No player id.** A club is a save slot in the browser's local storage (`nightclubbing:slot:1` to `3`, `src/storage.ts`). The same person on another phone, or after clearing site data, is a new club.
-- **The free entry pass** (`src/share/pass.ts`) shares the plain game link, `https://nightclubbing.pages.dev/`. It carries no club, owner or player id, so the game cannot tell who invited whom yet.
+- **A server with guest accounts.** Cloudflare Pages Functions in `functions/` and a D1 database. On first launch the game makes a guest account in the background: an account id plus a device secret, kept in the browser under `nightclubbing:account`. No name or email is asked for. Online features stay off until the owner binds the database (`docs/server-setup.md`).
+- **Each save slot is a club on the server.** Saves upload a little after each save, when the game is put away and when the phone comes back online (`src/online/sync.ts`). The club id for each slot is kept under `nightclubbing:sync`. Offline play is unchanged.
+- **Checked numbers.** Beside each save the server keeps nights, credibility and club tier, capped by what real play allows (`check` in `functions/_lib/clubs.ts`). These are what the board and invite rewards will use.
+- **The board is still local.** `src/hottest.ts` ranks your club against nine made-up rivals, with heat worked out in the browser.
+- **The free entry pass** (`src/share/pass.ts`) still shares the plain game link with no invite id.
 
-## The problem to solve first
+## Why checked numbers
 
-Every club lives only in its own browser. A server that accepts a score from a browser cannot tell a real score from a typed one: anyone can open the developer tools and send "credibility 100". So an online board before accounts is a board anyone can top.
-
-## Phases
-
-1. **Read-only board with honest labels (small).** A Cloudflare Pages Function (`functions/api/board.ts`) and a Cloudflare D1 table `clubs (id, club_name, heat, nights, updated_at)`. The game sends its heat after each night with a random club id kept in the browser. The board shows the top 20 and your place, marked "unchecked scores". Names are filtered for length and a word list. Cost: free tier. Risk: fake scores, so it is a toy until phase 3.
-2. **Rate limits and sanity checks (small).** One score per club id an hour; heat can rise by at most the most a single night can add; club ids older than 30 days with no score drop off. This stops casual cheating, not a determined player.
-3. **Accounts and server-held state (large, already on the backlog).** The server keeps each club's state and plays each night's choices itself, so the score is the server's own. Then the board can drop the "unchecked" label, reset weekly ("Weekly street rankings") and show friends' clubs.
+A server that takes a score from a browser cannot tell a real score from a typed one. The first plan had an unchecked board first, then sanity limits, then the server replaying each night. Accounts came first instead, with the sanity limits built in: the server caps how fast nights, credibility and tier can grow, so typed-in numbers and the tester tools cannot top the board. The night itself is still played in the browser. Replaying each night's choices on the server is the stronger fix, and stays an option if cheating becomes a problem.
 
 Rival clubs stay on the board until there are enough real players to fill it, so a new street never looks empty.
 
-## For the accounts job
+## Next steps, one pull request each
 
-- Give each club a server id, and add it to the pass link (for example `?invite=<id>`) so invite rewards can find the friend who sent it.
-- Move heat into the server's own record of each night, with the same formula as `playerHeat` in `src/hottest.ts`.
-- Keep the rivals as filler until a street has enough real clubs.
+1. **Done: server, guest accounts, save sync, checked numbers, privacy page** (`public/privacy.html`).
+2. **Server board.** `GET /api/board` works out heat on the server from the checked numbers, with the same formula as `playerHeat` in `src/hottest.ts` (shared, not copied). Real clubs replace rivals when online; rivals fill the gaps until there are enough. Club names get a word-list filter before they show.
+3. **Email-link sign-in.** Optional upgrade of the guest account so clubs move between devices. No passwords. The email sender is an interface with a stub until a provider is set up.
+4. **Invite rewards.** The pass link carries the inviter's public invite code (`?invite=<code>`). A friend counts once their club has played its first night on the server; both get a small gift then, and a bigger shared reward at five checked nights. Gated by checked nights (which grow at most 20 an hour), one reward per new account, and a cap on rewards per inviter a week, so one person with many guest accounts cannot farm them.
+5. **Shared street and visits.** See friends' clubs on a street, open their club scene, and leave a small tip or boost once a day. Nothing a visitor does can hurt the club.
 
 ## Decisions for the owner
 
-- Whether phase 1 (an unchecked board) is worth shipping before accounts.
+- Whether pull request previews share the live database or get their own (`docs/server-setup.md`, step 3).
 - Which club names are allowed (any text, or picked from a list).
 - Whether the board is global or one street per city.
