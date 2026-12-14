@@ -12,7 +12,7 @@ Do these once. They need the Cloudflare account that hosts the `nightclubbing` P
 2. **Bind it to production.** Go to Workers and Pages > `nightclubbing` > Settings > Bindings. With the environment set to **Production**, click Add > D1 database. Set the variable name to `DB` (exactly that) and the database to `nightclubbing`. Save.
 3. **Bind it to previews.** On the same page, switch the environment to **Preview** and add the same binding: `DB` to `nightclubbing`. Without it, pull request previews run with online features off.
    - Previews then share the live database. That is fine while there are few players. For a separate one, create `nightclubbing-preview` in step 1 and bind that here instead.
-4. **Optional: a rate-limit salt.** In Settings > Variables and Secrets, add a secret `RATE_LIMIT_SALT` with any long random text, for both environments. It makes the hashed network codes (see below) harder to guess. Without it a fixed salt is used.
+4. **Add the rate-limit salt.** In Settings > Variables and Secrets, click Add, choose type **Secret**, name it `RATE_LIMIT_SALT` and paste any long random text (for example from a password generator). Do it for Production and Preview. The server hashes network addresses with it to count new accounts a day; without it the salt is a fixed value from this public repo, and the hash could be reversed. The privacy page relies on this step.
 5. **Redeploy.** Bindings take effect on the next deployment: Deployments > the latest production deployment > ... > Retry deployment, or merge any pull request.
 
 There is no SQL to run. The server creates and upgrades its own tables on first use (`functions/_lib/schema.ts`).
@@ -34,7 +34,7 @@ The local database lives in `.wrangler/` (ignored by git). Look inside it with `
 | Route | What it does |
 | :--- | :--- |
 | `GET /api/health` | `{"ok":true}` when the database is ready. |
-| `POST /api/account` | Makes a guest account. Returns `accountId` and `secret` once. At most 20 a day from one network. |
+| `POST /api/account` | Makes a guest account. Returns `accountId` and `secret` once. At most 20 a day from one network. Expired counters are removed on each call. |
 | `GET /api/clubs` | The account's clubs with their saves and checked numbers. |
 | `PUT /api/clubs/:slot` | Saves slot 1 to 3. `clubId: null` starts a new club there; otherwise the save must be for the club already in that slot and no older than the stored one. At most 12 saves a minute per account. |
 | `DELETE /api/clubs/:slot` | Removes that slot's club. |

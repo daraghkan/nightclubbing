@@ -3,13 +3,14 @@
 
 import { json } from '../_lib/http';
 import { newAccountId, newSecret, sha256 } from '../_lib/auth';
-import { hit, networkKey } from '../_lib/rateLimit';
+import { hit, networkKey, pruneExpired } from '../_lib/rateLimit';
 import { route } from '../_lib/route';
 
 // New guest accounts a day from one network. A household or a café shares one address, so this is generous.
 const ACCOUNTS_PER_DAY = 20;
 
 export const onRequestPost = route(async ({ request, db, env }) => {
+  await pruneExpired(db);
   await hit(db, networkKey(request, env.RATE_LIMIT_SALT ?? 'nightclubbing', 'account'), ACCOUNTS_PER_DAY, 86_400_000);
   const id = newAccountId();
   const secret = newSecret();

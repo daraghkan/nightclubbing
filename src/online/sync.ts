@@ -78,7 +78,7 @@ interface SaveReply {
   clubId: string;
 }
 
-const uploadSlot = async (account: Credentials, slot: number, keepalive: boolean): Promise<'done' | 'retry' | 'stop'> => {
+const uploadSlot = async (account: Credentials, slot: number, keepalive: boolean, again = true): Promise<'done' | 'retry' | 'stop'> => {
   const s = slotState(slot);
   if (s.deleted) {
     const result = await request<null>('DELETE', `/api/clubs/${slot}`, { credentials: account, keepalive });
@@ -101,9 +101,12 @@ const uploadSlot = async (account: Credentials, slot: number, keepalive: boolean
     return 'done';
   }
   if (result.status === 401) return 'stop';
-  // The server's club for this slot is a different one (the account changed or the slot was replaced
-  // elsewhere): this slot becomes a new club next time.
-  if (result.code === 'conflict') setSlot(slot, { ...current, clubId: null });
+  // The server's club for this slot is a different one (a new game was started over this slot, or the
+  // slot was replaced elsewhere): send it again as a new club.
+  if (result.code === 'conflict') {
+    setSlot(slot, { ...current, clubId: null });
+    return again ? uploadSlot(account, slot, keepalive, false) : 'retry';
+  }
   // The server holds a newer save for this club; keep the local one as it is.
   if (result.code === 'stale') setSlot(slot, { ...current, changed: false });
   if (result.code === 'no_database' || result.code === 'no_server') serverMissing = true;

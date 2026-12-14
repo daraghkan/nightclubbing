@@ -17,12 +17,16 @@ export const hit = async (db: D1Database, rawKey: string, limit: number, windowM
     )
     .bind(key, now + windowMs, now)
     .first<{ count: number }>();
-  // Clears old counters now and then, so the table stays small.
-  if (Math.random() < 0.02) await db.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(now).run();
   if ((row?.count ?? 0) > limit) throw new ApiError(429, 'rate_limited');
 };
 
-// The caller's network, hashed with a salt that changes every day, so the stored key cannot be turned back into an address.
+// Removes expired counters. Run on every new account, so a network's counter never outlives its day by long.
+export const pruneExpired = async (db: D1Database): Promise<void> => {
+  await db.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(Date.now()).run();
+};
+
+// The caller's network, hashed with the date and a secret salt (RATE_LIMIT_SALT), so the stored key cannot be
+// turned back into an address without the salt.
 export const networkKey = (request: Request, salt: string, purpose: string): string => {
   const address = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const day = new Date().toISOString().slice(0, 10);

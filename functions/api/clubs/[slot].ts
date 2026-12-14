@@ -1,6 +1,7 @@
 // PUT /api/clubs/:slot saves one slot's club; DELETE /api/clubs/:slot removes it.
 // PUT with clubId null starts a new club in the slot (a new game), replacing whatever was there.
-// PUT with a clubId updates that club; a save older than the stored one is refused as stale.
+// PUT with a clubId updates that club; a save older than the stored one is refused as stale, and one with
+// fewer nights is refused as a conflict (a new game), after which the game sends it again as a new club.
 
 import { authenticate, newAccountId } from '../../_lib/auth';
 import { check, MAX_SAVE_BYTES, parseSave, parseSlot, STARTING } from '../../_lib/clubs';
@@ -12,6 +13,7 @@ import { route } from '../../_lib/route';
 interface StoredClub extends Checked {
   id: string;
   last_played: string;
+  claimed_nights: number;
   created_at: number;
   updated_at: number;
 }
@@ -26,7 +28,7 @@ export const onRequestPut = route(async ({ request, db, params }) => {
   const { clubId, save } = parseSave(await readJson(request, MAX_SAVE_BYTES + 1_000));
   const now = Date.now();
   const stored = await db
-    .prepare('SELECT id, last_played, created_at, updated_at, nights, credibility, tier FROM clubs WHERE account_id = ? AND slot = ?')
+    .prepare('SELECT id, last_played, claimed_nights, created_at, updated_at, nights, credibility, tier FROM clubs WHERE account_id = ? AND slot = ?')
     .bind(accountId, slot)
     .first<StoredClub>();
 
@@ -45,7 +47,8 @@ export const onRequestPut = route(async ({ request, db, params }) => {
     return json({ clubId: id, checked }, 201);
   }
 
-  if (!stored || stored.id !== clubId) throw new ApiError(409, 'conflict');
+  // Nights only ever grow within one club, so fewer nights than before means a new game in this slot.
+  if (!stored || stored.id !== clubId || save.nights < stored.claimed_nights) throw new ApiError(409, 'conflict');
   if (save.lastPlayed < stored.last_played) throw new ApiError(409, 'stale');
   const checked = check(stored, save, (now - stored.updated_at) / 3_600_000, (now - stored.created_at) / 3_600_000);
   await db

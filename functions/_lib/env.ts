@@ -3,6 +3,7 @@
 // which the game treats the same as being offline. See docs/server-setup.md.
 export interface Env {
   DB?: D1Database;
-  // Mixed into the daily hash used to rate-limit new accounts per network. Optional; set as a secret.
+  // Mixed into the daily hash used to rate-limit new accounts per network. Set it as a secret: without it a
+  // fixed salt from this repo is used, and the hash is then no protection for the address.
   RATE_LIMIT_SALT?: string;
 }
