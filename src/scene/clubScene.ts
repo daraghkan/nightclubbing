@@ -15,6 +15,8 @@ import {
   LEGS,
   MAX_DANCERS,
   MAX_QUEUE,
+  NEON_LOOKS,
+  OUTFIT_SHIRTS,
   OVERLAYS,
   PALETTE,
   PANTS,
@@ -166,6 +168,20 @@ const STAFF = {
   }),
 } as const satisfies Record<string, Look>;
 
+// Staff outfits bought in the shop recolour the door and bar staff.
+const dressed = (look: Look, level: number): Look => {
+  const shirt = OUTFIT_SHIRTS[level];
+  return shirt ? makeLook(`${look.key}-outfit${level}`, { ...look, shirt }) : look;
+};
+
+const SECURITY = makeLook('security', {
+  head: 'short',
+  hair: pick(HAIRS, 2),
+  skin: pick(SKINS, 2),
+  shirt: [PALETTE.ink, '#1c1826', '#3a3450'],
+  pants: pick(PANTS, 1),
+});
+
 const VIP_GUESTS: readonly Look[] = [
   makeLook('vip1', { head: 'long', hair: pick(HAIRS, 1), skin: pick(SKINS, 1), shirt: [PALETTE.amberDark, PALETTE.gold, '#fff0a0'], pants: pick(PANTS, 0) }),
   makeLook('vip2', { head: 'short', hair: pick(HAIRS, 2), skin: pick(SKINS, 3), shirt: [PALETTE.ink, '#1c1826', PALETTE.gold], pants: pick(PANTS, 0) }),
@@ -221,7 +237,9 @@ const dancerTarget = (state: SceneState): number => {
 const queueTarget = (state: SceneState): number => {
   if (state.shutDown || state.phase === 'closed') return 0;
   if (state.reaction === 'packed') return MAX_QUEUE;
-  const demand = state.credibility / 20 + (state.crowd / state.capacity) * 1.5;
+  // Promoters keep a longer queue outside.
+  const promoted = levelOf(state.upgrades, 'promoters') > 0 ? 2 : 0;
+  const demand = state.credibility / 20 + (state.crowd / state.capacity) * 1.5 + promoted;
   return Math.min(MAX_QUEUE, Math.max(1, Math.round(demand)));
 };
 
@@ -377,7 +395,13 @@ export const createClubScene = (): ClubScene => {
     const U = UPGRADE_LAYOUT;
     const lv = (id: string): number => levelOf(levels, id);
     // Ceiling and back wall: a dithered gradient from dark to lit near the floor.
-    ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.ink, PALETTE.ceiling]);
+    // With the rooftop terrace, the ceiling opens to a night sky with stars.
+    if (lv('rooftop') >= 1) {
+      ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.policeDark, PALETTE.ink]);
+      for (let i = 0; i < 14; i += 1) px((i * 53 + 7) % SCENE_WIDTH, (i * 17 + 3) % (L.truss - 10), 1, 1, PALETTE.white, g);
+    } else {
+      ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.ink, PALETTE.ceiling]);
+    }
     ditherFill(g, 0, L.truss, SCENE_WIDTH, L.wainscot - L.truss, [PALETTE.ceiling, PALETTE.wallDark, PALETTE.wall, PALETTE.wallMid]);
     for (let x = 30; x < SCENE_WIDTH; x += 30) {
       px(x, L.truss + 4, 1, L.wainscot - L.truss - 4, PALETTE.wallDark, g);
@@ -499,6 +523,11 @@ export const createClubScene = (): ClubScene => {
       }
     }
 
+    // Air conditioning units high on the back wall.
+    if (lv('aircon') >= 1) U.airconSpots.forEach((spot) => paintGrid(g, SPRITES.aircon, spot.x, spot.y, inkResolver));
+    // Free water station by the bar.
+    if (lv('water') >= 1) paintGrid(g, SPRITES.cooler, U.coolerX, U.coolerY, inkResolver);
+
     // Dance floor level 2: podiums at the sides of the floor.
     if (lv('floor') >= 2) {
       U.podiums.forEach((p) => {
@@ -533,6 +562,21 @@ export const createClubScene = (): ClubScene => {
     px(0, L.kerbY, SCENE_WIDTH, 2, PALETTE.kerb, g);
     px(0, L.kerbY + 2, SCENE_WIDTH, SCENE_HEIGHT - L.kerbY - 2, PALETTE.road, g);
     for (let x = 4; x < SCENE_WIDTH; x += 24) px(x, SCENE_HEIGHT - 3, 12, 1, PALETTE.brassDark, g);
+
+    // Food truck at the kerb, left of the queue.
+    if (lv('foodtruck') >= 1) {
+      const tx = U.truckX;
+      const ty = U.truckY;
+      px(tx, ty, 17, 18, PALETTE.amber, g);
+      px(tx, ty, 17, 2, PALETTE.amberDark, g);
+      px(tx + 2, ty + 5, 12, 6, PALETTE.ink, g);
+      px(tx + 2, ty + 5, 12, 1, PALETTE.red, g);
+      px(tx + 3, ty + 7, 3, 3, PALETTE.lime, g);
+      px(tx + 8, ty + 7, 4, 2, PALETTE.amberDark, g);
+      px(tx, ty + 12, 17, 1, PALETTE.red, g);
+      px(tx + 2, ty + 18, 4, 3, PALETTE.ink, g);
+      px(tx + 11, ty + 18, 4, 3, PALETTE.ink, g);
+    }
 
     // Rope line for the queue.
     const ropeY = L.streetFeetY - 14;
@@ -583,6 +627,12 @@ export const createClubScene = (): ClubScene => {
       px(dx + 3, L.boothTop - 3, 8, 1, PALETTE.darkGrey, g);
     });
     px(L.djX - 4, L.boothTop - 2, 8, 2, PALETTE.darkGrey, g);
+    // Better DJ booth: gold trim and a lit front panel.
+    if (levelOf(levels, 'booth') >= 1) {
+      px(L.boothLeft, L.boothTop, bw, 1, PALETTE.gold, g);
+      px(L.boothLeft + 4, U.boothGlowY, bw - 8, 1, PALETTE.gold, g);
+      px(L.boothLeft + 4, U.boothGlowY + 6, bw - 8, 1, PALETTE.gold, g);
+    }
   };
 
   // The still layers are redrawn when the club's add-ons change.
@@ -769,10 +819,17 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
-  const drawTiles = (beat: number, band: number): void => {
+  const drawTiles = (beat: number, band: number, pattern: number): void => {
     const ramps = TILE_RAMPS.slice(0, 2 + band);
     TILES.forEach((tile) => {
-      const lit = (tile.col * 3 + tile.row * 5 + beat) % 4 < band + 1;
+      // Patterns from the shop: 1 is a checkerboard, 2 a ripple out from the middle.
+      const ripple = Math.round(Math.hypot(tile.col - 3.5, (tile.row - 2.5) * 1.4));
+      const lit =
+        pattern === 1
+          ? (tile.col + tile.row + beat) % 2 === 0
+          : pattern === 2
+            ? (((ripple - beat) % 4) + 4) % 4 < Math.max(1, Math.min(2, band))
+            : (tile.col * 3 + tile.row * 5 + beat) % 4 < band + 1;
       if (!lit) return;
       const ramp: Ramp = pick(ramps, tile.col + tile.row * 2 + beat);
       tile.spans.forEach((s, i) => {
@@ -818,16 +875,20 @@ export const createClubScene = (): ClubScene => {
     ctx.globalCompositeOperation = 'source-over';
   };
 
-  const drawMirrorBall = (beat: number, band: number, musicOn: boolean): void => {
+  const drawMirrorBall = (beat: number, band: number, musicOn: boolean, style: number): void => {
     const { mirrorBallX: bx, mirrorBallY: by } = LAYOUT;
-    px(bx, LAYOUT.truss, 1, by - 7 - LAYOUT.truss, PALETTE.darkGrey);
-    const r = 6;
+    const r = style >= 2 ? 9 : 6;
+    px(bx, LAYOUT.truss, 1, by - r - 1 - LAYOUT.truss, PALETTE.darkGrey);
+    const gold = style >= 1;
+    const hi = gold ? PALETTE.gold : PALETTE.white;
+    const mid = gold ? PALETTE.amber : PALETTE.grey;
+    const low = gold ? PALETTE.amberDark : PALETTE.darkGrey;
     for (let dy = -r; dy <= r; dy += 1) {
       for (let dx = -r; dx <= r; dx += 1) {
         if (dx * dx + dy * dy > r * r + 2) continue;
-        const facet = (Math.floor((dx + 7) / 2) + Math.floor((dy + 7) / 2) + (musicOn ? beat : 0)) % 2 === 0;
+        const facet = (Math.floor((dx + 10) / 2) + Math.floor((dy + 10) / 2) + (musicOn ? beat : 0)) % 2 === 0;
         const lightSide = dx + dy < 0;
-        const colour = lightSide ? (facet ? PALETTE.white : PALETTE.grey) : facet ? PALETTE.grey : PALETTE.darkGrey;
+        const colour = lightSide ? (facet ? hi : mid) : facet ? mid : low;
         px(bx + dx, by + dy, 1, 1, colour);
       }
     }
@@ -846,20 +907,20 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
-  const drawNeon = (t: number, lit: boolean): void => {
+  const drawNeon = (t: number, lit: boolean, look: { sign: string; bar: string }): void => {
     const sign = SPRITES.cocktailSign;
     const x = 18;
     const y = 66;
     if (lit) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.18 + Math.sin(t * 3) * 0.03;
-      px(x - 3, y - 3, sign[0].length + 6, sign.length + 6, PALETTE.pinkDark);
+      px(x - 3, y - 3, sign[0].length + 6, sign.length + 6, look.sign);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
-    paintGrid(ctx, sign, x, y, (c) => (lit ? inkResolver(c) : c === '.' ? null : PALETTE.wallLight));
+    paintGrid(ctx, sign, x, y, (c) => (lit ? (c === 'M' ? look.sign : inkResolver(c)) : c === '.' ? null : PALETTE.wallLight));
     // Club name bar above the LED wall, high on the wall where short screens can cut it.
-    const barColour = lit ? PALETTE.cyan : PALETTE.wallLight;
+    const barColour = lit ? look.bar : PALETTE.wallLight;
     px(LAYOUT.ledLeft + 4, 44, LAYOUT.ledRight - LAYOUT.ledLeft - 8, 1, barColour);
     px(LAYOUT.ledLeft + 4, 56, LAYOUT.ledRight - LAYOUT.ledLeft - 8, 1, barColour);
     for (let i = 0; i < 7; i += 1) px(LAYOUT.ledLeft + 8 + i * 7, 48, 4, 5, lit ? pick(BEAM_COLOURS, i) : PALETTE.wallMid);
@@ -1015,6 +1076,52 @@ export const createClubScene = (): ClubScene => {
     });
   };
 
+  // Rooftop: festoon lights strung across the sky, twinkling.
+  const drawFestoon = (t: number, lit: boolean): void => {
+    for (let x = 4; x < SCENE_WIDTH; x += 8) {
+      const sag = Math.round(Math.sin(((x % 60) / 60) * Math.PI) * 5);
+      const y = 6 + sag;
+      px(x, y - 1, 8, 1, PALETTE.darkGrey);
+      const on = lit && (Math.floor(t * 2) + x) % 5 !== 0;
+      px(x + 3, y, 2, 2, on ? PALETTE.doorGlow : PALETTE.brassDark);
+    }
+  };
+
+  // Fog: soft drifting bands over the floor.
+  const drawFog = (t: number): void => {
+    ctx.globalAlpha = 0.1;
+    for (let i = 0; i < 4; i += 1) {
+      const y = LAYOUT.floorTop - 10 + i * 18;
+      const drift = Math.sin(t * 0.4 + i) * 20;
+      for (let x = -20; x < SCENE_WIDTH + 20; x += 2) {
+        const thick = 6 + Math.round(Math.sin(x * 0.08 + t * 0.6 + i) * 3);
+        if (dithered(x, y, 0.5)) ctx.fillStyle = PALETTE.grey;
+        else ctx.fillStyle = PALETTE.white;
+        ctx.fillRect(Math.round(x + drift), y, 2, thick);
+      }
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // Photographer: a flash somewhere on the floor every couple of seconds.
+  const drawCameraFlash = (t: number): void => {
+    const slot = Math.floor(t / 1.7);
+    if (t - slot * 1.7 > 0.15) return;
+    const spot = DANCE_SPOTS[(slot * 7) % DANCE_SPOTS.length];
+    if (!spot) return;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5;
+    px(spot.x - 10, spot.y - 34, 20, 20, PALETTE.white);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    paintGrid(ctx, SPRITES.star, spot.x - 2, spot.y - 26, inkResolver);
+  };
+
+  const drawMascot = (beat: number, musicOn: boolean): void => {
+    const hop = musicOn && beat % 2 === 0 ? 1 : 0;
+    paintGrid(ctx, SPRITES.penguin, UPGRADE_LAYOUT.mascotX, UPGRADE_LAYOUT.mascotY - hop, inkResolver, musicOn && beat % 4 >= 2);
+  };
+
   const drawScanner = (t: number): void => {
     const x = UPGRADE_LAYOUT.scannerX;
     const y = LAYOUT.streetFeetY;
@@ -1037,9 +1144,13 @@ export const createClubScene = (): ClubScene => {
     const interiorH = LAYOUT.ledgeTop;
     const lv = (id: string): number => levelOf(state.upgrades, id);
     const U = UPGRADE_LAYOUT;
+    const outfit = lv('outfits');
+    // The strobe and LED wall add-on runs the LED wall one light band brighter.
+    const ledBand = musicOn && lv('strobe') >= 1 ? Math.min(3, band + 1) : band;
 
     ctx.drawImage(backLayer, 0, 0);
-    drawLedWall(beat, beatPhase, musicOn, band);
+    if (lv('rooftop') >= 1) drawFestoon(t, !shut);
+    drawLedWall(beat, beatPhase, musicOn, ledBand);
     drawSpeakerCones(beatPhase, musicOn);
     if (djHere) {
       const nod = musicOn && beatPhase < 0.25 ? 1 : 0;
@@ -1052,11 +1163,11 @@ export const createClubScene = (): ClubScene => {
     if (lv('bar') >= 2) {
       // Bar level 2: a second bartender, shaking on the off beat.
       const [firstX = LAYOUT.bartenderX, secondX = LAYOUT.bartenderX] = U.bartenderXs;
-      person(STAFF.bartender, bartenderPose, firstX, LAYOUT.counterTop + 12);
+      person(dressed(STAFF.bartender, outfit), bartenderPose, firstX, LAYOUT.counterTop + 12);
       const offShake = musicOn ? beat % 4 >= 2 : !shaking && !shut;
-      person(STAFF.bartender2, { torso: offShake ? (musicOn ? 'shake' : 'point') : 'idle', legs: 'stand', flip: true, bob: 0 }, secondX, LAYOUT.counterTop + 12);
+      person(dressed(STAFF.bartender2, outfit), { torso: offShake ? (musicOn ? 'shake' : 'point') : 'idle', legs: 'stand', flip: true, bob: 0 }, secondX, LAYOUT.counterTop + 12);
     } else {
-      person(STAFF.bartender, bartenderPose, LAYOUT.bartenderX, LAYOUT.counterTop + 12);
+      person(dressed(STAFF.bartender, outfit), bartenderPose, LAYOUT.bartenderX, LAYOUT.counterTop + 12);
     }
     // VIP guests in the lounge.
     if (lv('vip') >= 1 && !shut && !closed) {
@@ -1075,14 +1186,15 @@ export const createClubScene = (): ClubScene => {
     if (interiorDark > 0) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.ink, interiorDark);
 
     if (musicOn) {
-      drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band);
+      drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band, lv('tiles'));
       if (band >= 1 || lv('lighting') >= 1) drawBeams(t, beat, band, lv('lighting') >= 1);
     }
     if (lv('lighting') >= 2) drawTrussStrip(beat, musicOn);
     if (lv('floor') >= 1 && musicOn) drawFloorEdge(beat, lv('floor'));
-    drawNeon(t, !shut && !closed);
+    drawNeon(t, !shut && !closed, NEON_LOOKS[lv('neon')] ?? { sign: PALETTE.pink, bar: PALETTE.cyan });
     if (lv('vip') >= 2) drawVipSign(t, !shut && !closed);
-    drawMirrorBall(beat, band, musicOn);
+    if (lv('mascot') >= 1 && !shut && !closed) drawMascot(beat, musicOn);
+    drawMirrorBall(beat, band, musicOn, lv('ball'));
 
     // Door light spilling onto the footpath.
     ctx.globalCompositeOperation = 'lighter';
@@ -1119,12 +1231,13 @@ export const createClubScene = (): ClubScene => {
       y: LAYOUT.streetFeetY,
       paint: () => {
         if (lv('door') >= 3) drawScanner(t);
-        person(STAFF.bouncer, { torso: 'crossed', legs: 'stand', flip: false, bob: 0 }, LAYOUT.bouncerX, LAYOUT.streetFeetY, ['shades']);
+        person(dressed(STAFF.bouncer, outfit), { torso: 'crossed', legs: 'stand', flip: false, bob: 0 }, LAYOUT.bouncerX, LAYOUT.streetFeetY, ['shades']);
         // Door staff: a second bouncer, then a host who waves people in.
-        if (lv('door') >= 1) person(STAFF.bouncer2, { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, U.bouncer2X, LAYOUT.streetFeetY, ['shades']);
+        if (lv('door') >= 1)
+          person(dressed(STAFF.bouncer2, outfit), { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, U.bouncer2X, LAYOUT.streetFeetY, ['shades']);
         if (lv('door') >= 2 && !police) {
           const wave = !closed && Math.floor(t / 1.2) % 3 === 0;
-          person(STAFF.host, { torso: wave ? 'point' : 'idle', legs: 'stand', flip: false, bob: 0 }, U.hostX, LAYOUT.streetFeetY);
+          person(dressed(STAFF.host, outfit), { torso: wave ? 'point' : 'idle', legs: 'stand', flip: false, bob: 0 }, U.hostX, LAYOUT.streetFeetY);
         }
       },
     });
@@ -1141,12 +1254,24 @@ export const createClubScene = (): ClubScene => {
           ),
       });
     }
+    if (lv('security') >= 1 && !closed) {
+      crowd.push({
+        y: U.securityY,
+        paint: () => person(SECURITY, { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, U.securityX, U.securityY, ['shades']),
+      });
+    }
     crowd.sort((a, b) => a.y - b.y).forEach((c) => c.paint());
+    if (lv('fog') >= 1 && musicOn) drawFog(t);
 
     if (shut) wash(0, 0, SCENE_WIDTH, interiorH, PALETTE.ink, 0.3);
     if (fight) drawScuffle(t);
     if (musicOn && band >= 2) drawSparkles(beat, band);
-    if (musicOn && lv('lighting') >= 3) drawLasers(t);
+    if (musicOn && lv('fog') >= 1) drawLasers(t);
+    if (musicOn && lv('photographer') >= 1) drawCameraFlash(t);
+    // Strobe: a white flash on every eighth beat, slowed right down with Reduce Motion.
+    if (musicOn && lv('strobe') >= 1 && !reducedMotion.matches && beat % 8 === 0 && beatPhase < 0.12) {
+      wash(0, 0, SCENE_WIDTH, LAYOUT.ledgeTop, PALETTE.white, 0.35);
+    }
     if (police || (state.risk >= POLICE_RISK && !closed)) drawSiren(t, shut);
     if (state.reaction === 'flicker' && !closed) {
       const flick = Math.floor(t * (reducedMotion.matches ? 1.5 : 9));

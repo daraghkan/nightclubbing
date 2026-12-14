@@ -21,16 +21,15 @@ Your club opens at 10 pm and closes at 3 am. Ten moments come up during the nigh
    - ⭐ **Credibility** brings bigger crowds and brighter lights. It carries over between nights.
    - 👥 **Crowd** fills the bar, but going over capacity raises risk.
    - 🚨 **Risk**: if it reaches 100, the police close you down for the night and you lose credibility.
-4. **Upgrade the club between nights.** Each upgrade has three levels and shows up in the scene:
+4. **Upgrade the club between nights.** Upgrades are grouped in the shop, and most show up in the club scene:
+   - **Rooms and spaces:** a bigger dance floor, a VIP area, a rooftop terrace (until it rains), a second room, a smoking courtyard, a cloakroom and a chill-out room.
+   - **Gear:** sound, lighting, fog and lasers (which can set off the fire alarm), a strobe and LED wall, a better DJ booth and air conditioning.
+   - **Staff:** door staff, a security team that stops fights, promoters, a mixologist, a photographer and a coat check.
+   - **Bar and food:** bar upgrades, a cocktail menu, bottle service, a late-night food truck and a free water station.
+   - **Looks:** neon colours, floor tile patterns, mirror balls, staff outfits and a mascot. These change only how the club looks.
+   - **Bigger unlocks:** grow from a bar to a club, a superclub and a festival stage; get a late licence to stay open until 5 am; start a weekly club night.
 
-| Upgrade | What it does |
-| :--- | :--- |
-| 🔊 Sound system | More guests arrive each moment, and a little credibility each night. Without a bigger floor, a big crowd means more risk. |
-| 💡 Lighting | Credibility every night. Extra beams, an LED truss, then lasers. |
-| 🪩 Dance floor | Higher capacity and a few more guests. LED edge, podiums, then a full rebuild. |
-| 🍺 Bar | Every guest spends more. Beer taps, a second bartender, then a backlit back bar. |
-| 🥂 VIP area | Cash every moment, but VIPs bring a little risk. Rope, a VIP sign, then a gold lounge. |
-| 🦺 Door staff | Lower risk. A second bouncer, a door host, then an ID scanner and cameras. |
+   Each one changes the numbers (capacity, bar takings, arrivals, credibility or risk), or which moments can come up. Some need another upgrade first.
 
 Costs and effects are in `src/data/upgrades.ts`. Progress is saved in your browser.
 
@@ -51,7 +50,7 @@ pnpm icons                   # redraw the app icons into public/icons/
 Game data lives in two files:
 
 - `src/data/moments.ts`: the moments, their choices and effects, and the `TUNING` block.
-- `src/data/upgrades.ts`: the upgrades, their costs, effects and prerequisites.
+- `src/data/upgrades.ts`: the upgrades, their costs, effects, prerequisites and how each shows in the scene.
 
 Test links open a night straight away, for checking the scene. They only work under `pnpm dev`:
 
@@ -60,6 +59,8 @@ Test links open a night straight away, for checking the scene. They only work un
 - `?upgrades=max` gives the club every upgrade at the top level.
 
 Test links still save progress, so use a private window.
+
+**Tester tools** work in any build, including the live site. Open the game with `?tester=1` to show a "Tester tools" button on the start and upgrade screens; it sets cash and credibility and resets progress. The browser remembers it; `?tester=0` turns it off.
 
 ### The club scene
 

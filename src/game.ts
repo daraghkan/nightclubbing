@@ -39,13 +39,13 @@ export interface Resolution {
   takings: number;
 }
 
-const START_MINUTES = 22 * 60;
-const END_MINUTES = 27 * 60;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-export const clockLabel = (index: number): string => {
-  const total = START_MINUTES + Math.round(((END_MINUTES - START_MINUTES) * index) / TUNING.momentsPerNight);
+export const clockLabel = (index: number, club: ClubNumbers): string => {
+  const start = TUNING.openingHour * 60;
+  const end = club.closingHour * 60;
+  const total = start + Math.round(((end - start) * index) / club.momentsPerNight);
   const hour24 = Math.floor(total / 60) % 24;
   const minutes = total % 60;
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
@@ -53,10 +53,10 @@ export const clockLabel = (index: number): string => {
   return `${hour12}:${minutes.toString().padStart(2, '0')} ${suffix}`;
 };
 
-export const nightProgress = (index: number): number => clamp(index / TUNING.momentsPerNight, 0, 1);
+export const nightProgress = (index: number, club: ClubNumbers): number => clamp(index / club.momentsPerNight, 0, 1);
 
-const phaseFor = (index: number): Phase => {
-  const progress = index / TUNING.momentsPerNight;
+const phaseFor = (index: number, club: ClubNumbers): Phase => {
+  const progress = index / club.momentsPerNight;
   if (progress < 0.3) return 'early';
   if (progress < 0.7) return 'mid';
   return 'late';
@@ -77,7 +77,7 @@ const available = (moment: Moment, club: ClubNumbers): boolean =>
   !club.blockedMoments.has(moment.id) && (!moment.locked || club.unlockedMoments.has(moment.id));
 
 const drawMoment = (night: Night): Moment | null => {
-  const phase = phaseFor(night.index);
+  const phase = phaseFor(night.index, night.club);
   const unused = MOMENTS.filter((m) => !night.used.has(m.id) && available(m, night.club));
   const eligible = unused.filter((m) => meets(m.requires, night.stats));
   const inPhase = eligible.filter((m) => m.phases.includes(phase));
@@ -127,7 +127,7 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
   const { club } = night;
   night.stats = applyEffect(night.stats, outcome.effect, club.hardCap);
 
-  const phase = phaseFor(night.index);
+  const phase = phaseFor(night.index, night.club);
   const drift =
     phase === 'late'
       ? -club.lateCrowdDrift
@@ -160,7 +160,7 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
 
 export const advance = (night: Night): void => {
   night.index += 1;
-  if (night.shutDown || night.index >= TUNING.momentsPerNight) {
+  if (night.shutDown || night.index >= night.club.momentsPerNight) {
     if (!night.shutDown && night.current !== null) {
       const before = night.stats.credibility;
       night.stats.credibility = clamp(before + night.club.credibilityPerNight, 0, 100);

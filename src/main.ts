@@ -65,15 +65,16 @@ const deltaChips = (effect: Effect): string => {
 const hud = (night: Night): string => {
   const { cash, credibility, crowd, risk } = night.stats;
   const riskClass = risk >= 70 ? 'hot' : risk >= 40 ? 'warm' : '';
-  const moment = Math.min(night.index + 1, TUNING.momentsPerNight);
+  const moments = night.club.momentsPerNight;
+  const moment = Math.min(night.index + 1, moments);
   return `
-    <header class="hud" aria-label="Moment ${moment} of ${TUNING.momentsPerNight}">
-      <span class="clock-time">${clockLabel(night.index)}</span>
+    <header class="hud" aria-label="Moment ${moment} of ${moments}">
+      <span class="clock-time">${clockLabel(night.index, night.club)}</span>
       <span class="stat" aria-label="Cash">💵<b>${money(cash)}</b></span>
       <span class="stat" aria-label="Credibility">⭐<b>${credibility}</b></span>
       <span class="stat" aria-label="Crowd">👥<b>${crowd}<small>/${night.club.capacity}</small></b></span>
       <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">🚨<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
-      <span class="clock-bar" aria-hidden="true"><span style="width:${nightProgress(night.index) * 100}%"></span></span>
+      <span class="clock-bar" aria-hidden="true"><span style="width:${nightProgress(night.index, night.club) * 100}%"></span></span>
     </header>`;
 };
 
@@ -128,8 +129,8 @@ const upgradeCard = (upgrade: Upgrade): string => {
       <p class="up-blurb">${current ? `Now: ${escapeHtml(current.name)}. ` : ''}${escapeHtml(upgrade.blurb)}</p>
       ${
         next
-          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${effectLines(next.effect)
-              .map((line) => `<span class="chip">${line}</span>`)
+          ? `<p class="up-next"><span>Next: ${escapeHtml(next.name)}</span>${(upgrade.cosmetic ? ['🎨 Looks only'] : effectLines(next.effect))
+              .map((line) => `<span class="chip">${escapeHtml(line)}</span>`)
               .join('')}</p>`
           : ''
       }
@@ -137,7 +138,7 @@ const upgradeCard = (upgrade: Upgrade): string => {
 };
 
 const renderUpgrades = (): string => `
-  ${stage(`<div class="shop-cash">💵 <b>${money(progress.cash)}</b></div>`, 'contain')}
+  ${stage(`<div class="shop-cash">💵 <b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}
   <main class="panel upgrades">
     <div class="shop-head">
       <h2>Upgrade the club</h2>
@@ -185,6 +186,24 @@ const renderHowTo = (index: number): string => {
     </div>`;
 };
 
+const hourLabel = (hour: number): string => {
+  const h = hour % 24;
+  return `${h % 12 === 0 ? 12 : h % 12} ${h >= 12 ? 'pm' : 'am'}`;
+};
+
+const TIER_NAMES = ['Bar', 'Club', 'Superclub', 'Festival stage'];
+const tierName = (): string => TIER_NAMES[levelOf(progress.upgrades, 'tier')] ?? 'Bar';
+
+// Add-ons with no art of their own show as a row of badges over the scene.
+const badges = (): string => {
+  const owned = UPGRADES.filter((u) => u.scene === 'icon' && levelOf(progress.upgrades, u.id) > 0);
+  return owned.length > 0
+    ? `<div class="badges" aria-label="Also in your club: ${owned.map((u) => escapeHtml(u.title)).join(', ')}">${owned
+        .map((u) => `<span title="${escapeHtml(u.title)}">${u.emoji}</span>`)
+        .join('')}</div>`
+    : '';
+};
+
 const testerButton = (): string =>
   testerOn ? '<button class="btn tester-btn" data-action="tester-open">🧪 Tester tools</button>' : '';
 
@@ -220,8 +239,8 @@ const renderStart = (): string => `
     <div class="sign">
       <div class="sign-small">Tonight at</div>
       <input class="club-name" id="club-name" maxlength="28" value="${escapeHtml(progress.clubName)}" aria-label="Club name" />
-      <div class="sign-tag">Open 10 pm – 3 am</div>
-    </div>`)}
+      <div class="sign-tag">${tierName()} · Open ${hourLabel(TUNING.openingHour)} – ${hourLabel(clubNumbers(progress.upgrades).closingHour)}</div>
+    </div>${badges()}`)}
   <main class="panel start">
     <div class="ledger">
       <div><span>💵 Cash</span><b>${money(progress.cash)}</b></div>
@@ -270,7 +289,7 @@ const renderResult = (night: Night, resolution: Resolution): string => {
   const shut = night.shutDown
     ? `<div class="shutdown">🚓 Police closed you down. ⭐ −${TUNING.shutdownCredibilityPenalty}</div>`
     : '';
-  const last = night.shutDown || night.index + 1 >= TUNING.momentsPerNight;
+  const last = night.shutDown || night.index + 1 >= night.club.momentsPerNight;
   return `
     ${stage(hud(night))}
     <main class="panel result">
@@ -289,7 +308,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number):
   return `
     ${stage(`
       <div class="sign">
-        <div class="sign-small">${night.shutDown ? 'Closed early' : 'Lights on, 3 am'}</div>
+        <div class="sign-small">${night.shutDown ? 'Closed early' : `Lights on, ${hourLabel(night.club.closingHour)}`}</div>
         <div class="sign-title">${escapeHtml(progress.clubName)}</div>
         <div class="sign-tag">Night ${progress.nightsPlayed}</div>
       </div>`)}

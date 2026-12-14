@@ -822,3 +822,20 @@ body {
   flex: 1;
   padding: 0 4px;
 }
+
+/* Add-ons without their own art, as badges over the street. */
+.badges {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(7, 4, 13, 0.75);
+  font-size: 0.95rem;
+  line-height: 1.2;
+}

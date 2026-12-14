@@ -389,6 +389,22 @@ export const SPRITES = {
   star: ['..Y..', '.YWY.', 'YWWWY', '.YWY.', '..Y..'],
   vipSign: ['Y.Y.Y.YY.', 'Y.Y.Y.Y.Y', 'Y.Y.Y.YY.', 'Y.Y.Y.Y..', '.Y..Y.Y..'],
   camera: ['KKKKK.', 'KDDDKK', 'KDDDKR', 'KKKKK.', '..K...'],
+  penguin: [
+    '...KKKK...',
+    '..KKKKKK..',
+    '..KWKKWK..',
+    '..KKYYKK..',
+    '.KKWWWWKK.',
+    'KK.WWWW.KK',
+    'K..WWWW..K',
+    '...WWWW...',
+    '...WWWW...',
+    '....WW....',
+    '...Y..Y...',
+    '..YY..YY..',
+  ],
+  aircon: ['DDDDDDDDDDDDDD', 'DGGGGGGGGGGGGD', 'DGKGKGKGKGKGGD', 'DGGGGGGGGGGGGD', 'DDDDDDDDDDDDDD', '.K..........K.'],
+  cooler: ['.CCCC.', '.CccC.', 'KKKKKK', 'KWWWWK', 'KWDDWK', 'KWWWWK', 'KWWWWK', 'KWWWWK', 'KKKKKK'],
 } as const satisfies Record<string, Sprite>;
 
 // Where things sit in the 180 x 260 scene.
@@ -512,7 +528,33 @@ export const UPGRADE_LAYOUT = {
   cameraX: 163,
   cameraY: 194,
   scannerX: 133,
+  airconSpots: [
+    { x: 2, y: 58 },
+    { x: 152, y: 62 },
+  ],
+  securityX: 172,
+  securityY: 148,
+  mascotX: 40,
+  mascotY: 140,
+  coolerX: 2,
+  coolerY: 141,
+  truckX: 0,
+  truckY: 228,
+  boothGlowY: 124,
 } as const;
+
+// Looks bought in the shop, by level. Level 0 is the original look.
+export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
+  { sign: PALETTE.pink, bar: PALETTE.cyan },
+  { sign: PALETTE.cyan, bar: PALETTE.pink },
+  { sign: PALETTE.lime, bar: PALETTE.violet },
+  { sign: PALETTE.gold, bar: PALETTE.gold },
+];
+export const OUTFIT_SHIRTS: readonly (Ramp | null)[] = [
+  null,
+  [PALETTE.redDark, PALETTE.red, '#ffa0a8'],
+  [PALETTE.amberDark, PALETTE.gold, '#fff0a0'],
+];
 
 export const MAX_DANCERS = DANCE_SPOTS.length;
 export const MAX_QUEUE = LAYOUT.queueXs.length;

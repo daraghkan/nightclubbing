@@ -43,6 +43,9 @@ export interface Moment {
 
 export const TUNING = {
   momentsPerNight: 10,
+  // Hours on a 24-hour clock past midnight: 27 is 3 am.
+  openingHour: 22,
+  closingHour: 27,
   capacity: 180,
   hardCap: 230,
   barSpendPerHead: 0.8,
@@ -530,6 +533,169 @@ export const MOMENTS: Moment[] = [
       {
         label: 'No thanks',
         outcome: { text: 'He shrugs and vanishes into the night.', effect: {} },
+      },
+    ],
+  },
+
+  // ---------- Moments that add-ons unlock or block (see src/data/upgrades.ts) ----------
+  {
+    id: 'lost-phone',
+    emoji: '📱',
+    title: 'Lost phone',
+    text: 'A guest is in tears at the bar. Their phone was in their jacket, and the jacket is gone.',
+    phases: ['mid', 'late'],
+    choices: [
+      {
+        label: 'Lights up, search the room',
+        outcome: { text: 'Found under a stool. The floor loses its buzz for a bit.', effect: { crowd: -8, credibility: 2 } },
+      },
+      {
+        label: 'Comp them a cab home',
+        outcome: { text: 'Kind, but it costs you, and the review mentions it.', effect: { cash: -60, credibility: -1 } },
+      },
+      {
+        label: 'Check the cameras',
+        gamble: {
+          chance: 0.5,
+          win: { text: 'Caught on camera. Jacket returned, phone and all.', effect: { credibility: 4 } },
+          lose: { text: 'Nothing on tape. They post about it.', effect: { credibility: -4, risk: 3 } },
+        },
+      },
+    ],
+  },
+  {
+    id: 'rooftop-rain',
+    emoji: '🌧️',
+    title: 'Rain on the rooftop',
+    text: 'A summer storm rolls in. The rooftop is full and the first drops are falling.',
+    phases: ['early', 'mid', 'late'],
+    locked: true,
+    choices: [
+      {
+        label: 'Close the rooftop',
+        outcome: { text: 'Everyone squeezes inside. It is tight, but dry.', effect: { crowd: -15, risk: 6 } },
+      },
+      {
+        label: 'Put up the tarps',
+        outcome: { text: 'The tarps hold. The party keeps going under them.', effect: { cash: -150, credibility: 2 } },
+      },
+      {
+        label: 'Keep it open, call it a rain party',
+        gamble: {
+          chance: 0.45,
+          win: { text: 'Dancing in the rain. The photos go everywhere.', effect: { credibility: 8, crowd: 10 } },
+          lose: { text: 'Soaked guests leave, and someone slips on the stairs.', effect: { crowd: -25, risk: 10, credibility: -3 } },
+        },
+      },
+    ],
+  },
+  {
+    id: 'courtyard-noise',
+    emoji: '🔊',
+    title: 'Courtyard too loud',
+    text: 'The smoking courtyard is louder than the dance floor, and the flats next door have their windows open.',
+    phases: ['mid', 'late'],
+    locked: true,
+    choices: [
+      {
+        label: 'Cap the courtyard at twenty',
+        outcome: { text: 'Quieter out back. Some people head home.', effect: { crowd: -10, risk: -4 } },
+      },
+      {
+        label: 'Send a staffer out to hush them',
+        gamble: {
+          chance: 0.65,
+          win: { text: 'Polite and firm. The courtyard calms down.', effect: { risk: -2 } },
+          lose: { text: 'A neighbour calls council anyway.', effect: { risk: 12, credibility: -2 } },
+        },
+      },
+    ],
+  },
+  {
+    id: 'fire-alarm',
+    emoji: '🚨',
+    title: 'Fog sets off the alarm',
+    text: 'Too much fog in the booth. The fire panel is beeping and the sirens are next.',
+    phases: ['mid', 'late'],
+    locked: true,
+    choices: [
+      {
+        label: 'Evacuate and wait for the brigade',
+        outcome: { text: 'Everyone out on the street for twenty minutes. Safe, but the night cools.', effect: { crowd: -30, cash: -100, risk: -8 } },
+      },
+      {
+        label: 'Kill the fog and reset the panel',
+        gamble: {
+          chance: 0.6,
+          win: { text: 'Reset in time. Hardly anyone noticed.', effect: { risk: 2 } },
+          lose: { text: 'The brigade turns up anyway, and they are not happy.', effect: { risk: 22, credibility: -4, crowd: -15 } },
+        },
+      },
+    ],
+  },
+  {
+    id: 'cocktail-special',
+    emoji: '🍹',
+    title: 'Cocktail special',
+    text: 'The bar wants to run a two-for-one on the new cocktail for the next half hour.',
+    phases: ['early', 'mid'],
+    locked: true,
+    choices: [
+      {
+        label: 'Run it',
+        outcome: { text: 'The bar is three deep. Margins are thin, volume is huge.', effect: { cash: 120, crowd: 8, risk: 4 } },
+      },
+      {
+        label: 'Full price, but sparklers on top',
+        gamble: {
+          chance: 0.6,
+          win: { text: 'Everyone wants the one with sparklers.', effect: { cash: 220, credibility: 3 } },
+          lose: { text: 'A sparkler lands in a napkin. Small fire, big fuss.', effect: { risk: 9, cash: -40 } },
+        },
+      },
+      {
+        label: 'Not tonight',
+        outcome: { text: 'Steady as she goes.', effect: {} },
+      },
+    ],
+  },
+  {
+    id: 'signature-serve',
+    emoji: '🧑‍🍳',
+    title: 'Signature serve',
+    text: 'Your mixologist wants to set a drink on fire at the bar, for the crowd.',
+    phases: ['mid', 'late'],
+    locked: true,
+    choices: [
+      {
+        label: 'Let them put on a show',
+        gamble: {
+          chance: 0.75,
+          win: { text: 'Gasps, cheers and a queue for the flaming drink.', effect: { cash: 260, credibility: 5 } },
+          lose: { text: 'Eyebrows singed. Security takes the lighter away.', effect: { risk: 10, credibility: -2 } },
+        },
+      },
+      {
+        label: 'No flames, just the good stuff',
+        outcome: { text: 'Quietly excellent. Regulars notice.', effect: { cash: 90, credibility: 2 } },
+      },
+    ],
+  },
+  {
+    id: 'photo-viral',
+    emoji: '📸',
+    title: 'A photo takes off',
+    text: 'Last weekend\'s photo of your dance floor is being shared everywhere. People are asking if you are open.',
+    phases: ['early', 'mid'],
+    locked: true,
+    choices: [
+      {
+        label: 'Post a "come down now" story',
+        outcome: { text: 'The line grows fast.', effect: { crowd: 20, credibility: 3, risk: 4 } },
+      },
+      {
+        label: 'Stay mysterious',
+        outcome: { text: 'Scarcity works. The right people turn up.', effect: { credibility: 5, crowd: 6 } },
       },
     ],
   },
