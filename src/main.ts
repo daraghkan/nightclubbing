@@ -26,6 +26,23 @@ let screen: Screen = { kind: 'start' };
 // The how-to-play card on show, or null when the overlay is closed.
 let howTo: number | null = progress.seenHowTo ? null : 0;
 let lastSummary: Screen | null = null;
+
+// Tester tools: turned on with ?tester=1 and off with ?tester=0, remembered in this browser.
+// They work in production builds too, for play-testing upgrades. Remove once there are accounts.
+const TESTER_KEY = 'nightclubbing:tester';
+const readTester = (): boolean => {
+  const flag = new URLSearchParams(window.location.search).get('tester');
+  try {
+    if (flag === '1') window.localStorage.setItem(TESTER_KEY, '1');
+    if (flag === '0') window.localStorage.removeItem(TESTER_KEY);
+    return window.localStorage.getItem(TESTER_KEY) === '1';
+  } catch (error: unknown) {
+    console.warn('Could not remember tester mode; it lasts until this page reloads.', error);
+    return flag === '1';
+  }
+};
+let testerOn = readTester();
+let testerOpen = false;
 const scene = createClubScene();
 
 const escapeHtml = (text: string): string =>
@@ -126,6 +143,7 @@ const renderUpgrades = (): string => `
       <h2>Upgrade the club</h2>
       <button class="btn ghost small done" data-action="done">Done</button>
     </div>
+    ${testerButton()}
     ${CATEGORIES.map((c) => {
       const items = UPGRADES.filter((u) => u.category === c.id);
       return items.length > 0 ? `<h3>${c.title}</h3><ul class="upgrade-list">${items.map(upgradeCard).join('')}</ul>` : '';
@@ -167,6 +185,36 @@ const renderHowTo = (index: number): string => {
     </div>`;
 };
 
+const testerButton = (): string =>
+  testerOn ? '<button class="btn tester-btn" data-action="tester-open">🧪 Tester tools</button>' : '';
+
+const renderTester = (): string => `
+  <div class="howto tester" role="dialog" aria-modal="true" aria-labelledby="tester-title">
+    <div class="howto-card tester-card">
+      <button class="howto-skip" data-action="tester-close">Close</button>
+      <h2 id="tester-title">🧪 Tester tools</h2>
+      <p class="tester-note">For play-testing only. Changes save straight away.</p>
+      <label class="tester-field"><span>💵 Cash</span><input id="tester-cash" type="number" inputmode="numeric" step="1" value="${progress.cash}" /></label>
+      <div class="tester-quick">
+        <button class="btn secondary" data-action="tester-add" data-amount="1000">+1,000</button>
+        <button class="btn secondary" data-action="tester-add" data-amount="10000">+10,000</button>
+        <button class="btn secondary" data-action="tester-add" data-amount="100000">+100,000</button>
+      </div>
+      <label class="tester-field"><span>⭐ Credibility (0–100)</span><input id="tester-cred" type="number" inputmode="numeric" min="0" max="100" step="1" value="${progress.credibility}" /></label>
+      <button class="btn primary" data-action="tester-save">Save</button>
+      <div class="tester-quick">
+        <button class="btn ghost small" data-action="tester-reset">Reset progress</button>
+        <button class="btn ghost small" data-action="tester-off">Tester mode off</button>
+      </div>
+    </div>
+  </div>`;
+
+const readNumber = (id: string, fallback: number): number => {
+  const input = app.querySelector<HTMLInputElement>(`#${id}`);
+  const value = input ? Number.parseInt(input.value, 10) : Number.NaN;
+  return Number.isFinite(value) ? value : fallback;
+};
+
 const renderStart = (): string => `
   ${stage(`
     <div class="sign">
@@ -183,10 +231,11 @@ const renderStart = (): string => `
     </div>
     <button class="btn primary" data-action="open">Open for the night</button>
     <div class="row">
-      <button class="btn secondary" data-action="upgrades">🛠️ Upgrade the club${affordableBadge()}</button>
+      <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
       <button class="btn secondary" data-action="howto">❓ How to play</button>
     </div>
     ${progress.nightsPlayed > 0 ? '<button class="btn ghost small" data-action="reset">Start a new club</button>' : ''}
+    ${testerButton()}
   </main>`;
 
 const renderMoment = (night: Night): string => {
@@ -264,7 +313,7 @@ const renderSummary = (night: Night, earned: number, credibilityGained: number):
       ${night.upgradeCredibility > 0 ? `<div class="totals">Your upgrades added ⭐ ${night.upgradeCredibility} at closing.</div>` : ''}
       <div class="totals">Bank: <b>${money(progress.cash)}</b> · Credibility: <b>${progress.credibility}</b></div>
       <button class="btn primary" data-action="again">Play another night</button>
-      <button class="btn secondary" data-action="upgrades">🛠️ Upgrade the club${affordableBadge()}</button>
+      <button class="btn secondary" data-action="upgrades">🛠️ Upgrades${affordableBadge()}</button>
       <button class="btn ghost small" data-action="home">Back to the street</button>
     </main>`;
 };
@@ -322,7 +371,8 @@ const screenHtml = (current: Screen): string => {
 
 const render = (): void => {
   app.className = `screen-${screen.kind}`;
-  app.innerHTML = screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo));
+  app.innerHTML =
+    screenHtml(screen) + (howTo === null ? '' : renderHowTo(howTo)) + (testerOn && testerOpen ? renderTester() : '');
   scene.update(sceneFor(screen));
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
@@ -440,6 +490,42 @@ const handle = (action: string, target: HTMLElement): void => {
       break;
     case 'howto-close':
       closeHowTo();
+      break;
+    case 'tester-open':
+      testerOpen = true;
+      break;
+    case 'tester-close':
+      testerOpen = false;
+      break;
+    case 'tester-add': {
+      const cash = readNumber('tester-cash', progress.cash) + Number(target.dataset.amount ?? 0);
+      progress = { ...progress, cash };
+      saveProgress(progress);
+      break;
+    }
+    case 'tester-save':
+      progress = {
+        ...progress,
+        cash: readNumber('tester-cash', progress.cash),
+        credibility: Math.min(100, Math.max(0, readNumber('tester-cred', progress.credibility))),
+      };
+      saveProgress(progress);
+      testerOpen = false;
+      break;
+    case 'tester-reset':
+      progress = resetProgress(true);
+      lastSummary = null;
+      screen = { kind: 'start' };
+      testerOpen = false;
+      break;
+    case 'tester-off':
+      try {
+        window.localStorage.removeItem(TESTER_KEY);
+      } catch (error: unknown) {
+        console.warn('Could not clear tester mode.', error);
+      }
+      testerOn = false;
+      testerOpen = false;
       break;
     case 'choose': {
       if (screen.kind !== 'moment') return;

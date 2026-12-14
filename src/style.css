@@ -770,3 +770,55 @@ body {
 .howto .btn.primary {
   margin-top: 4px;
 }
+
+/* Tester tools: only shown with ?tester=1. Dashed and amber so they never look like part of the game. */
+.btn.tester-btn {
+  min-height: 44px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--amber);
+  border: 1px dashed var(--amber);
+}
+
+.tester-card {
+  border-color: var(--amber);
+  border-style: dashed;
+  gap: 8px;
+  text-align: left;
+  align-items: stretch;
+}
+
+.tester-note {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.tester-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.tester-field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--card-edge);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.05rem;
+}
+
+.tester-quick {
+  display: flex;
+  gap: 6px;
+}
+
+.tester-quick .btn {
+  flex: 1;
+  padding: 0 4px;
+}

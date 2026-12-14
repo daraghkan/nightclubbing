@@ -2,6 +2,7 @@
 
 | Summary | Instructions & Context | Urgency | Effort | Impact | Risk | Completed |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| Tester tools | Open the game with `?tester=1` (remembered in the browser, `?tester=0` turns it off) to get a dashed "Tester tools" button on the start and upgrade screens. It sets cash (with +1,000, +10,000 and +100,000 buttons) and credibility, and resets progress. Works in production builds. | 6 | 1 | 6 | 2 | 2026-12-14 16:46 |
 | Upgrades between nights | Six upgrades with three levels each in `src/data/upgrades.ts`: sound, lighting, dance floor, bar, VIP area, door staff. They change capacity, bar spend, arrivals, cash per moment, credibility per night and risk, and each level shows in the club scene. Shop screen grouped by type; progress saves migrate from the old key. Simulated: no upgrades about $1,170 a night and 18% shutdowns; all upgrades about $3,590 and 6%; about 19 nights to buy everything playing at random. | 7 | 5 | 9 | 3 | 2026-12-14 16:38 |
 | How to play and home-screen install | Three skippable how-to cards shown once, reopened from the start screen. Web app manifest, pixel-art icons drawn by `scripts/make-icons.ts`, theme colour. No service worker yet. | 5 | 2 | 6 | 1 | 2026-12-14 16:38 |
 | Renamed to Nightclubbing and prepared for open source | AGPL-3.0-only licence, CLA, contributing guide, TRADEMARKS.md, art files marked all rights reserved, Build and CLA workflows, README with screenshots. History scanned for private data before publishing. | 8 | 3 | 8 | 2 | 2026-12-14 16:38 |
