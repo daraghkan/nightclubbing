@@ -16,7 +16,6 @@ import { renderDecorPicker } from './decorPicker';
 import { playWhoosh } from '../soundtrack';
 import { mountCarousel } from './carousel';
 import { mountEditor } from './editor';
-import { mountLogo } from './logo';
 import { lookImage } from './sprite';
 import './menus.css';
 
@@ -123,7 +122,7 @@ export const crewFigures = (progress: Progress): SceneFigure[] =>
 const renderTitle = (): string => `
   <main class="menu-screen title-screen">
     <h1 class="sr-only">Nightclubbing</h1>
-    <canvas class="title-logo" aria-hidden="true"></canvas>
+    <img class="title-logo" src="/art/title-lettering.png" alt="" width="372" height="192" />
     <p class="title-tag">Run a club, one night at a time.</p>
     <div class="menu title-menu">
       <button class="btn menu-item" data-action="menu-new">New game</button>
@@ -337,8 +336,6 @@ export const renderMenu = (screen: MenuScreen, progress: Progress, music: string
 // Starts the moving parts of a menu screen after its markup is on the page. Returns a cleanup.
 export const mountMenu = (screen: MenuScreen, root: HTMLElement): (() => void) => {
   const stops: (() => void)[] = [];
-  const logo = root.querySelector<HTMLCanvasElement>('.title-logo');
-  if (logo) stops.push(mountLogo(logo));
   if (screen.kind === 'create') {
     const flow = screen.flow;
     const stage = root.querySelector<HTMLElement>('.carousel');

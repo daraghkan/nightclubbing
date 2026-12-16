@@ -311,7 +311,7 @@ export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
   tropical: {
     wall: ['#62813b', '#31462e', '#8fbf3f'],
     panel: ['#ffd16d', '#a96922', '#c38b3c', '#7c532e', '#edb42e'],
-    floor: ['#c38b3c', '#7c532e', '#edb42e', '#a96922'],
+    floor: ['#a96922', '#7c532e', '#c38b3c', '#7c532e'],
     trim: ['#7c532e', '#a96922', '#c38b3c', '#ffd16d'],
     seat: ['#7a3418', '#e8803a', '#da6e67', '#ff8f7a', '#a8303a'],
     bar: ['#ffd16d', '#c38b3c', '#a96922', '#804530', '#532d2b', '#614238'],

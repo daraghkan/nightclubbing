@@ -58,9 +58,9 @@
 }
 
 .title-logo {
-  width: 320px;
-  max-width: 100%;
-  height: auto;
+  display: block;
+  width: 372px;
+  height: 192px;
   image-rendering: pixelated;
   margin-top: auto;
 }
