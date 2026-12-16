@@ -168,16 +168,16 @@ lineup(figures, 'Owners, then two people per base, then one per class. True size
 {
   const short: Figure[] = [
     ...owners,
-    figure('Medium, outfit 1', { ...CLASS_CAST.bartender, base: 'medium', prop: 'none' }),
-    figure('Medium, outfit 2', { ...CLASS_CAST.bartender, base: 'medium', skin: 4, hair: 'afro', hairColour: 'black', top: 'jacket', topColour: 'olive', topColour2: 'cream', bottom: 'trousers', bottomColour: 'charcoal', prop: 'drink' }),
-    figure(classLabel('promoter'), CLASS_CAST.promoter),
-    figure(classLabel('bouncer'), CLASS_CAST.bouncer),
+    figure('Medium, outfit 1', { ...STAFF_CAST.bartender2, base: 'medium', prop: 'none' }),
+    figure('Medium, outfit 2', { ...STAFF_CAST.bartender2, base: 'medium', skin: 4, hair: 'afro', hairColour: 'black', top: 'jacket', topColour: 'olive', topColour2: 'cream', bottom: 'trousers', bottomColour: 'charcoal', prop: 'drink' }),
+    figure('Host', STAFF_CAST.host),
+    figure('Door bouncer', STAFF_CAST.bouncer),
   ];
-  lineup(short, 'Revised shaping: owners, medium base in two outfits, promoter and bouncer classes. Idle frame 1.', 'people-short.png');
+  lineup(short, 'Revised shaping: owners, medium base in two outfits, host and door bouncer. Idle frame 1.', 'people-short.png');
 }
 
 lineup(
-  HAIR_IDS.map((hair, i) => figure(hair, { ...CLASS_CAST.bartender, base: (['slim', 'medium', 'stocky'] as const)[i % 3] ?? 'medium', hair, hairColour: (['brown', 'black', 'ginger', 'blonde', 'pink'] as const)[i % 5] ?? 'brown', top: 'tee', topColour: 'grey', prop: 'none' })),
+  HAIR_IDS.map((hair, i) => figure(hair, { ...STAFF_CAST.bartender2, base: (['slim', 'medium', 'stocky'] as const)[i % 3] ?? 'medium', hair, hairColour: (['brown', 'black', 'ginger', 'blonde', 'pink'] as const)[i % 5] ?? 'brown', top: 'tee', topColour: 'grey', prop: 'none' })),
   'Every hair style at 4x, SE and NE, across the three bases.',
   'hair.png',
 );
@@ -208,7 +208,7 @@ lineup(
 
 // parts.png: every part on one medium body, SE above NE.
 {
-  const base: Person = { ...CLASS_CAST.bartender, hair: 'crop', hairColour: 'brown', top: 'tee', topColour: 'violet', topColour2: 'cream', bottomColour: 'charcoal', shoes: 'white', prop: 'none' };
+  const base: Person = { ...STAFF_CAST.bartender2, hair: 'crop', hairColour: 'brown', top: 'tee', topColour: 'violet', topColour2: 'cream', bottomColour: 'charcoal', shoes: 'white', prop: 'none' };
   const groups: { title: string; people: { label: string; p: Person }[] }[] = [
     { title: 'Hair', people: HAIR_IDS.map((h) => ({ label: h, p: { ...base, hair: h, hairColour: 'ginger' } })) },
     { title: 'Hats', people: HAT_IDS.filter((h) => h !== 'none').map((h) => ({ label: h, p: { ...base, hat: h, hatColour: 'gold' } })) },
@@ -273,7 +273,7 @@ lineup(
   BASE_IDS.forEach((b) =>
     HAIR_IDS.forEach((hair) =>
       HAT_IDS.forEach((hat) => {
-        const sheet = composePerson({ ...CLASS_CAST.bartender, base: b, hair, hat, prop: 'none' });
+        const sheet = composePerson({ ...STAFF_CAST.bartender2, base: b, hair, hat, prop: 'none' });
         const bad = (['SE', 'NE'] as const).some((v) => ANIMS.some((a) => sheet.frames[v][a].some((px) => px.slice(0, SIZE).some((c) => c !== null && c !== OUTLINE))));
         if (bad) clipped.push(`${b}/${hair}/${hat}`);
       }),
@@ -287,7 +287,7 @@ lineup(
 // acts.png: each class's select act, four frames, and the cleaner standing and sweeping. True size
 // on the left, then 4x. Any frame with a coloured pixel on its edge has lost its outline.
 {
-  const rows: { label: string; frames: Pixels[] }[] = Object.entries(CLASS_CAST).map(([id, p]) => ({ label: classLabel(id).replace(' class', ''), frames: [...sheetFor(`${id} act`, p).frames.SE.select] }));
+  const rows: { label: string; frames: Pixels[]; owner?: boolean }[] = Object.entries(CLASS_CAST).map(([id, p]) => ({ label: classLabel(id).replace(' class', ''), frames: [...sheetFor(`${id} act`, p).frames.SE.select], owner: p.owner !== undefined }));
   const cleaner = sheetFor('cleaner', STAFF_CAST.cleaner);
   rows.push({ label: 'Cleaner sweeping', frames: [...cleaner.frames.SE.walk] });
   rows.push({ label: 'Cleaner still', frames: [cleaner.frames.SE.idle[0] ?? []] });
@@ -305,10 +305,10 @@ lineup(
       blit(c, px, 8 + i * (SIZE + 2), y + 40);
       blit(c, px, left + i * step, y + 10, 4);
       const edge = px.some((col, k) => col !== null && col !== OUTLINE && (k < SIZE || k % SIZE === 0 || k % SIZE === SIZE - 1));
-      if (edge) edged.push(`${row.label} ${i}`);
+      if (edge && !row.owner) edged.push(`${row.label} ${i}`);
     });
   });
-  report.push(`acts edge: ${edged.length ? `outline lost on ${edged.join(', ')}` : 'every frame inside its outline'}`);
+  report.push(`acts edge (generated people; owners are as drawn): ${edged.length ? `outline lost on ${edged.join(', ')}` : 'every frame inside its outline'}`);
   report.unshift(`acts.png: ${save(c, 'acts.png', 2)}`);
 }
 
