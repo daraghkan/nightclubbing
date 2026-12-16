@@ -6,11 +6,7 @@
 // Sprites are rows of characters. '.' is transparent. Letters are fixed colours from INK, except
 // in the people grids, which take their colours from a Look (see the People section).
 
-// The scene is drawn at 180 x 260 and scaled by whole device pixels. On short screens the
-// top rows are cut off, so everything that matters sits below SAFE_TOP.
-export const SCENE_WIDTH = 180;
-export const SCENE_HEIGHT = 260;
-export const SAFE_TOP = 64;
+import { nearest } from '../ui/palette';
 
 export const PALETTE = {
   outline: '#090d20',
@@ -153,16 +149,18 @@ const towards = (h: number, target: number, amount: number): number => {
 };
 
 // muted scales the saturation of the shadows, for materials such as skin that look too vivid when dark.
+// Every step is a palette colour, in hard steps, and the outline is the night ramp's darkest, never
+// pure black (art bible: 1 px dark outline from the night ramp).
 export const ramp = (base: string, muted = 1): Shades => {
   const [h, s, l] = hsl(base);
   const sat = (v: number): number => Math.min(1, v);
   return [
-    hex(towards(h, 262, 0.3), sat(s * 0.8 + 0.1), Math.max(0.05, l * 0.24)),
-    hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5),
-    hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74),
-    base,
-    hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38),
-    hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72),
+    PALETTE.outline,
+    nearest(hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5)),
+    nearest(hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74)),
+    nearest(base),
+    nearest(hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38)),
+    nearest(hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72)),
   ];
 };
 
@@ -649,142 +647,6 @@ export const SPRITES = {
   cooler: ['.CCCC.', '.CccC.', 'KKKKKK', 'KWWWWK', 'KWDDWK', 'KWWWWK', 'KWWWWK', 'KWWWWK', 'KKKKKK'],
 } as const satisfies Record<string, Sprite>;
 
-// Where things sit in the 180 x 260 scene.
-export const LAYOUT = {
-  truss: 28,
-  lampY: 32,
-  lampXs: [22, 64, 116, 158],
-  backWallBottom: 134,
-  wainscot: 126,
-  // Bar, back left.
-  barLeft: 0,
-  barRight: 50,
-  shelfYs: [94, 108],
-  counterTop: 114,
-  counterBottom: 138,
-  bartenderX: 24,
-  // DJ booth, back centre, with an LED wall behind.
-  ledLeft: 60,
-  ledRight: 120,
-  ledTop: 66,
-  ledBottom: 104,
-  boothLeft: 62,
-  boothRight: 118,
-  boothTop: 110,
-  boothBottom: 136,
-  djX: 90,
-  speakerLeftX: 50,
-  speakerRightX: 119,
-  speakerWidth: 11,
-  speakerTop: 74,
-  // Lounge, back right.
-  loungeLeft: 134,
-  // Dance floor, drawn in perspective towards a point above the room.
-  floorTop: 142,
-  floorBottom: 216,
-  floorHalfWidth: 82,
-  vanishY: -180,
-  floorRows: [142, 152, 163, 175, 188, 201, 216],
-  floorCols: 8,
-  // Front ledge, door and street.
-  ledgeTop: 218,
-  ledgeBottom: 226,
-  doorLeft: 140,
-  doorRight: 162,
-  doorX: 151,
-  insideY: 212,
-  streetFeetY: 249,
-  kerbY: 250,
-  bouncerX: 126,
-  queueXs: [108, 92, 76, 60, 44, 28],
-  policeX: 151,
-  exitX: 198,
-  mirrorBallX: 90,
-  mirrorBallY: 52,
-  fightX: 90,
-  fightY: 186,
-} as const;
-
-// Dancer spots: four staggered rows so that nobody stands right behind anyone else.
-// Filled in this order, so the crowd grows from the middle of the floor.
-export const DANCE_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 84, y: 180 },
-  { x: 102, y: 198 },
-  { x: 66, y: 198 },
-  { x: 120, y: 180 },
-  { x: 48, y: 180 },
-  { x: 102, y: 162 },
-  { x: 138, y: 198 },
-  { x: 30, y: 198 },
-  { x: 66, y: 162 },
-  { x: 138, y: 162 },
-  { x: 84, y: 214 },
-  { x: 120, y: 214 },
-  { x: 48, y: 214 },
-  { x: 156, y: 180 },
-  { x: 156, y: 214 },
-  { x: 30, y: 162 },
-];
-// Extra dancer spots opened by dance floor upgrades, one list per level.
-// Level 2 spots stand on podiums at the sides of the floor.
-export const FLOOR_SPOTS: readonly (readonly { x: number; y: number }[])[] = [
-  [
-    { x: 12, y: 205 },
-    { x: 168, y: 205 },
-  ],
-  [
-    { x: 13, y: 160 },
-    { x: 167, y: 160 },
-  ],
-  [
-    { x: 48, y: 146 },
-    { x: 84, y: 146 },
-    { x: 120, y: 146 },
-  ],
-];
-
-// Where upgrades sit in the scene.
-export const UPGRADE_LAYOUT = {
-  extraLampXs: [43, 137],
-  lineArrayXs: [36, 144],
-  lineArrayTop: 30,
-  subXs: [49, 118],
-  subTop: 128,
-  podiums: [
-    { x: 5, top: 160, w: 16 },
-    { x: 159, top: 160, w: 16 },
-  ],
-  taps: [12, 17, 22],
-  bartenderXs: [14, 38],
-  vipRopeLeft: 136,
-  vipRopeRight: 177,
-  vipRopeY: 141,
-  vipSignX: 147,
-  vipSignY: 80,
-  vipGuestXs: [148, 168],
-  vipGuestY: 124,
-  laserX: 90,
-  laserY: 109,
-  bouncer2X: 173,
-  hostX: 137,
-  cameraX: 163,
-  cameraY: 194,
-  scannerX: 133,
-  airconSpots: [
-    { x: 2, y: 58 },
-    { x: 152, y: 62 },
-  ],
-  securityX: 172,
-  securityY: 148,
-  mascotX: 40,
-  mascotY: 140,
-  coolerX: 2,
-  coolerY: 141,
-  truckX: 0,
-  truckY: 228,
-  boothGlowY: 124,
-} as const;
-
 // Looks bought in the shop, by level. Level 0 is the original look.
 export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
   { sign: PALETTE.pink, bar: PALETTE.cyan },
@@ -794,5 +656,3 @@ export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
 ];
 export const OUTFIT_TOPS: readonly (Shades | null)[] = [null, CLOTH.red, CLOTH.gold];
 
-export const MAX_DANCERS = DANCE_SPOTS.length;
-export const MAX_QUEUE = LAYOUT.queueXs.length;

@@ -82,3 +82,47 @@ export const nearest = (hex: string): string => {
 };
 
 export const inPalette = (hex: string): boolean => PALETTE_64.includes(hex.toLowerCase());
+
+const distance = (a: string, b: string): number => {
+  const [ar, ag, ab] = rgb(a);
+  const [br, bg, bb] = rgb(b);
+  return (ar - br) ** 2 * 2 + (ag - bg) ** 2 * 4 + (ab - bb) ** 2 * 3;
+};
+
+// Keeps a sprite to at most `max` colours (the art bible allows 16 per character): the least used
+// colour folds into the closest one left, until few enough remain. `keep` is never folded away.
+export const capColours = (pixels: readonly (string | null)[], max: number, keep: string = UI.background): (string | null)[] => {
+  const counts = new Map<string, number>();
+  pixels.forEach((c) => {
+    if (c !== null) counts.set(c, (counts.get(c) ?? 0) + 1);
+  });
+  if (counts.size <= max) return [...pixels];
+  const swap = new Map<string, string>();
+  const left = new Map(counts);
+  while (left.size > max) {
+    let least = '';
+    let fewest = Number.POSITIVE_INFINITY;
+    left.forEach((n, c) => {
+      if (c !== keep && n < fewest) {
+        fewest = n;
+        least = c;
+      }
+    });
+    left.delete(least);
+    let into = keep;
+    let best = Number.POSITIVE_INFINITY;
+    left.forEach((_, c) => {
+      const d = distance(least, c);
+      if (d < best) {
+        best = d;
+        into = c;
+      }
+    });
+    left.set(into, (left.get(into) ?? 0) + fewest);
+    swap.forEach((to, from) => {
+      if (to === least) swap.set(from, into);
+    });
+    swap.set(least, into);
+  }
+  return pixels.map((c) => (c === null ? null : (swap.get(c) ?? c)));
+};

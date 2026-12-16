@@ -531,6 +531,7 @@ const renderSummary = (
 const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
   upgrades: progress.upgrades,
   decor: progress.decor,
+  clubName: progress.clubName,
   player: ownerFigure(progress),
   crew: crewFigures(progress),
   crowd: night.stats.crowd,
@@ -547,6 +548,7 @@ const nightScene = (night: Night, reaction: SceneState['reaction'], phase: Scene
 const clubAtRest = (): SceneState => ({
   upgrades: progress.upgrades,
   decor: progress.decor,
+  clubName: progress.clubName,
   player: ownerFigure(progress),
   crew: crewFigures(progress),
   crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
@@ -565,6 +567,7 @@ const sceneFor = (current: Screen): SceneState => {
     return {
       upgrades: {},
       decor: current.flow.decor,
+      clubName: current.flow.clubName,
       player: flowFigure(current.flow),
       crew: [],
       crowd: Math.round(TUNING.startCrowdBase + TUNING.startingCredibility * TUNING.startCrowdPerCredibility),
@@ -598,6 +601,7 @@ const sceneFor = (current: Screen): SceneState => {
       return {
         upgrades: club.upgrades,
         decor: club.decor,
+        clubName: club.clubName,
         player: ownerFigure(club),
         crew: crewFigures(club),
         crowd: Math.round(TUNING.startCrowdBase + club.credibility * TUNING.startCrowdPerCredibility),

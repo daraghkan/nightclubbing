@@ -26,7 +26,7 @@ import {
   SKIN_TONES,
 } from './sprites';
 import type { ClassId } from '../data/classes';
-import { nearest } from '../ui/palette';
+import { capColours, nearest } from '../ui/palette';
 import type { Bottom, ClothKey, Hat, HairStyle, Look, Outer, OverlayKey, PropKey, Shades, Sprite, Top } from './sprites';
 
 export type TorsoKey =
@@ -1042,7 +1042,10 @@ export const personPixels = (
   overlays: readonly OverlayKey[],
   prop: PropKey | null = null,
   headShift: readonly [number, number] = [0, 0],
-): (string | null)[] => flatten(personLayers(look, torso, legs, flip, overlays, prop, headShift));
+): (string | null)[] => capColours(flatten(personLayers(look, torso, legs, flip, overlays, prop, headShift)), MAX_COLOURS);
+
+// The art bible allows 16 colours per character.
+const MAX_COLOURS = 16;
 
 // The same, from a Pose.
 export const posePixels = (look: Look, pose: Pose, overlays: readonly OverlayKey[] = []): (string | null)[] =>

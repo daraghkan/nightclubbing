@@ -2,24 +2,42 @@
 // This file is artwork drawn in code. It is not covered by the AGPL-3.0 licence of the rest of
 // the code; see TRADEMARKS.md.
 
-// The still parts of the club: room, bar, booth, lounge and street, in the club's decor style.
-// Drawn once into layers by the club scene, and on their own for the decor previews.
+// The still parts of the club, on the art bible's layout (src/scene/layout.ts), in the club's decor
+// style. Each style swaps the wall, floor, trim, seat and bar colours; each add-on switches its part
+// of the room on. With nothing bought the room is bare: walls, floor, a plain bar, the DJ riser.
+// The back is drawn once into one layer; the bar, decks, booth and rope each get their own layer so
+// the scene can draw them in depth order among the people.
 
-import { BOTTLE_COLOURS, INK, LAYOUT, MAX_QUEUE, PALETTE, SCENE_HEIGHT, SCENE_WIDTH, SPRITES, UPGRADE_LAYOUT } from './sprites';
+import { INK, PALETTE, SPRITES } from './sprites';
 import type { Sprite } from './sprites';
-import { decorById } from './decor';
-import type { Decor, DecorId } from './decor';
+import { ROOM_COLOURS, decorById } from './decor';
+import type { Decor, DecorId, RoomColours } from './decor';
+import {
+  AIRCON_SPOTS,
+  COOLER,
+  DEPTH,
+  DOOR,
+  FOOD_TRUCK,
+  PODIUMS,
+  ROOM,
+  SCENE_HEIGHT,
+  SCENE_WIDTH,
+} from './layout';
 import { levelOf } from '../data/upgrades';
 import type { UpgradeLevels } from '../data/upgrades';
+import { textWidth } from '../ui/font5x7';
+import { drawText, fitName } from '../ui/pixelText';
+import { RAMPS } from '../ui/palette';
 
 type Resolver = (char: string) => string | null;
+type G = CanvasRenderingContext2D;
 
-export const px = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string): void => {
+export const px = (g: G, x: number, y: number, w: number, h: number, colour: string): void => {
   g.fillStyle = colour;
   g.fillRect(Math.round(x), Math.round(y), w, h);
 };
 
-export const paintGrid = (g: CanvasRenderingContext2D, grid: Sprite, x: number, y: number, resolve: Resolver, flip = false): void => {
+export const paintGrid = (g: G, grid: Sprite, x: number, y: number, resolve: Resolver, flip = false): void => {
   grid.forEach((row, r) => {
     for (let c = 0; c < row.length; c += 1) {
       const colour = resolve(row.charAt(flip ? row.length - 1 - c : c));
@@ -41,522 +59,666 @@ export const pick = <T>(items: readonly T[], n: number): T => {
   return item;
 };
 
-// 4 x 4 ordered dither, for smooth gradients in a small palette.
+// 4 x 4 ordered dither.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5] as const;
-export const dithered = (x: number, y: number, level: number): boolean => (BAYER[(y % 4) * 4 + (x % 4)] ?? 0) < level * 16;
+export const dithered = (x: number, y: number, level: number): boolean =>
+  (BAYER[(((y % 4) + 4) % 4) * 4 + (((x % 4) + 4) % 4)] ?? 0) < level * 16;
 
-export const ditherFill = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ramp: readonly string[]): void => {
-  for (let row = 0; row < h; row += 1) {
-    const pos = (row / Math.max(1, h - 1)) * (ramp.length - 1);
-    const step = Math.min(ramp.length - 2, Math.floor(pos));
-    const level = pos - step;
-    const a = ramp[step] ?? PALETTE.ink;
-    const b = ramp[step + 1] ?? a;
-    for (let col = 0; col < w; col += 1) px(g, x + col, y + row, 1, 1, dithered(x + col, y + row, level) ? b : a);
+// A checker of single pixels, the art bible's one dither.
+const checker = (g: G, x0: number, y0: number, x1: number, y1: number, colour: string, inside?: (x: number, y: number) => boolean): void => {
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) if ((x + y) % 2 === 0 && (!inside || inside(x, y))) px(g, x, y, 1, 1, colour);
   }
 };
 
-// Scanline spans of the dance floor tiles, worked out once.
-interface Span {
-  x: number;
-  y: number;
-  w: number;
-}
-export interface Tile {
-  col: number;
-  row: number;
-  spans: Span[];
-}
-
-const floorHalfWidth = (y: number): number =>
-  (LAYOUT.floorHalfWidth * (y - LAYOUT.vanishY)) / (LAYOUT.floorBottom - LAYOUT.vanishY);
-
-export const TILES: readonly Tile[] = (() => {
-  const tiles: Tile[] = [];
-  const rows = LAYOUT.floorRows;
-  for (let row = 0; row < rows.length - 1; row += 1) {
-    const top = rows[row] ?? 0;
-    const bottom = (rows[row + 1] ?? top) - 1;
-    for (let col = 0; col < LAYOUT.floorCols; col += 1) {
-      const spans: Span[] = [];
-      for (let y = top; y < bottom; y += 1) {
-        const half = floorHalfWidth(y);
-        const left = Math.round(SCENE_WIDTH / 2 - half + (col * 2 * half) / LAYOUT.floorCols);
-        const right = Math.round(SCENE_WIDTH / 2 - half + ((col + 1) * 2 * half) / LAYOUT.floorCols) - 1;
-        spans.push({ x: left, y, w: right - left });
-      }
-      tiles.push({ col, row, spans });
+const ellipse = (g: G, x0: number, y0: number, x1: number, y1: number, fill: string, edge?: string): void => {
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const rx = (x1 - x0) / 2 + 0.5;
+  const ry = (y1 - y0) / 2 + 0.5;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+      if (d > 1) continue;
+      const rim = ((x - cx) / (rx - 1)) ** 2 + ((y - cy) / (ry - 1)) ** 2 > 1;
+      px(g, x, y, 1, 1, edge && rim ? edge : fill);
     }
   }
-  return tiles;
-})();
-
-// House lights for a club with no lighting rig: two plain pendant lamps.
-export const PENDANT_XS = [40, 140] as const;
-export const PENDANT_Y = 20;
+};
 
 // A small fixed hash, so scattered details land in the same place every time.
 const hash = (x: number, y: number): number => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 997;
 
-// ---------- Walls ----------
+const NIGHT = RAMPS.night;
+const OUTLINE = NIGHT[0];
 
-const drawWallPattern = (g: CanvasRenderingContext2D, d: Decor): void => {
-  const L = LAYOUT;
-  const top = L.truss;
-  const bottom = L.wainscot;
-  const [shadow, light] = d.wallLine;
+// ---------- Sign ----------
+
+export const SIGN_MAX = 100;
+
+// The sign's box: the name centred over the riser.
+export const signBox = (name: string): { x: number; y: number; w: number; text: string } => {
+  const text = fitName(name, SIGN_MAX);
+  const w = textWidth(text);
+  return { x: Math.floor((SCENE_WIDTH - w) / 2), y: ROOM.sign.top + 2, w, text };
+};
+
+// The ramp a colour sits on, so a neon colour can glow in its own darker step.
+const rampOf = (colour: string): readonly string[] => Object.values(RAMPS).find((r) => (r as readonly string[]).includes(colour)) ?? NIGHT;
+
+export const neonShades = (colour: string): { core: string; glow: string; off: string } => {
+  const ramp = rampOf(colour);
+  const i = Math.max(0, ramp.indexOf(colour));
+  return { core: ramp[Math.min(ramp.length - 1, i + 2)] ?? colour, glow: ramp[Math.max(0, i - 1)] ?? colour, off: ramp[0] ?? OUTLINE };
+};
+
+const drawSignBoard = (g: G, name: string, neon: boolean, c: RoomColours): void => {
+  const box = signBox(name);
+  const { top, bottom } = ROOM.sign;
+  px(g, box.x - 5, top, box.w + 10, bottom - top + 1, OUTLINE);
+  if (neon) {
+    px(g, box.x - 4, top + 1, box.w + 8, bottom - top - 1, NIGHT[1]);
+  } else {
+    // Before the neon sign: the name painted on a plain board.
+    px(g, box.x - 4, top + 1, box.w + 8, bottom - top - 1, c.panel[2]);
+    px(g, box.x - 4, top + 1, box.w + 8, 1, c.panel[4]);
+    drawText(g, box.x, box.y, box.text, c.panel[0], c.panel[3]);
+  }
+};
+
+// The neon letters, lit or dark, drawn every frame by the scene.
+export const drawNeonName = (g: G, name: string, colour: string, lit: boolean): void => {
+  const box = signBox(name);
+  const { top, bottom } = ROOM.sign;
+  const shades = neonShades(colour);
+  px(g, box.x - 4, top + 1, box.w + 8, bottom - top - 1, NIGHT[1]);
+  if (lit) checker(g, box.x - 4, top + 1, box.x + box.w + 3, bottom - 1, shades.off);
+  drawText(g, box.x, box.y, box.text, lit ? shades.core : shades.off, lit ? shades.glow : null);
+};
+
+// ---------- Wall ----------
+
+const drawWall = (g: G, d: Decor, c: RoomColours): void => {
+  const top = ROOM.wallTop + 1;
+  const bottom = ROOM.rail - 1;
+  const [base, dark, light] = c.wall;
+  px(g, 0, top, SCENE_WIDTH, bottom - top + 1, base);
   switch (d.wallPattern) {
     case 'panels':
-      for (let x = 30; x < SCENE_WIDTH; x += 30) {
-        px(g, x, top + 4, 1, bottom - top - 4, shadow);
-        px(g, x + 1, top + 4, 1, bottom - top - 4, light);
+      for (let x = 0; x < SCENE_WIDTH; x += 3) px(g, x, top, 1, bottom - top + 1, dark);
+      if (d.id === 'afterparty') {
+        // Mirror tiles: a grid with a glint in the corner of each.
+        for (let y = top + 5; y <= bottom; y += 6) px(g, 0, y, SCENE_WIDTH, 1, dark);
+        for (let x = 0; x < SCENE_WIDTH; x += 12) for (let y = top + 1; y <= bottom; y += 6) px(g, x + 1, y, 1, 1, light);
       }
       break;
     case 'brick':
-      for (let y = top + 1, row = 0; y < bottom; y += 5, row += 1) {
-        px(g, 0, y, SCENE_WIDTH, 1, shadow);
-        for (let x = row % 2 === 0 ? 0 : 6; x < SCENE_WIDTH; x += 12) {
-          px(g, x, y + 1, 1, 4, shadow);
-          // Some bricks a shade darker, and a lit top edge on the rest.
-          if (hash(x, row) % 5 === 0) px(g, x + 1, y + 1, 11, 4, d.wall[1]);
-          else for (let i = 1; i < 12; i += 1) if (dithered(x + i, y + 1, 0.5)) px(g, x + i, y + 1, 1, 1, light);
+      for (let y = top, row = 0; y <= bottom; y += 4, row += 1) {
+        px(g, 0, y, SCENE_WIDTH, 1, dark);
+        for (let x = row % 2 === 0 ? 0 : 4; x < SCENE_WIDTH; x += 8) {
+          px(g, x, y + 1, 1, 3, dark);
+          if (hash(x, row) % 4 === 0) px(g, x + 1, y + 1, 7, 3, dark);
+          else for (let k = 1; k < 7; k += 2) px(g, x + k, y + 1, 1, 1, light);
         }
       }
       break;
     case 'concrete':
-      for (let x = 0; x < SCENE_WIDTH; x += 36) {
-        px(g, x, top, 1, bottom - top, shadow);
-        for (let y = top; y < bottom; y += 32) {
-          if (y > top) px(g, 0, y, SCENE_WIDTH, 1, shadow);
-          // Form-tie holes, four to a panel.
-          [9, 27].forEach((dx) =>
-            [9, 23].forEach((dy) => {
-              if (y + dy >= bottom - 2) return;
-              px(g, x + dx, y + dy, 2, 2, shadow);
-              px(g, x + dx + 1, y + dy + 2, 1, 1, light);
-            }),
-          );
-        }
+      for (let x = 0; x < SCENE_WIDTH; x += 32) {
+        px(g, x, top, 1, bottom - top + 1, dark);
+        [8, 24].forEach((dx) => {
+          px(g, x + dx, top + 5, 1, 1, dark);
+          px(g, x + dx, top + 16, 1, 1, dark);
+          px(g, x + dx + 1, top + 6, 1, 1, light);
+          px(g, x + dx + 1, top + 17, 1, 1, light);
+        });
       }
-      // Water stains running down from the joints.
-      for (let x = 2; x < SCENE_WIDTH; x += 7) {
-        const len = 6 + (hash(x, 1) % 14);
-        for (let y = top + 33; y < top + 33 + len; y += 1) if (dithered(x, y, 0.4)) px(g, x, y, 1, 1, shadow);
-      }
+      for (let y = top; y <= bottom; y += 1) for (let x = 0; x < SCENE_WIDTH; x += 1) if (hash(x, y) % 41 === 0) px(g, x, y, 1, 1, light);
       break;
     case 'drapes':
-      // Curtains in folds, under a gold rail.
-      for (let x = 0; x < SCENE_WIDTH; x += 6) {
-        px(g, x, top + 3, 1, bottom - top - 3, shadow);
-        for (let y = top + 3; y < bottom; y += 1) if (dithered(x + 2, y, 0.7)) px(g, x + 2, y, 1, 1, light);
-        px(g, x + 3, top + 3, 1, bottom - top - 3, light);
+      // Folds of curtain, lit on their left, with a scalloped top.
+      for (let x = 0; x < SCENE_WIDTH; x += 1) {
+        const f = x % 7;
+        const colour = f === 0 ? dark : f === 1 || f === 2 ? light : f === 6 ? dark : null;
+        if (colour) px(g, x, top + 2, 1, bottom - top - 1, colour);
+        px(g, x, top + (f === 3 ? 2 : f === 2 || f === 4 ? 1 : 0), 1, 1, dark);
       }
-      px(g, 0, top, SCENE_WIDTH, 1, d.trim[2]);
-      px(g, 0, top + 1, SCENE_WIDTH, 2, d.trim[1]);
-      for (let x = 0; x < SCENE_WIDTH; x += 12) px(g, x + 5, top + 3, 2, 1, d.trim[2]);
+      px(g, 0, top, SCENE_WIDTH, 1, c.trim[1]);
       break;
-    case 'bamboo': {
-      for (let x = 0; x < SCENE_WIDTH; x += 8) {
-        px(g, x, top, 1, bottom - top, shadow);
-        px(g, x + 2, top, 1, bottom - top, light);
-        for (let y = top + ((x / 8) % 2) * 7 + 4; y < bottom; y += 14) {
-          px(g, x + 1, y, 7, 1, shadow);
-          px(g, x + 1, y + 1, 7, 1, light);
-        }
+    case 'bamboo':
+      for (let x = 0; x < SCENE_WIDTH; x += 6) {
+        px(g, x, top, 1, bottom - top + 1, dark);
+        px(g, x + 1, top, 1, bottom - top + 1, light);
+        const node = top + 3 + (hash(x, 1) % 8);
+        px(g, x + 1, node, 5, 1, dark);
+        px(g, x + 2, node + 1, 3, 1, light);
       }
-      // Palm fronds hanging in from the top corners and over the middle.
-      const leaf = ['#1d2b1f', '#31462e', '#62813b'] as const;
-      const frond = (ox: number, oy: number, dir: number, len: number): void => {
-        for (let i = 0; i < len; i += 1) {
-          const x = ox + dir * i;
-          const y = oy + Math.round((i * i) / (len * 1.6));
-          px(g, x, y, 1, 1, leaf[0]);
-          if (i % 2 === 0 && i > 1) {
-            const reach = Math.max(1, 5 - Math.floor(i / 5));
-            for (let k = 1; k <= reach; k += 1) {
-              px(g, x - dir * Math.floor(k / 2), y + k, 1, 1, leaf[k === 1 ? 2 : 1]);
-              px(g, x - dir * Math.floor(k / 2), y - k + 1, 1, 1, leaf[1]);
-            }
+      break;
+    case 'deco':
+      // Sunburst fans rising from the rail.
+      for (let fan = 16; fan < SCENE_WIDTH + 16; fan += 32) {
+        for (let y = top; y <= bottom; y += 1) {
+          for (let x = fan - 16; x < fan + 16; x += 1) {
+            const dy = bottom + 1 - y;
+            const dx = x - fan;
+            const r = Math.hypot(dx, dy);
+            const ray = Math.floor(((Math.atan2(dx, dy) + Math.PI / 2) / Math.PI) * 12);
+            if (r < 20 && ray % 2 === 0 && r > 3) px(g, x, y, 1, 1, dark);
+            if (Math.abs(r - 20) < 0.6) px(g, x, y, 1, 1, light);
           }
         }
-      };
-      frond(0, top + 2, 1, 26);
-      frond(0, top + 10, 1, 18);
-      frond(SCENE_WIDTH - 1, top + 2, -1, 26);
-      frond(SCENE_WIDTH - 1, top + 10, -1, 18);
-      frond(80, top + 1, -1, 14);
-      frond(100, top + 1, 1, 14);
+        px(g, fan, bottom - 1, 1, 2, c.trim[2]);
+      }
       break;
-    }
-    case 'deco': {
-      px(g, 0, top + 3, SCENE_WIDTH, 1, light);
-      px(g, 0, top + 5, SCENE_WIDTH, 1, d.trim[2]);
-      // Gold sunbursts: rays fanning up from a base, inside a ring.
-      const fan = (cx: number, base: number, r: number): void => {
-        for (let k = 0; k <= 8; k += 1) {
-          const angle = Math.PI + (k * Math.PI) / 8;
-          for (let s = 5; s < r; s += 2) px(g, cx + Math.cos(angle) * s, base + Math.sin(angle) * s, 1, 1, light);
-        }
-        for (let a = 0; a <= 32; a += 1) {
-          const angle = Math.PI + (a * Math.PI) / 32;
-          px(g, cx + Math.cos(angle) * (r + 2), base + Math.sin(angle) * (r + 2), 1, 1, d.trim[2]);
-        }
-        px(g, cx - r - 2, base, r * 2 + 5, 1, light);
-      };
-      fan(25, 83, 22);
-      fan(90, 65, 22);
-      fan(157, 103, 18);
-      // Pinstripes down the wall between the fans.
-      [56, 124].forEach((x) => {
-        px(g, x, top + 8, 1, bottom - top - 8, d.trim[2]);
-        px(g, x + 3, top + 8, 1, bottom - top - 8, d.trim[2]);
-      });
-      break;
-    }
   }
+  // Wall top cap, and the shadow line under it.
+  px(g, 0, 0, SCENE_WIDTH, ROOM.wallTop, NIGHT[6]);
+  px(g, 0, 0, SCENE_WIDTH, 1, NIGHT[7]);
+  px(g, 0, ROOM.wallTop, SCENE_WIDTH, 1, OUTLINE);
+  px(g, 0, top, SCENE_WIDTH, 1, NIGHT[1]);
+  // Rail and panelling.
+  const [railLight, railDark, face, inset, insetTop] = c.panel;
+  px(g, 0, ROOM.rail, SCENE_WIDTH, 1, railLight);
+  px(g, 0, ROOM.rail + 1, SCENE_WIDTH, 1, railDark);
+  px(g, 0, ROOM.rail + 2, SCENE_WIDTH, ROOM.wallBottom - ROOM.rail - 2, face);
+  for (let x = 1; x < SCENE_WIDTH; x += 8) {
+    px(g, x, ROOM.rail + 4, 6, ROOM.wallBottom - ROOM.rail - 6, inset);
+    px(g, x, ROOM.rail + 4, 6, 1, insetTop);
+  }
+  px(g, 0, ROOM.wallBottom, SCENE_WIDTH, 1, OUTLINE);
 };
 
-// ---------- Floors ----------
+// Bottles on the back-bar shelves, a different colour and height each.
+const BOTTLES = ['#62813b', '#a8303a', '#edb42e', '#34afbd', '#8d66e8', '#e8803a', '#8fbf3f', '#fa4eaa', '#c5bddb'] as const;
 
-// Where a floor pixel sits in floor space: u across, measured at the front of the dance floor,
-// and v in rows from the back wall.
-const floorU = (x: number, y: number): number => ((x - SCENE_WIDTH / 2) * (LAYOUT.floorBottom - LAYOUT.vanishY)) / (y - LAYOUT.vanishY);
-const ROW_SCALE = 10500;
-const floorV = (y: number): number => (1 / (LAYOUT.backWallBottom - LAYOUT.vanishY) - 1 / (y - LAYOUT.vanishY)) * ROW_SCALE;
-const yForV = (v: number): number => 1 / (1 / (LAYOUT.backWallBottom - LAYOUT.vanishY) - v / ROW_SCALE) + LAYOUT.vanishY;
-
-// Lines from the back of the room that meet where the tile edges meet, one every `spacing` at the front.
-const convergingLines = (g: CanvasRenderingContext2D, spacing: number, colour: string): void => {
-  const L = LAYOUT;
-  const count = Math.round(SCENE_WIDTH / spacing);
-  for (let i = 0; i <= count; i += 1) {
-    const bottomX = (i * SCENE_WIDTH) / count;
-    for (let y = L.backWallBottom + 1; y < L.ledgeTop; y += 1) {
-      const t = (y - L.vanishY) / (L.ledgeTop - L.vanishY);
-      px(g, SCENE_WIDTH / 2 + (bottomX - SCENE_WIDTH / 2) * t, y, 1, 1, colour);
-    }
+const drawShelves = (g: G, d: Decor, c: RoomColours, level: number): void => {
+  const { shelfLeft: left, shelfRight: right } = ROOM;
+  // Bar level 3 lights the back bar.
+  if (level >= 3) {
+    px(g, left - 1, 4, right - left + 3, 20, d.backlight[0] ?? c.trim[0]);
+    checker(g, left - 1, 4, right + 1, 23, d.backlight[1] ?? c.trim[1]);
   }
+  const shelves = level >= 1 ? ROOM.shelfYs : ROOM.shelfYs.slice(1);
+  shelves.forEach((sy, s) => {
+    px(g, left, sy, right - left + 1, 1, c.trim[1]);
+    px(g, left, sy + 1, right - left + 1, 1, c.trim[0]);
+    const step = level >= 1 ? 3 : 6;
+    for (let x = left + 1, i = 0; x < right; x += step, i += 1) {
+      const colour = pick(BOTTLES, hash(x, sy + s) % 9);
+      const tall = 4 + (hash(x + 1, sy) % 4);
+      px(g, x, sy - tall + 2, 1, tall - 2, colour);
+      px(g, x, sy - tall + 1, 1, 1, OUTLINE);
+      px(g, x + 1, sy - 2, 1, 1, colour);
+      px(g, x, sy - tall + 3, 1, 1, NIGHT[8]);
+    }
+  });
 };
 
-const drawFloorPattern = (g: CanvasRenderingContext2D, d: Decor): void => {
-  const L = LAYOUT;
-  const top = L.backWallBottom + 1;
+// Promoters put up posters for the coming nights.
+const drawPosters = (g: G, c: RoomColours): void => {
+  const looks: readonly [string, string][] = [
+    ['#fa4eaa', '#2a4cb0'],
+    ['#ffd16d', '#a8303a'],
+  ];
+  ROOM.posterXs.forEach((x, i) => {
+    const [a, b] = looks[i] ?? ['#fa4eaa', '#2a4cb0'];
+    px(g, x, 7, 12, 17, OUTLINE);
+    px(g, x + 1, 8, 10, 15, c.trim[1]);
+    px(g, x + 2, 9, 8, 13, b);
+    ellipse(g, x + 3, 10, x + 8, 15, a);
+    px(g, x + 3, 18, 6, 1, NIGHT[8]);
+    px(g, x + 3, 20, 1, 1, a);
+    px(g, x + 5, 20, 1, 1, a);
+  });
+};
+
+const drawClock = (g: G): void => {
+  const { x, y } = ROOM.clock;
+  ellipse(g, x, y, x + 7, y + 7, '#e6dcbc', OUTLINE);
+  px(g, x + 3, y + 1, 1, 3, OUTLINE);
+  px(g, x + 3, y + 3, 3, 1, OUTLINE);
+};
+
+// ---------- Floor ----------
+
+const drawFloor = (g: G, d: Decor, c: RoomColours): void => {
+  const top = ROOM.wallBottom + 1;
+  const [face, joint, grain, grainDark] = c.floor;
+  px(g, 0, top, SCENE_WIDTH, SCENE_HEIGHT - top, face);
   switch (d.floorPattern) {
     case 'boards':
-      convergingLines(g, SCENE_WIDTH / 12, d.floorLine);
+      for (let y = top, i = 0; y < SCENE_HEIGHT; y += 5, i += 1) {
+        px(g, 0, y, SCENE_WIDTH, 1, joint);
+        for (let x = (i * 13) % 31; x < SCENE_WIDTH; x += 31) px(g, x, y + 1, 1, 3, joint);
+        for (let k = 0; k < 14; k += 1) {
+          const gx = hash(k, y) % 190;
+          const gy = y + 1 + (hash(y, k) % 3);
+          px(g, gx, gy, 2 + (hash(gx, gy) % 4), 1, k % 2 === 0 ? grain : grainDark);
+        }
+      }
       break;
-    case 'concrete': {
-      // Slabs with saw cuts, and a speckle of aggregate.
-      for (let y = top; y < L.ledgeTop; y += 1) {
-        const v = floorV(y);
-        const dv = ROW_SCALE / (y - L.vanishY) ** 2;
-        const du = (L.floorBottom - L.vanishY) / (y - L.vanishY);
+    case 'decking':
+      for (let y = top, i = 0; y < SCENE_HEIGHT; y += 7, i += 1) {
+        px(g, 0, y, SCENE_WIDTH, 1, joint);
+        for (let x = (i * 29) % 48; x < SCENE_WIDTH; x += 48) {
+          px(g, x, y + 1, 1, 6, joint);
+          px(g, x + 2, y + 2, 1, 1, grainDark);
+          px(g, x + 2, y + 5, 1, 1, grainDark);
+        }
+        for (let k = 0; k < 10; k += 1) px(g, hash(k, y) % 190, y + 2 + (hash(y, k) % 4), 4, 1, grain);
+      }
+      break;
+    case 'concrete':
+      for (let y = top; y < SCENE_HEIGHT; y += 1) {
         for (let x = 0; x < SCENE_WIDTH; x += 1) {
-          const u = floorU(x, y) + 400;
-          const cut = u % 41 < du || v % 2.5 < dv;
-          if (cut) px(g, x, y, 1, 1, d.floorLine);
-          else if (hash(x, y) % 31 === 0) px(g, x, y, 1, 1, d.floor[2]);
+          const h = hash(x, y);
+          if (h % 37 === 0) px(g, x, y, 1, 1, grain);
+          else if (h % 53 === 0) px(g, x, y, 1, 1, grainDark);
+        }
+      }
+      for (let y = top + 22; y < SCENE_HEIGHT; y += 34) px(g, 0, y, SCENE_WIDTH, 1, joint);
+      for (let x = 24; x < SCENE_WIDTH; x += 48) px(g, x, top, 1, SCENE_HEIGHT - top, joint);
+      break;
+    case 'carpet':
+      for (let y = top; y < SCENE_HEIGHT; y += 1) {
+        for (let x = 0; x < SCENE_WIDTH; x += 1) {
+          const a = (x + y) % 8;
+          const b = (((x - y) % 8) + 8) % 8;
+          if (a === 0 && b === 0) px(g, x, y, 1, 1, grain);
+          else if ((a === 0 || b === 0) && (x + y) % 2 === 0) px(g, x, y, 1, 1, joint);
+          else if (a === 4 && b === 4) px(g, x, y, 1, 1, grainDark);
         }
       }
       break;
-    }
-    case 'carpet': {
-      // A diamond lattice of small gold dots.
-      for (let row = 0; row < 40; row += 1) {
-        const y = Math.round(yForV(row * 0.5));
-        if (y <= top || y >= L.ledgeTop) continue;
-        const scale = (y - L.vanishY) / (L.floorBottom - L.vanishY);
-        for (let i = -12; i <= 12; i += 1) {
-          const x = Math.round(SCENE_WIDTH / 2 + (i * 10 + (row % 2) * 5) * scale);
-          if (x < 0 || x >= SCENE_WIDTH) continue;
-          px(g, x, y, 1, 1, d.floorLine);
-          if (row % 4 === 0 && i % 2 === 0) {
-            px(g, x - 1, y, 3, 1, d.floorLine);
-            px(g, x, y - 1, 1, 3, d.floorLine);
-          }
-        }
-      }
-      break;
-    }
-    case 'decking': {
-      const count = 16;
-      convergingLines(g, SCENE_WIDTH / count, d.floorLine);
-      // Plank ends, staggered.
-      for (let row = 1; row < 12; row += 1) {
-        const y = Math.round(yForV(row * 0.6));
-        if (y <= top || y >= L.ledgeTop) continue;
-        const t = (y - L.vanishY) / (L.ledgeTop - L.vanishY);
-        for (let i = (row * 2) % 3; i < count; i += 3) {
-          const left = SCENE_WIDTH / 2 + ((i * SCENE_WIDTH) / count - SCENE_WIDTH / 2) * t;
-          const right = SCENE_WIDTH / 2 + (((i + 1) * SCENE_WIDTH) / count - SCENE_WIDTH / 2) * t;
-          px(g, left, y, Math.max(1, Math.round(right - left)), 1, d.floorLine);
-        }
-      }
-      break;
-    }
     case 'checker':
-      for (let y = top; y < L.ledgeTop; y += 1) {
-        const row = Math.floor(floorV(y) * 1.4);
+      for (let y = top; y < SCENE_HEIGHT; y += 1) {
         for (let x = 0; x < SCENE_WIDTH; x += 1) {
-          const col = Math.floor((floorU(x, y) + 400) / 20.5);
-          if ((col + row) % 2 === 0) px(g, x, y, 1, 1, dithered(x, y, 0.15) ? d.floor[2] : d.floorLine);
+          const dark = (Math.floor(x / 12) + Math.floor((y - top) / 8)) % 2 === 1;
+          if (dark) px(g, x, y, 1, 1, grainDark);
+          else if ((x * 3 + y * 2) % 23 === 0 || (x * 2 + y) % 31 === 0) px(g, x, y, 1, 1, joint);
+          else if (hash(x, y) % 29 === 0) px(g, x, y, 1, 1, grain);
         }
       }
       break;
+  }
+};
+
+// The dance floor: 7 x 5 bevelled tiles in a brass frame. Unlit here; the scene lights them.
+export const tileRect = (col: number, row: number): { x: number; y: number } => ({
+  x: ROOM.tiles.x + col * ROOM.tiles.w,
+  y: ROOM.tiles.y + row * ROOM.tiles.h,
+});
+
+const UNLIT_ON: readonly [string, string, string] = [NIGHT[3], NIGHT[4], NIGHT[2]];
+const UNLIT_OFF: readonly [string, string, string] = [NIGHT[2], NIGHT[3], NIGHT[1]];
+
+// One tile, in [face, highlight, shade], with its sparkle when lit.
+export const drawTile = (g: G, col: number, row: number, colours: readonly [string, string, string], sparkle: boolean): void => {
+  const { w, h } = ROOM.tiles;
+  const { x, y } = tileRect(col, row);
+  const [face, hi, lo] = colours;
+  px(g, x, y, w - 1, h - 1, face);
+  px(g, x, y, w - 1, 1, hi);
+  px(g, x, y, 1, h - 1, hi);
+  px(g, x + 1, y + h - 2, w - 2, 1, lo);
+  if (sparkle) px(g, x + 2, y + 2, 1, 1, NIGHT[8]);
+  px(g, x + w - 1, y, 1, h, OUTLINE);
+  px(g, x, y + h - 1, w, 1, OUTLINE);
+};
+
+export const tileUnlit = (col: number, row: number): readonly [string, string, string] => ((col + row) % 2 === 0 ? UNLIT_ON : UNLIT_OFF);
+
+const drawDanceFloor = (g: G, c: RoomColours, tiles: boolean): void => {
+  const { x, y, w, h, cols, rows } = ROOM.tiles;
+  const right = x + cols * w;
+  const bottom = y + rows * h;
+  px(g, x - 2, y - 2, right - x + 4, bottom - y + 4, OUTLINE);
+  px(g, x - 1, y - 1, right - x + 2, bottom - y + 2, c.trim[2]);
+  px(g, x - 1, y - 1, right - x + 2, 1, c.trim[3]);
+  if (!tiles) {
+    // A plain floor inside the frame, before the light-up tiles.
+    px(g, x, y, right - x, bottom - y, NIGHT[2]);
+    for (let yy = y; yy < bottom; yy += 1) for (let xx = x; xx < right; xx += 1) if (hash(xx, yy) % 19 === 0) px(g, xx, yy, 1, 1, NIGHT[3]);
+    return;
+  }
+  for (let r = 0; r < rows; r += 1) for (let k = 0; k < cols; k += 1) drawTile(g, k, r, tileUnlit(k, r), false);
+};
+
+// ---------- Fixtures ----------
+
+const drawRiser = (g: G): void => {
+  const { left, right, top, bottom } = ROOM.riser;
+  px(g, left, top, right - left + 1, bottom - top + 1, OUTLINE);
+  px(g, left + 1, top, right - left - 1, 11, NIGHT[3]);
+  px(g, left + 1, top, right - left - 1, 1, NIGHT[5]);
+  for (let x = left + 3; x < right - 1; x += 4) px(g, x, top + 5, 1, 1, NIGHT[4]);
+  px(g, left + 1, top + 12, right - left - 1, bottom - top - 12, NIGHT[2]);
+  px(g, left + 1, top + 12, right - left - 1, 1, NIGHT[6]);
+};
+
+// Speakers either side of the riser. Sound level 1 adds the bass bin under each; level 2 a top box.
+export const SPEAKER_CONES = (level: number): readonly { y: number; r: number }[] =>
+  level >= 1 ? [{ y: 40, r: 2 }, { y: 48, r: 3 }] : [{ y: 49, r: 2 }];
+
+const speakerTop = (level: number): number => (level >= 2 ? ROOM.speakerTop - 8 : level >= 1 ? ROOM.speakerTop : 44);
+
+const drawSpeakers = (g: G, level: number): void => {
+  const top = speakerTop(level);
+  ROOM.speakerXs.forEach((x) => {
+    px(g, x, top, 11, ROOM.speakerBottom - top + 1, OUTLINE);
+    px(g, x + 1, top + 1, 9, 4, NIGHT[4]);
+    px(g, x + 1, top + 5, 9, ROOM.speakerBottom - top - 5, NIGHT[2]);
+    if (level >= 2) {
+      px(g, x + 1, top + 6, 9, 1, NIGHT[5]);
+      for (let k = x + 2; k < x + 10; k += 2) px(g, k, top + 3, 1, 1, NIGHT[6]);
+    }
+  });
+  // Sound level 3: subs on the floor beside the riser.
+  if (level >= 3) {
+    [ROOM.speakerXs[0] - 4, ROOM.speakerXs[1] + 4].forEach((x) => {
+      px(g, x, 57, 11, 8, OUTLINE);
+      px(g, x + 1, 58, 9, 6, NIGHT[3]);
+      px(g, x + 1, 58, 9, 1, NIGHT[5]);
+    });
+  }
+};
+
+export const drawSpeakerCones = (g: G, level: number, pump: number): void => {
+  ROOM.speakerXs.forEach((x) => {
+    SPEAKER_CONES(level).forEach(({ y, r }) => {
+      const rr = r + pump;
+      ellipse(g, x + 5 - rr, y - rr, x + 5 + rr, y + rr, NIGHT[1], NIGHT[5]);
+      px(g, x + 5, y, 1, 1, NIGHT[3]);
+      px(g, x + 4, y - rr, 1, 1, NIGHT[7]);
+    });
+  });
+};
+
+const drawPlants = (g: G): void => {
+  ROOM.plantXs.forEach((x) => {
+    px(g, x - 3, 50, 7, 7, OUTLINE);
+    px(g, x - 2, 51, 5, 5, '#7a3418');
+    px(g, x - 2, 51, 5, 1, '#e8803a');
+    for (let k = 0; k < 40; k += 1) {
+      const a = (hash(x, k) % 13) - 6;
+      const b = -1 - (hash(k, x) % 10);
+      if ((a * a) / 36 + ((b + 5) * (b + 5)) / 25 < 1) px(g, x + a, 50 + b, 1, 1, pick(['#31462e', '#62813b', '#8fbf3f'], hash(a, b)));
+    }
+  });
+};
+
+const drawStools = (g: G, c: RoomColours): void => {
+  ROOM.stoolXs.forEach((x) => {
+    ellipse(g, x - 3, 64, x + 3, 68, OUTLINE);
+    ellipse(g, x - 2, 64, x + 2, 67, c.seat[2]);
+    px(g, x - 1, 65, 1, 1, c.seat[3]);
+    px(g, x, 69, 1, 2, NIGHT[5]);
+  });
+};
+
+const drawRug = (g: G): void => {
+  const { left, right, top } = ROOM.rug;
+  px(g, left, top, right - left + 1, SCENE_HEIGHT - top, '#4a1a24');
+  px(g, left + 2, top + 2, right - left - 3, SCENE_HEIGHT - top - 2, '#a8303a');
+  for (let x = left + 4; x < right - 2; x += 4) {
+    px(g, x, top + 4, 1, 1, '#e5484d');
+    px(g, x + 2, top + 6, 1, 1, '#4a1a24');
+  }
+  for (let x = left; x <= right; x += 2) px(g, x, top - 1, 1, 1, '#ffd16d');
+};
+
+const drawPodiums = (g: G, c: RoomColours): void => {
+  PODIUMS.forEach(({ x, y }) => {
+    ellipse(g, x - 11, y - 5, x + 11, y + 5, OUTLINE);
+    px(g, x - 10, y, 21, 4, c.seat[0]);
+    ellipse(g, x - 10, y - 4, x + 10, y + 2, c.trim[1], c.trim[2]);
+    px(g, x - 6, y - 3, 6, 1, c.trim[3]);
+  });
+};
+
+// Water station by the bar.
+const drawCooler = (g: G): void => paintGrid(g, SPRITES.cooler, COOLER.x, COOLER.y, inkResolver);
+
+const drawFoodTruck = (g: G): void => {
+  const { x, y } = FOOD_TRUCK;
+  px(g, x, y, 27, SCENE_HEIGHT - y, OUTLINE);
+  px(g, x, y + 1, 26, SCENE_HEIGHT - y - 1, '#e6dcbc');
+  for (let k = 0; k < 26; k += 4) px(g, x + k, y + 1, 2, 3, '#e5484d');
+  px(g, x, y + 4, 26, 1, '#a8303a');
+  px(g, x + 3, y + 7, 18, 9, OUTLINE);
+  px(g, x + 4, y + 8, 16, 7, '#ffb36b');
+  px(g, x + 5, y + 10, 3, 3, '#8fbf3f');
+  px(g, x + 10, y + 9, 4, 2, '#e8803a');
+  px(g, x + 15, y + 11, 3, 2, '#a8303a');
+  px(g, x + 2, y + 16, 22, 1, '#a69eac');
+  px(g, x + 2, y + 17, 22, 1, '#5a5560');
+};
+
+// The lighting rig: lamp cans along the top of the wall. Without one, two plain hanging lamps.
+export const lampXs = (lighting: number): readonly number[] => (lighting >= 1 ? [...ROOM.lampXs, ...ROOM.extraLampXs] : ROOM.lampXs);
+
+const drawRig = (g: G, levels: UpgradeLevels): void => {
+  if (levelOf(levels, 'rig') >= 1) {
+    px(g, 0, 1, SCENE_WIDTH, 1, NIGHT[4]);
+    for (let x = 1; x < SCENE_WIDTH; x += 4) px(g, x, 0, 1, 3, NIGHT[3]);
+    lampXs(levelOf(levels, 'lighting')).forEach((x) => {
+      px(g, x - 3, 0, 7, 5, OUTLINE);
+      px(g, x - 2, 1, 5, 2, NIGHT[3]);
+      px(g, x - 2, 3, 5, 1, NIGHT[5]);
+    });
+  } else if (levelOf(levels, 'rooftop') < 1) {
+    ROOM.pendantXs.forEach((x) => {
+      px(g, x, 0, 1, 7, NIGHT[5]);
+      px(g, x - 2, 7, 5, 1, OUTLINE);
+      px(g, x - 3, 8, 7, 2, NIGHT[4]);
+    });
+  }
+};
+
+// ---------- Front pieces, drawn in depth order ----------
+
+const drawDecks = (g: G, levels: UpgradeLevels, c: RoomColours): void => {
+  const { left, right, top, bottom } = ROOM.decks;
+  const better = levelOf(levels, 'booth') >= 1;
+  px(g, left, top, right - left + 1, bottom - top + 1, OUTLINE);
+  px(g, left + 1, top + 1, right - left - 1, 6, NIGHT[4]);
+  px(g, left + 1, top + 1, right - left - 1, 1, better ? c.trim[3] : NIGHT[6]);
+  [left + 3, right - 13].forEach((tx) => {
+    ellipse(g, tx, top + 1, tx + 10, top + 7, NIGHT[1], NIGHT[6]);
+    ellipse(g, tx + 3, top + 3, tx + 7, top + 5, NIGHT[2]);
+    px(g, tx + 5, top + 4, 1, 1, '#fa4eaa');
+  });
+  for (let k = left + 15; k < left + 23; k += 2) {
+    px(g, k, top + 3, 1, 1, '#70f1e3');
+    px(g, k, top + 5, 1, 1, '#ffd16d');
+  }
+  px(g, left + 1, top + 8, right - left - 1, bottom - top - 8, NIGHT[2]);
+  px(g, left + 1, top + 8, right - left - 1, 1, better ? c.trim[2] : NIGHT[5]);
+  if (better) {
+    // A better booth: trim and a lit front panel (the lights run in the scene).
+    px(g, left + 1, bottom - 1, right - left - 1, 1, c.trim[1]);
+  }
+};
+
+// LED dots along the decks' front, drawn every frame.
+export const DECK_LEDS = ((): number[] => {
+  const xs: number[] = [];
+  for (let k = ROOM.decks.left + 3; k < ROOM.decks.right - 1; k += 3) xs.push(k);
+  return xs;
+})();
+export const DECK_LED_Y = ROOM.decks.top + 10;
+
+const drawBar = (g: G, levels: UpgradeLevels, c: RoomColours): void => {
+  const { left, right, top, bottom } = ROOM.bar;
+  const [topLight, topFace, topLine, front, inset, insetLine] = c.bar;
+  px(g, left, top, right - left + 1, bottom - top + 1, OUTLINE);
+  px(g, left, top + 1, right - left, 7, topFace);
+  px(g, left, top + 1, right - left, 1, topLight);
+  for (let x = left + 2; x < right - 2; x += 6) px(g, x, top + 3, 4, 1, topLine);
+  px(g, left, top + 9, right - left, bottom - top - 10, front);
+  for (let x = left + 2; x < right - 2; x += 9) {
+    px(g, x, top + 11, 7, 5, inset);
+    px(g, x, top + 11, 7, 1, insetLine);
+  }
+  px(g, left, bottom - 2, right - left, 1, c.trim[1]);
+  // Glasses on the counter.
+  ([
+    [8, '#70f1e3'],
+    [20, '#ffd16d'],
+    [34, '#e5484d'],
+  ] as const).forEach(([x, colour]) => {
+    px(g, x, top + 2, 2, 5, colour);
+    px(g, x, top + 2, 1, 1, NIGHT[8]);
+  });
+  // Bar level 1: beer taps at the end of the counter.
+  if (levelOf(levels, 'bar') >= 1) {
+    [26, 29, 32].forEach((x, i) => {
+      px(g, x, top - 5, 1, 6, '#a69eac');
+      px(g, x - 1, top - 7, 3, 2, pick(['#edb42e', '#8fbf3f', '#e5484d'], i));
+      px(g, x - 1, top - 7, 1, 1, NIGHT[8]);
+    });
+  }
+  // Cocktail menu: a shaker and a garnish tray.
+  if (levelOf(levels, 'cocktails') >= 1) {
+    px(g, 40, top - 4, 3, 5, '#a69eac');
+    px(g, 40, top - 4, 1, 5, '#e6dcbc');
+    px(g, 41, top - 5, 1, 1, '#5a5560');
+    px(g, 13, top + 5, 4, 1, '#8fbf3f');
+    px(g, 14, top + 4, 2, 1, '#e8803a');
+  }
+};
+
+const drawBooth = (g: G, levels: UpgradeLevels, c: RoomColours): void => {
+  const { left, right, top } = ROOM.booth;
+  const vip = levelOf(levels, 'vip');
+  const [back, backTop, cushion, cushionTop, seam] = c.seat;
+  if (vip < 1) {
+    // Before the VIP area: a plain bench.
+    px(g, left + 8, top + 6, right - left - 8, 9, OUTLINE);
+    px(g, left + 9, top + 7, right - left - 9, 4, c.floor[1]);
+    px(g, left + 9, top + 7, right - left - 9, 1, c.floor[2]);
+    px(g, left + 9, top + 11, right - left - 9, 3, c.floor[3]);
+    return;
+  }
+  px(g, left, top, right - left + 1, 23, OUTLINE);
+  px(g, left + 1, top + 1, right - left, 5, back);
+  px(g, left + 1, top + 1, right - left, 1, vip >= 3 ? c.trim[3] : backTop);
+  px(g, left + 1, top + 6, right - left, 7, cushion);
+  px(g, left + 1, top + 6, right - left, 1, vip >= 3 ? c.trim[2] : cushionTop);
+  for (let x = left + 4; x < right; x += 7) px(g, x, top + 9, 1, 1, seam);
+  px(g, left + 1, top + 13, right - left, 4, back);
+  // Low table, with drinks.
+  ellipse(g, left + 8, top + 14, left + 36, top + 24, OUTLINE);
+  ellipse(g, left + 9, top + 14, left + 35, top + 22, c.trim[0]);
+  ellipse(g, left + 11, top + 15, left + 33, top + 20, c.trim[2]);
+  ([
+    [15, '#70f1e3'],
+    [21, '#ffd16d'],
+    [27, '#fa4eaa'],
+  ] as const).forEach(([dx, colour]) => {
+    px(g, left + dx, top + 16, 1, 2, colour);
+    px(g, left + dx, top + 15, 1, 1, NIGHT[8]);
+  });
+  // VIP level 3: a champagne bucket. Bottle service adds a sparkler bottle.
+  if (vip >= 3) {
+    px(g, left + 29, top + 13, 5, 5, OUTLINE);
+    px(g, left + 30, top + 14, 3, 3, '#a69eac');
+    px(g, left + 30, top + 14, 3, 1, '#e6dcbc');
+    px(g, left + 31, top + 10, 1, 4, '#31462e');
+  }
+  if (levelOf(levels, 'bottles') >= 1) {
+    px(g, left + 18, top + 11, 2, 6, '#31462e');
+    px(g, left + 18, top + 11, 1, 1, '#8fbf3f');
+    px(g, left + 18, top + 9, 1, 1, '#ffe681');
+    px(g, left + 19, top + 8, 1, 1, NIGHT[8]);
+  }
+};
+
+const drawRope = (g: G, c: RoomColours): void => {
+  const { postXs, top, bottom } = ROOM.rope;
+  postXs.forEach((x) => {
+    px(g, x, top + 3, 2, bottom - top - 3, c.trim[2]);
+    px(g, x, top + 4, 1, 1, c.trim[3]);
+    ellipse(g, x - 2, top, x + 3, top + 4, c.trim[2], OUTLINE);
+    px(g, x - 2, bottom - 1, 6, 2, c.trim[0]);
+  });
+  for (let p = 0; p < postXs.length - 1; p += 1) {
+    const a = (postXs[p] ?? 0) + 2;
+    const b = postXs[p + 1] ?? a;
+    for (let x = a; x < b; x += 1) {
+      const t = ((x - a) / (b - a)) * 2 - 1;
+      const y = top + 6 + Math.floor(3 * (1 - t * t));
+      px(g, x, y, 1, 1, '#e5484d');
+      px(g, x, y + 1, 1, 1, '#a8303a');
+    }
   }
 };
 
 // ---------- The room ----------
 
-export const drawBack = (g: CanvasRenderingContext2D, levels: UpgradeLevels, d: Decor): void => {
-  const L = LAYOUT;
-  const U = UPGRADE_LAYOUT;
-  const lv = (id: string): number => levelOf(levels, id);
-  // Ceiling and back wall: a dithered gradient from dark to lit near the floor.
-  // With the rooftop terrace, the ceiling opens to a night sky with stars.
-  if (lv('rooftop') >= 1) {
-    ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, [PALETTE.policeDark, PALETTE.ink]);
-    for (let i = 0; i < 14; i += 1) px(g, (i * 53 + 7) % SCENE_WIDTH, (i * 17 + 3) % (L.truss - 10), 1, 1, PALETTE.white);
-  } else {
-    ditherFill(g, 0, 0, SCENE_WIDTH, L.truss, d.ceiling);
-  }
-  ditherFill(g, 0, L.truss, SCENE_WIDTH, L.wainscot - L.truss, d.wall);
-  drawWallPattern(g, d);
-  px(g, 0, L.wainscot, SCENE_WIDTH, 1, d.wainscot[0]);
-  px(g, 0, L.wainscot + 1, SCENE_WIDTH, L.backWallBottom - L.wainscot - 1, d.wainscot[1]);
-  for (let x = 4; x < SCENE_WIDTH; x += 10) px(g, x, L.wainscot + 2, 1, L.backWallBottom - L.wainscot - 3, d.wainscot[2]);
+export interface RoomLayers {
+  back: HTMLCanvasElement;
+  fronts: readonly { depth: number; canvas: HTMLCanvasElement }[];
+}
 
-  if (lv('rig') >= 1) {
-    // Lighting truss with lamp housings.
-    px(g, 0, L.truss - 3, SCENE_WIDTH, 1, d.truss[1]);
-    px(g, 0, L.truss - 2, SCENE_WIDTH, 2, d.truss[0]);
-    for (let x = 2; x < SCENE_WIDTH; x += 8) {
-      px(g, x, L.truss - 8, 1, 5, d.truss[0]);
-      px(g, x + 4, L.truss - 8, 1, 5, d.truss[0]);
-    }
-    px(g, 0, L.truss - 9, SCENE_WIDTH, 1, d.truss[1]);
-    [...L.lampXs, ...(lv('lighting') >= 1 ? U.extraLampXs : [])].forEach((x) => {
-      px(g, x - 3, L.lampY - 4, 7, 5, PALETTE.speaker);
-      px(g, x - 2, L.lampY - 4, 5, 1, PALETTE.darkGrey);
-    });
-  } else if (lv('rooftop') < 1) {
-    // No rig yet: two plain lamps hang from the ceiling.
-    PENDANT_XS.forEach((x) => {
-      px(g, x, 0, 1, PENDANT_Y - 2, PALETTE.darkGrey);
-      px(g, x - 2, PENDANT_Y - 2, 5, 1, d.truss[1]);
-      px(g, x - 3, PENDANT_Y - 1, 7, 2, d.truss[0]);
-    });
-  }
-  // Sound level 2: speakers hung from the truss, curving in at the bottom.
-  if (lv('sound') >= 2) {
-    const boxes = lv('sound') >= 3 ? 6 : 4;
-    U.lineArrayXs.forEach((ax) => {
-      px(g, ax + 4, L.truss, 1, U.lineArrayTop - L.truss, PALETTE.darkGrey);
-      for (let i = 0; i < boxes; i += 1) {
-        const lean = Math.floor((i * i) / 8) * (ax < SCENE_WIDTH / 2 ? 1 : -1);
-        const by = U.lineArrayTop + i * 5;
-        px(g, ax + lean, by, 10, 4, PALETTE.speaker);
-        px(g, ax + lean, by, 10, 1, PALETTE.speakerEdge);
-        px(g, ax + lean + 2, by + 2, 6, 1, PALETTE.cone);
-      }
-    });
-  }
-
-  // Room floor. The light-up dance floor sits in the middle once it is bought.
-  ditherFill(g, 0, L.backWallBottom, SCENE_WIDTH, L.ledgeTop - L.backWallBottom, d.floor);
-  px(g, 0, L.backWallBottom, SCENE_WIDTH, 1, PALETTE.outline);
-  drawFloorPattern(g, d);
-  if (lv('ledfloor') >= 1) {
-    TILES.forEach((tile) => {
-      tile.spans.forEach((s, i) => px(g, s.x, s.y, s.w, 1, i === 0 ? d.tiles[0] : i === tile.spans.length - 1 ? d.tiles[2] : d.tiles[1]));
-    });
-  }
-
-  // Bar: mirror and shelves of bottles. Bar level 3 backlights the mirror.
-  ditherFill(g, L.barLeft, 84, L.barRight - L.barLeft, 30, lv('bar') >= 3 ? d.backlight : d.mirror);
-  px(g, L.barLeft, 83, L.barRight - L.barLeft, 1, d.trim[2]);
-  L.shelfYs.forEach((sy, s) => {
-    for (let x = L.barLeft + 3, i = 0; x < L.barRight - 3; x += 5, i += 1) {
-      const colour = pick(BOTTLE_COLOURS, i * 5 + s * 3 + 1);
-      const tall = (i + s) % 3 !== 0;
-      const bottle = tall ? SPRITES.bottle : SPRITES.bottle.slice(2);
-      paintGrid(g, bottle, x, sy - bottle.length, (c) => (c === 'B' ? colour : c === 'b' ? PALETTE.outline : inkResolver(c)));
-    }
-    px(g, L.barLeft, sy, L.barRight - L.barLeft, 2, d.shelf[0]);
-    px(g, L.barLeft, sy + 2, L.barRight - L.barLeft, 1, d.shelf[1]);
-  });
-
-  // Speaker stacks either side of the booth.
-  [L.speakerLeftX, L.speakerRightX].forEach((sx) => {
-    px(g, sx, L.speakerTop, L.speakerWidth, L.boothBottom - L.speakerTop, PALETTE.speaker);
-    px(g, sx, L.speakerTop, L.speakerWidth, 1, PALETTE.speakerEdge);
-    px(g, sx, L.speakerTop + 30, L.speakerWidth, 1, PALETTE.speakerEdge);
-    px(g, sx, L.speakerTop, 1, L.boothBottom - L.speakerTop, PALETTE.speakerEdge);
-  });
-
-  // LED wall frame behind the DJ.
-  if (lv('ledwall') >= 1) px(g, L.ledLeft - 1, L.ledTop - 1, L.ledRight - L.ledLeft + 2, L.ledBottom - L.ledTop + 2, PALETTE.outline);
-
-  // Lounge, back right: a sofa and a low table.
-  const lx = L.loungeLeft;
-  const [back, backTop, seam, cushion, cushionTop, cushionBottom] = d.seat;
-  px(g, lx + 2, 104, 42, 12, back);
-  px(g, lx + 2, 104, 42, 1, backTop);
-  for (let x = lx + 6; x < lx + 44; x += 8) px(g, x, 106, 1, 9, seam);
-  px(g, lx, 112, 46, 12, cushion);
-  px(g, lx, 112, 46, 1, cushionTop);
-  px(g, lx, 122, 46, 2, cushionBottom);
-  px(g, lx + 14, 126, 18, 4, d.shelf[0]);
-  px(g, lx + 14, 130, 18, 1, d.shelf[1]);
-  px(g, lx + 16, 131, 2, 5, d.shelf[1]);
-  px(g, lx + 28, 131, 2, 5, d.shelf[1]);
-  px(g, lx + 18, 123, 2, 3, PALETTE.cyan);
-  px(g, lx + 25, 122, 2, 4, PALETTE.amber);
-  // VIP level 3: gold trim and a champagne bucket.
-  if (lv('vip') >= 3) {
-    px(g, lx + 2, 104, 42, 1, PALETTE.gold);
-    px(g, lx, 112, 46, 1, PALETTE.gold);
-    px(g, lx + 20, 121, 6, 5, PALETTE.grey);
-    px(g, lx + 20, 121, 6, 1, PALETTE.white);
-    px(g, lx + 21, 118, 1, 3, PALETTE.limeDark);
-    px(g, lx + 24, 117, 1, 4, PALETTE.limeDark);
-  }
-  // VIP level 1: posts and a velvet rope in front of the lounge.
-  if (lv('vip') >= 1) {
-    [U.vipRopeLeft, U.vipRopeRight].forEach((x) => {
-      px(g, x, U.vipRopeY - 10, 2, 10, d.trim[1]);
-      px(g, x - 1, U.vipRopeY - 11, 4, 2, d.trim[0]);
-      px(g, x - 1, U.vipRopeY, 4, 1, d.trim[2]);
-    });
-    for (let x = U.vipRopeLeft + 2; x < U.vipRopeRight; x += 1) {
-      const t = (x - U.vipRopeLeft) / (U.vipRopeRight - U.vipRopeLeft);
-      const sag = Math.round(Math.sin(t * Math.PI) * 3);
-      px(g, x, U.vipRopeY - 8 + sag, 1, 2, PALETTE.velvetLight);
-    }
-  }
-
-  // Air conditioning units high on the back wall.
-  if (lv('aircon') >= 1) U.airconSpots.forEach((spot) => paintGrid(g, SPRITES.aircon, spot.x, spot.y, inkResolver));
-  // Free water station by the bar.
-  if (lv('water') >= 1) paintGrid(g, SPRITES.cooler, U.coolerX, U.coolerY, inkResolver);
-
-  // Dance floor level 2: podiums at the sides of the floor.
-  if (lv('floor') >= 2) {
-    U.podiums.forEach((p) => {
-      px(g, p.x, p.top - 2, p.w, 3, d.booth[0]);
-      px(g, p.x, p.top + 1, p.w, 12, d.booth[1]);
-      px(g, p.x, p.top + 13, p.w, 1, PALETTE.outline);
-      px(g, p.x + 2, p.top + 5, p.w - 4, 1, seam);
-    });
-  }
-
-  // Front ledge, cut away so the room shows, with a doorway.
-  for (let y = L.ledgeTop; y < L.ledgeBottom; y += 1) {
-    const colour = y === L.ledgeTop ? d.ledge[0] : y === L.ledgeBottom - 1 ? d.ledge[2] : d.ledge[1];
-    px(g, 0, y, L.doorLeft, 1, colour);
-    px(g, L.doorRight, y, SCENE_WIDTH - L.doorRight, 1, colour);
-  }
-  for (let x = 6; x < SCENE_WIDTH; x += 12) {
-    if (x > L.doorLeft - 2 && x < L.doorRight) continue;
-    px(g, x, L.ledgeTop + 1, 1, 3, d.ledge[2]);
-    px(g, x + 6, L.ledgeTop + 4, 1, 3, d.ledge[2]);
-  }
-  px(g, L.doorLeft - 2, L.ledgeTop - 18, 2, 26, d.trim[2]);
-  px(g, L.doorRight, L.ledgeTop - 18, 2, 26, d.trim[2]);
-  px(g, L.doorLeft - 2, L.ledgeTop - 19, L.doorRight - L.doorLeft + 4, 2, d.trim[1]);
-  // Door staff level 3: a camera over the door.
-  if (lv('door') >= 3) paintGrid(g, SPRITES.camera, U.cameraX, U.cameraY, inkResolver);
-
-  // Footpath and road.
-  ditherFill(g, 0, L.ledgeBottom, SCENE_WIDTH, L.kerbY - L.ledgeBottom, [PALETTE.pavement, PALETTE.pavementLight]);
-  for (let x = 0; x < SCENE_WIDTH; x += 15) px(g, x, L.ledgeBottom, 1, L.kerbY - L.ledgeBottom, PALETTE.pavement);
-  px(g, 0, L.ledgeBottom + 12, SCENE_WIDTH, 1, PALETTE.pavement);
-  px(g, 0, L.kerbY, SCENE_WIDTH, 2, PALETTE.kerb);
-  px(g, 0, L.kerbY + 2, SCENE_WIDTH, SCENE_HEIGHT - L.kerbY - 2, PALETTE.road);
-  for (let x = 4; x < SCENE_WIDTH; x += 24) px(g, x, SCENE_HEIGHT - 3, 12, 1, PALETTE.brassDark);
-
-  // Food truck at the kerb, left of the queue.
-  if (lv('foodtruck') >= 1) {
-    const tx = U.truckX;
-    const ty = U.truckY;
-    px(g, tx, ty, 17, 18, PALETTE.amber);
-    px(g, tx, ty, 17, 2, PALETTE.amberDark);
-    px(g, tx + 2, ty + 5, 12, 6, PALETTE.ink);
-    px(g, tx + 2, ty + 5, 12, 1, PALETTE.red);
-    px(g, tx + 3, ty + 7, 3, 3, PALETTE.lime);
-    px(g, tx + 8, ty + 7, 4, 2, PALETTE.amberDark);
-    px(g, tx, ty + 12, 17, 1, PALETTE.red);
-    px(g, tx + 2, ty + 18, 4, 3, PALETTE.ink);
-    px(g, tx + 11, ty + 18, 4, 3, PALETTE.ink);
-  }
-
-  // Rope line for the queue.
-  const ropeY = L.streetFeetY - 14;
-  [L.queueXs[0] + 9, (L.queueXs[MAX_QUEUE - 1] ?? 20) - 10].forEach((x) => {
-    px(g, x, ropeY - 1, 2, 15, PALETTE.brass);
-    px(g, x - 1, ropeY - 2, 4, 2, PALETTE.gold);
-    px(g, x - 1, L.streetFeetY, 4, 1, PALETTE.brassDark);
-  });
-};
-
-// Drawn after the staff behind them: bar counter and booth front.
-export const drawFronts = (g: CanvasRenderingContext2D, levels: UpgradeLevels, d: Decor): void => {
-  const L = LAYOUT;
-  const U = UPGRADE_LAYOUT;
-  const c = d.counter;
-  const w = L.barRight - L.barLeft;
-  px(g, L.barLeft, L.counterTop, w, 2, c.topLight);
-  px(g, L.barLeft, L.counterTop + 2, w, 3, c.top);
-  px(g, L.barLeft, L.counterTop + 5, w, 1, c.edge);
-  ditherFill(g, L.barLeft, L.counterTop + 6, w, L.counterBottom - L.counterTop - 6, c.front);
-  for (let x = L.barLeft + 5; x < L.barRight; x += 10) {
-    px(g, x, L.counterTop + 8, 1, L.counterBottom - L.counterTop - 11, c.lines[0]);
-    px(g, x + 1, L.counterTop + 8, 1, L.counterBottom - L.counterTop - 11, c.lines[1]);
-  }
-  px(g, L.barLeft, L.counterBottom - 3, w, 1, d.trim[1]);
-  px(g, L.barRight, L.counterTop, 1, L.counterBottom - L.counterTop, PALETTE.outline);
-  px(g, L.barLeft + 8, L.counterTop - 3, 2, 3, PALETTE.amber);
-  px(g, L.barLeft + 38, L.counterTop - 4, 3, 4, PALETTE.cyan);
-  px(g, L.barLeft + 38, L.counterTop - 4, 3, 1, PALETTE.white);
-  if (levelOf(levels, 'bar') >= 3) px(g, L.barLeft, L.counterTop, w, 1, d.trim[0]);
-  // Bar level 1: beer taps on the counter.
-  if (levelOf(levels, 'bar') >= 1) {
-    U.taps.forEach((tx, i) => {
-      px(g, tx, L.counterTop - 6, 1, 6, PALETTE.grey);
-      px(g, tx + 1, L.counterTop - 6, 1, 6, PALETTE.white);
-      px(g, tx - 1, L.counterTop - 10, 3, 4, pick([PALETTE.amber, PALETTE.lime, PALETTE.red], i));
-    });
-  }
-
-  // Booth: decks on top, panel in front.
-  const bw = L.boothRight - L.boothLeft;
-  px(g, L.boothLeft, L.boothTop, bw, 3, d.booth[0]);
-  px(g, L.boothLeft, L.boothTop + 3, bw, 1, PALETTE.outline);
-  ditherFill(g, L.boothLeft, L.boothTop + 4, bw, L.boothBottom - L.boothTop - 4, [d.booth[1], d.booth[2]]);
-  px(g, L.boothLeft, L.boothTop, 1, L.boothBottom - L.boothTop, PALETTE.outline);
-  px(g, L.boothRight - 1, L.boothTop, 1, L.boothBottom - L.boothTop, PALETTE.outline);
-  [L.boothLeft + 6, L.boothRight - 20].forEach((dx) => {
-    px(g, dx, L.boothTop - 2, 14, 2, PALETTE.speaker);
-    px(g, dx + 3, L.boothTop - 3, 8, 1, PALETTE.darkGrey);
-  });
-  px(g, L.djX - 4, L.boothTop - 2, 8, 2, PALETTE.darkGrey);
-  // Better DJ booth: trim and a lit front panel.
-  if (levelOf(levels, 'booth') >= 1) {
-    px(g, L.boothLeft, L.boothTop, bw, 1, d.trim[0]);
-    px(g, L.boothLeft + 4, U.boothGlowY, bw - 8, 1, d.trim[0]);
-    px(g, L.boothLeft + 4, U.boothGlowY + 6, bw - 8, 1, d.trim[0]);
-  }
-};
-
-// The room on its own, with no people or lights: for the decor previews.
-export const roomImage = (decor: DecorId, levels: UpgradeLevels): HTMLCanvasElement => {
+const layer = (paint: (g: G) => void): HTMLCanvasElement => {
   const canvas = document.createElement('canvas');
   canvas.width = SCENE_WIDTH;
   canvas.height = SCENE_HEIGHT;
   const g = canvas.getContext('2d');
   if (!g) throw new Error('Canvas 2D is not available');
-  const d = decorById(decor);
-  drawBack(g, levels, d);
-  drawFronts(g, levels, d);
+  g.imageSmoothingEnabled = false;
+  paint(g);
   return canvas;
+};
+
+export const drawBack = (g: G, levels: UpgradeLevels, decor: DecorId, name: string): void => {
+  const d = decorById(decor);
+  const c = ROOM_COLOURS[d.id];
+  const lv = (id: string): number => levelOf(levels, id);
+  drawWall(g, d, c);
+  drawSignBoard(g, name, lv('sign') >= 1, c);
+  drawShelves(g, d, c, lv('bar'));
+  if (lv('promoters') >= 1) drawPosters(g, c);
+  drawClock(g);
+  if (lv('aircon') >= 1) AIRCON_SPOTS.forEach((s) => paintGrid(g, SPRITES.aircon, s.x, s.y, inkResolver));
+  if (lv('door') >= 3) paintGrid(g, SPRITES.camera, DOOR.camera.x, DOOR.camera.y, inkResolver);
+  if (lv('ledwall') >= 1) {
+    const { left, right, top, bottom } = ROOM.ledWall;
+    px(g, left - 1, top - 1, right - left + 3, bottom - top + 3, OUTLINE);
+    px(g, left, top, right - left + 1, bottom - top + 1, NIGHT[0]);
+  }
+  drawRig(g, levels);
+  drawFloor(g, d, c);
+  drawRiser(g);
+  drawSpeakers(g, lv('sound'));
+  drawSpeakerCones(g, lv('sound'), 0);
+  drawDanceFloor(g, c, lv('ledfloor') >= 1);
+  if (lv('floor') >= 2) drawPodiums(g, c);
+  drawStools(g, c);
+  drawRug(g);
+  drawPlants(g);
+  if (lv('water') >= 1) drawCooler(g);
+  if (lv('foodtruck') >= 1) drawFoodTruck(g);
+};
+
+export const roomLayers = (levels: UpgradeLevels, decor: DecorId, name: string): RoomLayers => {
+  const c = ROOM_COLOURS[decorById(decor).id];
+  return {
+    back: layer((g) => drawBack(g, levels, decor, name)),
+    fronts: [
+      { depth: DEPTH.bar, canvas: layer((g) => drawBar(g, levels, c)) },
+      { depth: DEPTH.decks, canvas: layer((g) => drawDecks(g, levels, c)) },
+      { depth: DEPTH.booth, canvas: layer((g) => drawBooth(g, levels, c)) },
+      { depth: DEPTH.rope, canvas: layer((g) => drawRope(g, c)) },
+    ],
+  };
+};
+
+// The room on its own, with no people or lights: for the decor previews.
+export const roomImage = (decor: DecorId, levels: UpgradeLevels, name = ''): HTMLCanvasElement => {
+  const layers = roomLayers(levels, decor, name);
+  return layer((g) => {
+    g.drawImage(layers.back, 0, 0);
+    layers.fronts.forEach((f) => g.drawImage(f.canvas, 0, 0));
+  });
 };

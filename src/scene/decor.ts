@@ -261,6 +261,79 @@ export const DECORS: readonly Decor[] = [
   },
 ];
 
+// The room on the art bible's layout (195 x 176), per style. Every colour comes from a palette ramp,
+// darkest first. wall: [back, pattern dark, pattern light]. panel: the panelling under the rail,
+// [rail light, rail dark, face, inset, inset top]. floor: [face, joints, grain, grain dark].
+// trim: brass or steel, [dark, base, light, bright]. seat: [back, back top, cushion, cushion top,
+// seam]. bar: counter [top light, top, top line, front, inset, inset line].
+export interface RoomColours {
+  wall: readonly [string, string, string];
+  panel: readonly [string, string, string, string, string];
+  floor: readonly [string, string, string, string];
+  trim: readonly [string, string, string, string];
+  seat: readonly [string, string, string, string, string];
+  bar: readonly [string, string, string, string, string, string];
+}
+
+export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
+  warehouse: {
+    wall: ['#532d2b', '#3b2420', '#804530'],
+    panel: ['#a69eac', '#5a5560', '#34264f', '#211c3e', '#4c3668'],
+    floor: ['#5a5560', '#34264f', '#a69eac', '#4c3668'],
+    trim: ['#34264f', '#5a5560', '#a69eac', '#e6dcbc'],
+    seat: ['#3b2420', '#804530', '#7a3418', '#bf7545', '#3b2420'],
+    bar: ['#a69eac', '#5a5560', '#34264f', '#532d2b', '#3b2420', '#614238'],
+  },
+  bunker: {
+    wall: ['#34264f', '#211c3e', '#4c3668'],
+    panel: ['#5a5560', '#211c3e', '#13152e', '#090d20', '#34264f'],
+    floor: ['#211c3e', '#13152e', '#34264f', '#090d20'],
+    trim: ['#4a1a24', '#a8303a', '#e5484d', '#ff8f7a'],
+    seat: ['#13152e', '#34264f', '#211c3e', '#4c3668', '#090d20'],
+    bar: ['#685080', '#34264f', '#13152e', '#211c3e', '#13152e', '#34264f'],
+  },
+  neon: {
+    wall: ['#211c3e', '#2e2463', '#5140a0'],
+    panel: ['#c98b66', '#7c532e', '#532d2b', '#3b2420', '#614238'],
+    floor: ['#532d2b', '#3b2420', '#614238', '#4a1a24'],
+    trim: ['#7c532e', '#c38b3c', '#edb42e', '#ffe681'],
+    seat: ['#431c45', '#752750', '#b33272', '#ff9bce', '#752750'],
+    bar: ['#ffe681', '#c38b3c', '#edb42e', '#7c532e', '#532d2b', '#3b2420'],
+  },
+  velvet: {
+    wall: ['#4a1a24', '#431c45', '#a8303a'],
+    panel: ['#ffd16d', '#a96922', '#3b2420', '#4a1a24', '#532d2b'],
+    floor: ['#a8303a', '#4a1a24', '#e5484d', '#752750'],
+    trim: ['#7c532e', '#c38b3c', '#edb42e', '#ffe681'],
+    seat: ['#4a1a24', '#a8303a', '#a8303a', '#ff8f7a', '#4a1a24'],
+    bar: ['#ffe681', '#c38b3c', '#edb42e', '#3b2420', '#4a1a24', '#532d2b'],
+  },
+  tropical: {
+    wall: ['#31462e', '#1d2b1f', '#62813b'],
+    panel: ['#ffd16d', '#a96922', '#7c532e', '#532d2b', '#c38b3c'],
+    floor: ['#804530', '#532d2b', '#bf7545', '#614238'],
+    trim: ['#7c532e', '#a96922', '#c38b3c', '#ffd16d'],
+    seat: ['#7a3418', '#e8803a', '#da6e67', '#ff8f7a', '#a8303a'],
+    bar: ['#ffd16d', '#c38b3c', '#a96922', '#804530', '#532d2b', '#614238'],
+  },
+  deco: {
+    wall: ['#16204f', '#13152e', '#2a4cb0'],
+    panel: ['#ffd16d', '#a96922', '#16204f', '#13152e', '#2a4cb0'],
+    floor: ['#e6dcbc', '#a69eac', '#c5bddb', '#211c3e'],
+    trim: ['#7c532e', '#c38b3c', '#edb42e', '#ffe681'],
+    seat: ['#16204f', '#2a4cb0', '#2a4cb0', '#4f86f7', '#16204f'],
+    bar: ['#e6dcbc', '#a69eac', '#c5bddb', '#16204f', '#13152e', '#2a4cb0'],
+  },
+  afterparty: {
+    wall: ['#2e2463', '#211c3e', '#8d66e8'],
+    panel: ['#c5bddb', '#685080', '#431c45', '#2e2463', '#752750'],
+    floor: ['#431c45', '#2e2463', '#752750', '#211c3e'],
+    trim: ['#685080', '#9383a8', '#c5bddb', '#f6ebef'],
+    seat: ['#431c45', '#752750', '#b33272', '#ff9bce', '#431c45'],
+    bar: ['#f6ebef', '#9383a8', '#c5bddb', '#2e2463', '#211c3e', '#5140a0'],
+  },
+};
+
 // Saves from before decor styles keep the original look.
 export const OLD_SAVE_DECOR: DecorId = 'neon';
 // The style a new game starts on in the picker.
