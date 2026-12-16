@@ -108,7 +108,10 @@ export const HEAD_H = 9;
 // crosses in front of the torso), dy down from the shoulder. The last point is the hand, a 2 x 2
 // blob. 'cross' folds the near forearm over the chest; 'crossUnder' is the far arm, whose forearm
 // shows above it.
-export type ArmPose = 'down' | 'in' | 'out' | 'up' | 'wave' | 'pump' | 'hold' | 'hip' | 'cross' | 'crossUnder';
+// 'ear' brings the hand up beside the face (a phone call, a headphone cup); 'aim' holds it out at
+// head height (a photo); 'sweep' reaches forward and down (a broom); 'reach' grips a little higher on
+// the far arm's side of the handle.
+export type ArmPose = 'down' | 'in' | 'out' | 'up' | 'wave' | 'pump' | 'hold' | 'hip' | 'cross' | 'crossUnder' | 'ear' | 'aim' | 'sweep';
 
 type Path = readonly (readonly [number, number])[];
 
@@ -138,6 +141,12 @@ const armPath = (pose: ArmPose, w: number, len: number, reach: number): Path => 
       return [[0, 0], [0, 1], [0, 2], [0, 3], [-1, 3], [-2, 3]];
     case 'hip':
       return [[0, 0], [1, 1], [2, 2], [2, 3], [1, 4], [0, 4]];
+    case 'ear':
+      return [[0, 0], [1, 1], [2, 0], [2, -1], [2, -2], [2, -3], [2, -4]];
+    case 'aim':
+      return [[0, 0], [1, 0], [2, -1], [3, -2], [4, -3], [5, -4]];
+    case 'sweep':
+      return [[0, 0], [0, 1], [1, 2], [1, 3], [2, 4], [2, 5]];
     case 'cross':
       return across(w + 1);
     case 'crossUnder':
@@ -145,7 +154,8 @@ const armPath = (pose: ArmPose, w: number, len: number, reach: number): Path => 
   }
 };
 
-export type LegPose = 'stand' | 'lean' | 'spread' | 'liftL' | 'liftR' | 'bend';
+// 'kickL' and 'kickR' kick a foot out to its side, off the floor (the shuffle's running man).
+export type LegPose = 'stand' | 'lean' | 'spread' | 'liftL' | 'liftR' | 'bend' | 'kickL' | 'kickR';
 
 export interface Pose {
   // Body drop in pixels: the head, torso and arms move down, the legs get shorter.
@@ -154,6 +164,9 @@ export interface Pose {
   armR: ArmPose;
   legs: LegPose;
   blink?: boolean;
+  // The head turns or nods by a pixel: a shake, a nod to the beat.
+  headDx?: number;
+  headDy?: number;
 }
 
 const P = (dy: number, armL: ArmPose, armR: ArmPose, legs: LegPose, blink = false): Pose => ({ dy, armL, armR, legs, blink });
@@ -205,8 +218,8 @@ export const bodyFrame = (base: BaseId, view: View, pose: Pose, cover: Cover): B
   const torso = { ...spec.torso, top: spec.torso.top + dy };
   const h = torso.bottom - torso.top + 1;
   const legTop = spec.torso.bottom + 1;
-  const hx = spec.head.x;
-  const hy = spec.head.y + dy;
+  const hx = spec.head.x + (pose.headDx ?? 0);
+  const hy = spec.head.y + dy + (pose.headDy ?? 0);
 
   // ---- Legs, then shoes ----
   const legSpan = (side: 'left' | 'right', row: number, rows: number): Span => {
@@ -216,9 +229,11 @@ export const bodyFrame = (base: BaseId, view: View, pose: Pose, cover: Cover): B
     if (pose.legs === 'spread' && t > 0.5) return [a + out, b + out];
     if (pose.legs === 'lean' && side === 'right' && t > 0.6) return [a + 1, b + 1];
     if (pose.legs === 'bend' && t > 0.25 && t < 0.85) return [a + out, b + out];
+    if (kicked(side) && t > 0.4) return [a + out * 2, b + out * 2];
     return [a, b];
   };
-  const lifted = (side: 'left' | 'right'): boolean => (side === 'left' ? pose.legs === 'liftL' : pose.legs === 'liftR');
+  const kicked = (side: 'left' | 'right'): boolean => (side === 'left' ? pose.legs === 'kickL' : pose.legs === 'kickR');
+  const lifted = (side: 'left' | 'right'): boolean => (side === 'left' ? pose.legs === 'liftL' : pose.legs === 'liftR') || kicked(side);
   const legRows = SOLE_ROW - 2 - legTop + 1;
   (['left', 'right'] as const).forEach((side) => {
     const lift = lifted(side) ? 1 : 0;
@@ -232,7 +247,8 @@ export const bodyFrame = (base: BaseId, view: View, pose: Pose, cover: Cover): B
         set(x, y, bare ? 'skin' : 'leg', hem ? 0 : step);
       }
     }
-    const shift = pose.legs === 'spread' ? (side === 'left' ? -1 : 1) : pose.legs === 'lean' && side === 'right' ? 1 : 0;
+    const out = side === 'left' ? -1 : 1;
+    const shift = kicked(side) ? out * 3 : pose.legs === 'spread' ? out : pose.legs === 'lean' && side === 'right' ? 1 : 0;
     const [s0, s1] = spec.shoes[side];
     for (let x = s0 + shift; x <= s1 + shift; x += 1) {
       set(x, SOLE_ROW - 1 - lift, 'shoe', x === s1 + shift ? 2 : 1);
@@ -272,8 +288,8 @@ export const bodyFrame = (base: BaseId, view: View, pose: Pose, cover: Cover): B
     return [l, r];
   };
   const topEnd = cover.hem === 'crop' ? torso.bottom - 3 : cover.hem === 'waist' ? torso.bottom - 2 : torso.bottom - 1;
-  const neck: Span = [hx + 3, hx + 6];
-  const underHead: Span = [hx + 1, hx + 8];
+  const neck: Span = [spec.head.x + 3, spec.head.x + 6];
+  const underHead: Span = [spec.head.x + 1, spec.head.x + 8];
   const wide = spec.torso.x1 - spec.torso.x0 >= 10;
   for (let y = torso.top; y <= torso.bottom; y += 1) {
     const rel = y - torso.top;

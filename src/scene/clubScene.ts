@@ -125,7 +125,8 @@ const BEAT_SECONDS = 0.5;
 // Between nights the cleaner sweeps a slow lap of the floor, clear of the owner and crew spots.
 // With Reduce Motion they stand still with the broom at CLEANER_STILL.
 const CLEANER_SPEED = 9;
-const SWEEP_SECONDS = 0.45;
+// The cleaner's walk frames play at this fraction of their speed: 225 ms a frame, a stroke in 0.45 s.
+const SWEEP_PACE = 140 / 225;
 const WALK_SPEED = 34;
 const EXIT_SPEED = 48;
 const FRAME_MS = 1000 / 30;
@@ -849,17 +850,22 @@ export const createClubScene = (): ClubScene => {
     });
     if (home) {
       const at = still ? { ...CLEANER_STILL, flip: false } : cleanerAt(t);
-      const stroke = !still && Math.floor(t / SWEEP_SECONDS) % 2 === 0;
+      // The walk cycle runs slowed down, one broom stroke per two frames: pushed out, drawn back.
+      const frame = frameAt('walk', t * 1000 * SWEEP_PACE);
       scene.push({
         y: at.y,
         paint: () => {
-          person(STAFF_CAST.cleaner, still ? 'idle' : 'walk', at.flip ? 'SW' : 'SE', at.x, at.y, still ? 0 : t);
-          // A puff of dust off the end of the broom on each push.
-          if (!stroke) return;
+          if (still) {
+            drawCast(ctx, STAFF_CAST.cleaner, 'idle', 0, 'SE', at.x, at.y);
+            return;
+          }
+          drawCast(ctx, STAFF_CAST.cleaner, 'walk', frame, at.flip ? 'SW' : 'SE', at.x, at.y);
+          // A puff of dust off the end of the broom as each push lands.
+          if (frame !== 1) return;
           const ahead = at.flip ? -1 : 1;
-          px(at.x + ahead * 11, at.y - 2, 1, 1, PALETTE.grey);
-          px(at.x + ahead * 13, at.y - 3, 1, 1, PALETTE.grey);
-          px(at.x + ahead * 12, at.y - 5, 1, 1, PALETTE.darkGrey);
+          px(at.x + ahead * 14, at.y - 2, 1, 1, PALETTE.grey);
+          px(at.x + ahead * 16, at.y - 3, 1, 1, PALETTE.grey);
+          px(at.x + ahead * 15, at.y - 5, 1, 1, PALETTE.darkGrey);
         },
       });
     }

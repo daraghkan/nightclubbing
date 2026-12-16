@@ -1,7 +1,7 @@
 // Pixel art: Copyright (c) 2026 Daragh Kan. All rights reserved. Not covered by the AGPL; see TRADEMARKS.md.
 // Draws review sheets for the generated people (art bible draft 5, section 4) as PNGs:
 // people.png (owners, two people per base and one per class, true size and 4x, SE and NE, feet on
-// one line), anims.png (every frame of each base), parts.png (every part) and room.png (a crowded
+// one line), anims.png (every frame of each base), acts.png (the class acts and the cleaner), parts.png (every part) and room.png (a crowded
 // room at 1:1, shown at 2x and 4x). Run with: pnpm people-sheet [output folder]
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -281,6 +281,34 @@ lineup(
   report.push(`top row: ${clipped.length ? `clipped ${clipped.join(' ')}` : 'no part clipped'}`);
   report.push(`room: ${room.length} crowd, ${badNeighbours} neighbour clashes, ${room.filter(usesReserved).length} in reserved colours`);
   report.unshift(`room.png (2x): ${save(c, 'room.png', 2)}`, `room-4x.png: ${save(c, 'room-4x.png', 4)}`);
+}
+
+// acts.png: each class's select act, four frames, and the cleaner standing and sweeping. True size
+// on the left, then 4x. Any frame with a coloured pixel on its edge has lost its outline.
+{
+  const rows: { label: string; frames: Pixels[] }[] = Object.entries(CLASS_CAST).map(([id, p]) => ({ label: classLabel(id).replace(' class', ''), frames: [...sheetFor(`${id} act`, p).frames.SE.select] }));
+  const cleaner = sheetFor('cleaner', STAFF_CAST.cleaner);
+  rows.push({ label: 'Cleaner sweeping', frames: [...cleaner.frames.SE.walk] });
+  rows.push({ label: 'Cleaner still', frames: [cleaner.frames.SE.idle[0] ?? []] });
+  const step = SIZE * 4 + 4;
+  const left = 4 * (SIZE + 2) + 12;
+  const rowH = SIZE * 4 + 14;
+  const c = canvas(left + 4 * step + 8, rows.length * rowH + 22);
+  text(c, 'Select acts, SE: 260 180 440 220 ms. Cleaner walk 225 ms a frame (scene time slowed).', 8, 4);
+  const edged: string[] = [];
+  rows.forEach((row, r) => {
+    const y = 18 + r * rowH;
+    text(c, row.label, 8, y);
+    hline(c, 0, c.w - 1, y + 10 + 4 * 30);
+    row.frames.forEach((px, i) => {
+      blit(c, px, 8 + i * (SIZE + 2), y + 40);
+      blit(c, px, left + i * step, y + 10, 4);
+      const edge = px.some((col, k) => col !== null && col !== OUTLINE && (k < SIZE || k % SIZE === 0 || k % SIZE === SIZE - 1));
+      if (edge) edged.push(`${row.label} ${i}`);
+    });
+  });
+  report.push(`acts edge: ${edged.length ? `outline lost on ${edged.join(', ')}` : 'every frame inside its outline'}`);
+  report.unshift(`acts.png: ${save(c, 'acts.png', 2)}`);
 }
 
 console.log(report.join('\n'));

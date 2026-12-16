@@ -53,7 +53,7 @@ export const STAFF_CAST = {
   // The VIP guests: dressed up, holding a drink.
   vip1: look({ base: 'slim', skin: 4, hair: 'long', hairColour: 'blonde', top: 'tank', topColour: 'gold', bottom: 'skirt', bottomColour: 'black', shoes: 'gold', prop: 'drink' }),
   vip2: look({ base: 'medium', skin: 0, hair: 'afro', hairColour: 'black', top: 'jacket', topColour: 'black', topColour2: 'gold', bottomColour: 'black', shoes: 'black', prop: 'drink' }),
-  cleaner: look({ base: 'medium', skin: 0, hair: 'bob', hairColour: 'grey', hat: 'beanie', hatColour: 'olive', top: 'tee', topColour: 'charcoal', topColour2: 'charcoal', bottomColour: 'khaki', shoes: 'black' }),
+  cleaner: look({ base: 'medium', skin: 0, hair: 'bob', hairColour: 'grey', hat: 'beanie', hatColour: 'olive', top: 'tee', topColour: 'charcoal', topColour2: 'charcoal', bottomColour: 'khaki', shoes: 'black', prop: 'broom' }),
 } as const satisfies Readonly<Record<string, Person>>;
 
 // A small seeded random source, so a crowd is the same every time it is drawn.

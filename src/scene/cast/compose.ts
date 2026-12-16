@@ -144,12 +144,11 @@ export const composeFrame = (person: Person, anim: Anim, frame: number, view: Vi
     stampGrid(pixels, art.grid, head.x + art.x, head.y + art.y, partColour(CLOTH[person.hatColour]));
   }
 
-  // Prop, at the right hand or on the head.
-  const art = prop.art(anim, frame, view);
-  if (art) {
-    const anchor = art.anchor === 'head' ? head : body.anchors.handR;
+  // Props, at a hand or on the head.
+  prop.art(anim, frame, view).forEach((art) => {
+    const anchor = art.anchor === 'head' ? head : art.anchor === 'handL' ? body.anchors.handL : body.anchors.handR;
     stampGrid(pixels, art.grid, anchor.x + art.x, anchor.y + art.y, (ch) => art.colours[ch] ?? null);
-  }
+  });
 
   return { pixels: outline(pixels), anchors: body.anchors };
 };
