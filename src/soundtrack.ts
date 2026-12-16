@@ -9,7 +9,12 @@ export interface MusicCue {
   style: StyleId | null;
   // 0 to 1: how full the club feels. More layers come in as it rises.
   intensity: number;
+  // A short loop that switches at once, for hearing a style before picking it.
+  preview?: boolean;
 }
+
+// Bars in a preview loop: about 5 to 11 seconds, from drum and bass to hip hop.
+const PREVIEW_BARS = 4;
 
 const MUTE_KEY = 'nightclubbing:music-muted';
 
@@ -30,7 +35,8 @@ const apply = (): void => {
   if (!unlocked) return;
   music.setIntensity(cue.intensity);
   if (cue.style !== null && !muted) {
-    void music.start(cue.style).catch((error: unknown) => console.warn('Music could not start.', error));
+    const options = cue.preview ? { immediate: true, loopBars: PREVIEW_BARS } : {};
+    void music.start(cue.style, options).catch((error: unknown) => console.warn('Music could not start.', error));
   } else if (music.status().playing) {
     music.stop();
   }
@@ -46,7 +52,7 @@ export const unlockMusic = (): void => {
 };
 
 export const cueMusic = (next: MusicCue): void => {
-  cue = { style: next.style, intensity: Math.min(1, Math.max(0, next.intensity)) };
+  cue = { style: next.style, intensity: Math.min(1, Math.max(0, next.intensity)), preview: next.preview === true };
   apply();
 };
 

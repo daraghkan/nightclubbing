@@ -1,5 +1,6 @@
 // The pre-night screen: pick tonight's music style (and the second room's, with that add-on),
 // then the door policy, then book a DJ. Markup reuses the upgrade screen's classes so a restyle reaches it too.
+// The music is sound only: tapping a style plays a short preview, and no style changes the numbers.
 
 import { CLUB_NIGHT, TIER_NAMES, bookNight, djAt, feeAfterCut, lateChanceAt, lockReason, regularsFor, rollArrival } from './booking';
 import type { Arrival, BookedNight, LockReason } from './booking';
@@ -8,6 +9,7 @@ import type { DoorPolicy, DoorPolicyId } from './data/doorPolicies';
 import { GUESTS, PLAYLIST, RESIDENTS, bookableById } from './data/djs';
 import type { Dj } from './data/djs';
 import { STYLES, styleById } from './data/styles';
+import { icon } from './ui/icons';
 import type { MusicStyle, StyleId } from './data/styles';
 import { clubNumbers, levelOf } from './data/upgrades';
 import type { ClubNumbers } from './data/upgrades';
@@ -20,6 +22,8 @@ export interface PreNight {
   step: PreNightStep;
   style: StyleId;
   secondStyle: StyleId | null;
+  // The style highlighted on the music steps, playing as a preview. Null is the closed second room.
+  focus: StyleId | null;
   door: DoorPolicyId;
 }
 
@@ -50,6 +54,7 @@ export const hasClubNight = (progress: Progress): boolean => levelOf(progress.up
 export const startPreNight = (progress: Progress): PreNight => ({
   step: 'style',
   style: progress.lastStyle,
+  focus: progress.lastStyle,
   secondStyle: hasSecondRoom(progress) ? progress.lastSecondStyle : null,
   door: progress.lastDoor,
 });
@@ -59,61 +64,45 @@ const styleName = (id: StyleId): string => styleById(id)?.name ?? id;
 const chip = (text: string, tone: 'up' | 'down' | '' = ''): string =>
   `<span class="chip${tone ? ` ${tone}` : ''}">${escapeHtml(text)}</span>`;
 
-const styleChips = (style: MusicStyle): string => {
-  const chips: string[] = [];
-  if (style.baseCrowd) chips.push(chip(`${signed(style.baseCrowd)} at opening`, style.baseCrowd > 0 ? 'up' : 'down'));
-  if (style.drawPerMoment) chips.push(chip(`${signed(style.drawPerMoment)} guests a moment`, style.drawPerMoment > 0 ? 'up' : 'down'));
-  if (style.barSpendPerHead) chips.push(chip(`${cents(style.barSpendPerHead)} a head`, style.barSpendPerHead > 0 ? 'up' : 'down'));
-  if (style.spendPerTenCredibility) chips.push(chip(`Spend grows with credibility`, 'up'));
-  if (style.cashPerMoment) chips.push(chip(`${money(style.cashPerMoment)} door cash a moment`, 'up'));
-  if (style.credibilityPerNight)
-    chips.push(chip(`${signed(style.credibilityPerNight)} credibility`, style.credibilityPerNight > 0 ? 'up' : 'down'));
-  if (style.startRisk) chips.push(chip(`${signed(style.startRisk)} risk at opening`, 'down'));
-  return chips.join('');
-};
-
-const clubNightTag = (progress: Progress, style: StyleId): string => {
-  const night = progress.clubNight;
-  return hasClubNight(progress) && night?.style === style
-    ? `<span class="hint">Your club night · ${night.held} held</span>`
-    : '';
-};
-
-const styleCard = (style: MusicStyle, progress: Progress, action: 'pick-style' | 'pick-second', selected: boolean): string => `
-  <li class="upgrade${selected ? ' selected' : ''}">
-    <div class="up-head">
-      <div class="up-title"><b>${escapeHtml(style.name)}</b>${clubNightTag(progress, style.id)}</div>
-      <button class="btn buy" data-action="${action}" data-id="${style.id}">Pick</button>
-    </div>
-    <p class="up-blurb">${escapeHtml(style.blurb)}</p>
-    <p class="up-next"><span>${selected ? 'Last night' : 'Effect'}</span>${styleChips(style)}</p>
-  </li>`;
-
 const head = (title: string, back: string): string => `
   <div class="shop-head">
     <h2>${title}</h2>
     <button class="btn ghost small done" data-action="${back}">Back</button>
   </div>`;
 
-const renderStyleStep = (state: PreNight, progress: Progress): string => `
-  ${head('Pick the music', 'prenight-home')}
-  <p class="up-blurb">Each style brings its own crowd. Then you book a DJ to play it.</p>
-  <ul class="upgrade-list">${STYLES.map((s) => styleCard(s, progress, 'pick-style', s.id === state.style)).join('')}</ul>`;
+// One row a style, like the GBA menus: tap to hear it, then the button under the list picks it.
+const genreRow = (id: StyleId | null, name: string, focus: StyleId | null): string => {
+  const on = id === focus;
+  return `
+    <button class="btn menu-item${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-action="hear-style" data-id="${id ?? 'none'}">
+      <span>${escapeHtml(name)}</span>${on && id !== null ? icon('music', 2, 'Playing') : ''}
+    </button>`;
+};
 
-const renderSecondStep = (state: PreNight, progress: Progress): string => `
+const genrePicker = (rows: readonly string[], pickAction: string, pickLabel: string): string => `
+  <div class="genre-menu" role="radiogroup" aria-label="Music">${rows.join('')}</div>
+  <button class="btn primary genre-pick" data-action="${pickAction}">${escapeHtml(pickLabel)}</button>`;
+
+const renderStyleStep = (state: PreNight): string => {
+  const focus = state.focus ?? state.style;
+  return `
+  ${head('Pick the music', 'prenight-home')}
+  <p class="up-blurb">Tap a style to hear it. Sound only: the night plays the same.</p>
+  ${genrePicker(
+    STYLES.map((s) => genreRow(s.id, s.name, focus)),
+    'pick-style',
+    `Play ${styleName(focus)}`,
+  )}`;
+};
+
+const renderSecondStep = (state: PreNight): string => `
   ${head('Second room', 'prenight-style')}
-  <p class="up-blurb">Main room: <b>${escapeHtml(styleName(state.style))}</b>. The second room plays another style to a smaller crowd: half its numbers.</p>
-  <ul class="upgrade-list">
-    <li class="upgrade">
-      <div class="up-head">
-        <div class="up-title"><b>Keep it closed</b></div>
-        <button class="btn buy" data-action="pick-second" data-id="none">Pick</button>
-      </div>
-    </li>
-    ${STYLES.filter((s) => s.id !== state.style)
-      .map((s) => styleCard(s, progress, 'pick-second', s.id === state.secondStyle))
-      .join('')}
-  </ul>`;
+  <p class="up-blurb">Main room: <b>${escapeHtml(styleName(state.style))}</b>. Tap to hear the second room.</p>
+  ${genrePicker(
+    [genreRow(null, 'Keep it closed', state.focus), ...STYLES.filter((s) => s.id !== state.style).map((s) => genreRow(s.id, s.name, state.focus))],
+    'pick-second',
+    state.focus === null ? 'Keep it closed' : `Play ${styleName(state.focus)}`,
+  )}`;
 
 const doorChips = (policy: DoorPolicy): string => {
   const chips: string[] = [];
@@ -151,13 +140,12 @@ const lockText = (reason: LockReason, credibility: number): string => {
   return `Locked: needs ${parts.join(' and ')}`;
 };
 
-const djCard = (dj: Dj, state: PreNight, progress: Progress): string => {
+const djCard = (dj: Dj, progress: Progress): string => {
   const gigs = dj.id === OWN_SET_ID ? 0 : (progress.residentGigs[dj.id] ?? 0);
   const numbers = djAt(dj, gigs);
   const feeShare = feeShareFor(progress.rpg);
   const fee = feeAfterCut(numbers.fee, feeShare);
   const reason = lockReason(dj, progress.credibility, progress.upgrades);
-  const favourite = dj.styles.includes(state.style);
   const affordable = fee === 0 || fee <= progress.cash;
   const late = lateChanceAt(dj, progress.upgrades);
   const action =
@@ -171,7 +159,6 @@ const djCard = (dj: Dj, state: PreNight, progress: Progress): string => {
   const plays = dj.id === PLAYLIST.id || ownSet ? 'Plays anything' : `Plays ${dj.styles.map((s) => styleName(s)).join(', ')}`;
   const chips: string[] = [];
   if (numbers.fee > 0 && fee < numbers.fee) chips.push(chip(`Mates rates: ${percent(1 - feeShare)} off ${money(numbers.fee)}`, 'up'));
-  if (!favourite) chips.push(chip(`Not their style: half the effect`, 'down'));
   if (numbers.openingDraw) chips.push(chip(`+${numbers.openingDraw} at opening`, 'up'));
   if (numbers.draw) chips.push(chip(`+${Math.round(numbers.draw * 10) / 10} guests a moment`, 'up'));
   if (numbers.spendPerHead) chips.push(chip(`${cents(numbers.spendPerHead)} a head`, 'up'));
@@ -190,18 +177,10 @@ const djCard = (dj: Dj, state: PreNight, progress: Progress): string => {
     </li>`;
 };
 
-const clubNightPanel = (state: PreNight, progress: Progress): string => {
-  if (!hasClubNight(progress)) return '';
-  const night = progress.clubNight;
-  if (night?.style === state.style) {
-    return `<p class="up-blurb">Tonight is your club night. ${regularsFor(night.held)} regulars come at opening, and +${CLUB_NIGHT.credibilityPerNight} credibility at closing.</p>`;
-  }
-  const now = night ? `Your club night is ${escapeHtml(styleName(night.style))} (${night.held} held). ` : 'You have no club night style yet. ';
-  const warning = night && night.held > 0 ? ' Its regulars start again from zero.' : '';
-  return `
-    <p class="up-blurb">${now}Make ${escapeHtml(styleName(state.style))} the club night?${warning}</p>
-    <button class="btn secondary small" data-action="set-club-night">Make ${escapeHtml(styleName(state.style))} the club night</button>`;
-};
+const clubNightPanel = (progress: Progress): string =>
+  hasClubNight(progress)
+    ? `<p class="up-blurb">Club night: ${regularsFor(progress.clubNight?.held ?? 0)} regulars come at opening, and +${CLUB_NIGHT.credibilityPerNight} credibility at closing.</p>`
+    : '';
 
 // DJs who play tonight's style come first.
 const byFit = (djs: readonly Dj[], style: StyleId): Dj[] =>
@@ -214,21 +193,21 @@ const renderDjStep = (state: PreNight, progress: Progress): string => {
   return `
     ${head('Book a DJ', 'prenight-door')}
     <p class="up-blurb">${rooms} Residents are cheap and reliable. Guests cost more, pull a bigger crowd and can turn up late or cancel.</p>
-    ${clubNightPanel(state, progress)}
+    ${clubNightPanel(progress)}
     <h3>Residents</h3>
     <ul class="upgrade-list">${[PLAYLIST, ...(canPlayOwnSet(progress.rpg) ? [ownSetDj(partyStats(progress.rpg))] : []), ...byFit(RESIDENTS, state.style)]
-      .map((dj) => djCard(dj, state, progress))
+      .map((dj) => djCard(dj, progress))
       .join('')}</ul>
     <h3>Guests</h3>
-    <ul class="upgrade-list">${byFit(GUESTS, state.style).map((dj) => djCard(dj, state, progress)).join('')}</ul>`;
+    <ul class="upgrade-list">${byFit(GUESTS, state.style).map((dj) => djCard(dj, progress)).join('')}</ul>`;
 };
 
 export const renderPreNight = (state: PreNight, progress: Progress): string => {
   const body =
     state.step === 'style'
-      ? renderStyleStep(state, progress)
+      ? renderStyleStep(state)
       : state.step === 'second'
-        ? renderSecondStep(state, progress)
+        ? renderSecondStep(state)
         : state.step === 'door'
           ? renderDoorStep(state, progress)
           : renderDjStep(state, progress);
@@ -253,7 +232,6 @@ export const bookTonight = (state: PreNight, djId: string, progress: Progress, r
   const booked = bookNight({
     club,
     levels: progress.upgrades,
-    credibility: progress.credibility,
     style,
     dj,
     gigsPlayed: gigs,

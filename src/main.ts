@@ -719,7 +719,9 @@ const nightCue = (night: Night): MusicCue => ({
 
 const musicCueFor = (current: Screen): MusicCue => {
   switch (current.kind) {
+    // The music steps play the highlighted style as a short, full loop so each style is easy to tell apart.
     case 'prenight':
+      if (current.plan.step === 'style' || current.plan.step === 'second') return { style: current.plan.focus, intensity: 0.85, preview: true };
       return { style: current.plan.step === 'dj' ? current.plan.style : null, intensity: 0.3 };
     case 'moment':
     case 'result':
@@ -807,9 +809,7 @@ const finishNight = (night: Night): void => {
     bestNight: Math.max(progress.bestNight, earned),
     residentGigs: djPlayed ? { ...progress.residentGigs, [booking.dj.id]: gigs } : progress.residentGigs,
     clubNight:
-      booking?.booked.isClubNight && progress.clubNight
-        ? { ...progress.clubNight, held: progress.clubNight.held + 1 }
-        : progress.clubNight,
+      booking?.booked.isClubNight ? { held: (progress.clubNight?.held ?? 0) + 1 } : progress.clubNight,
     rpg,
   };
   saveProgress(progress);
@@ -967,24 +967,32 @@ const handle = (action: string, target: HTMLElement): void => {
       break;
     case 'prenight-style':
     case 'prenight-second':
-    case 'prenight-door':
+    case 'prenight-door': {
       if (screen.kind !== 'prenight') return;
-      screen = {
-        kind: 'prenight',
-        plan: { ...screen.plan, step: action === 'prenight-style' ? 'style' : action === 'prenight-second' ? 'second' : 'door' },
-      };
+      const step = action === 'prenight-style' ? 'style' : action === 'prenight-second' ? 'second' : 'door';
+      const focus = step === 'style' ? screen.plan.style : step === 'second' ? screen.plan.secondStyle : screen.plan.focus;
+      screen = { kind: 'prenight', plan: { ...screen.plan, step, focus } };
       break;
-    case 'pick-style': {
+    }
+    // Highlights a style on a music step; its preview plays through musicCueFor.
+    case 'hear-style': {
       const id = target.dataset.id;
-      if (screen.kind !== 'prenight' || !isStyleId(id)) return;
+      if (screen.kind !== 'prenight') return;
+      screen = { kind: 'prenight', plan: { ...screen.plan, focus: isStyleId(id) ? id : null } };
+      break;
+    }
+    case 'pick-style': {
+      const id = screen.kind === 'prenight' ? screen.plan.focus : null;
+      if (screen.kind !== 'prenight' || id === null) return;
       const second = screen.plan.secondStyle === id ? null : screen.plan.secondStyle;
-      screen = { kind: 'prenight', plan: { ...screen.plan, step: hasSecondRoom(progress) ? 'second' : 'door', style: id, secondStyle: second } };
+      const step = hasSecondRoom(progress) ? 'second' : 'door';
+      screen = { kind: 'prenight', plan: { ...screen.plan, step, style: id, secondStyle: second, focus: step === 'second' ? second : id } };
       break;
     }
     case 'pick-second': {
-      const id = target.dataset.id;
       if (screen.kind !== 'prenight') return;
-      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'door', secondStyle: isStyleId(id) ? id : null } };
+      const second = screen.plan.focus === screen.plan.style ? null : screen.plan.focus;
+      screen = { kind: 'prenight', plan: { ...screen.plan, step: 'door', secondStyle: second } };
       break;
     }
     case 'pick-door': {
@@ -993,11 +1001,6 @@ const handle = (action: string, target: HTMLElement): void => {
       screen = { kind: 'prenight', plan: { ...screen.plan, step: 'dj', door: id } };
       break;
     }
-    case 'set-club-night':
-      if (screen.kind !== 'prenight') return;
-      progress = { ...progress, clubNight: { style: screen.plan.style, held: 0 } };
-      saveProgress(progress);
-      break;
     case 'book-dj': {
       const id = target.dataset.id;
       if (screen.kind !== 'prenight' || id === undefined) return;

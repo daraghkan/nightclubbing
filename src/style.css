@@ -1105,6 +1105,46 @@ span.hint {
   color: var(--c-cyan);
 }
 
+/* The music steps: one GBA row a style, the cursor on the one playing, the pick button under them. */
+.genre-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 28px;
+}
+
+.genre-menu .btn.menu-item {
+  min-height: var(--tap);
+}
+
+.genre-menu .btn.menu-item::before {
+  top: 12px;
+}
+
+.genre-menu .menu-item.on::before {
+  visibility: visible;
+}
+
+/* Only the playing row is highlighted: a phone keeps hover on whatever was last under the finger. */
+.genre-menu .menu-item:not(.on)::before {
+  visibility: hidden;
+}
+
+.genre-menu .menu-item:not(.on) {
+  color: var(--c-text);
+  border-image: var(--gba-row) 2 1 1 1 fill / 4px 2px 2px 2px / 0 stretch;
+}
+
+.genre-menu .menu-item.on {
+  color: var(--c-select);
+  border-image: var(--gba-row-selected) 3 2 2 2 fill / 6px 4px 4px 4px / 2px stretch;
+}
+
+.btn.genre-pick {
+  flex: none;
+  margin-top: 4px;
+}
+
 /* Tonight's music and DJ, and what happened to the booking. On the night screens they sit over
    the ceiling of the scene, under the HUD, so the moment panel keeps its size. */
 .tonight {
