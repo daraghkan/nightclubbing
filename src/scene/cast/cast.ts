@@ -41,13 +41,18 @@ export const CLASS_CAST: Readonly<Record<ClassId, Person>> = {
 
 export const STAFF_CAST = {
   bouncer: look({ base: 'stocky', skin: 1, hair: 'buzz', top: 'jacket', topColour: 'black', topColour2: 'charcoal', shoes: 'black', prop: 'earpiece' }),
+  bouncer2: look({ base: 'stocky', skin: 4, hair: 'crop', hairColour: 'brown', top: 'jacket', topColour: 'charcoal', topColour2: 'black', shoes: 'black', prop: 'earpiece' }),
   security: look({ base: 'stocky', skin: 2, hair: 'crop', hat: 'beanie', hatColour: 'black', top: 'jacket', topColour: 'charcoal', topColour2: 'black', shoes: 'black' }),
   bartender: look({ base: 'slim', skin: 3, hair: 'buns', hairColour: 'brown', top: 'waistcoat', topColour: 'black', topColour2: 'white', shoes: 'black' }),
+  bartender2: look({ base: 'medium', skin: 1, hair: 'curtains', hairColour: 'black', top: 'waistcoat', topColour: 'black', topColour2: 'white', shoes: 'black' }),
   host: look({ base: 'slim', skin: 5, hair: 'long', hairColour: 'ginger', top: 'tank', topColour: 'plum', bottom: 'skirt', bottomColour: 'black' }),
   // The resident DJ wears the reserved teal.
   dj: look({ base: 'medium', skin: 2, hair: 'quiff', hairColour: 'black', top: 'tee', topColour: 'teal', topColour2: 'cyan', bottomColour: 'khaki', prop: 'headphones' }),
   police: look({ base: 'medium', skin: 3, hair: 'crop', hairColour: 'brown', hat: 'cap', hatColour: 'police', top: 'jacket', topColour: 'police', topColour2: 'white', bottomColour: 'police', shoes: 'black' }),
   rival: look({ base: 'slim', skin: 2, hair: 'quiff', hairColour: 'black', top: 'jacket', topColour: 'rival', topColour2: 'black', bottomColour: 'black', shoes: 'red' }),
+  // The VIP guests: dressed up, holding a drink.
+  vip1: look({ base: 'slim', skin: 4, hair: 'long', hairColour: 'blonde', top: 'tank', topColour: 'gold', bottom: 'skirt', bottomColour: 'black', shoes: 'gold', prop: 'drink' }),
+  vip2: look({ base: 'medium', skin: 0, hair: 'afro', hairColour: 'black', top: 'jacket', topColour: 'black', topColour2: 'gold', bottomColour: 'black', shoes: 'black', prop: 'drink' }),
   cleaner: look({ base: 'medium', skin: 0, hair: 'bob', hairColour: 'grey', hat: 'beanie', hatColour: 'olive', top: 'tee', topColour: 'charcoal', topColour2: 'charcoal', bottomColour: 'khaki', shoes: 'black' }),
 } as const satisfies Readonly<Record<string, Person>>;
 
