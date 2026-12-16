@@ -1,9 +1,11 @@
 import './style.css';
+import './moment.css';
 import { MOMENTS, TUNING } from './data/moments';
 import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
 import { openCheckIn } from './checkin/ui';
 import { LEVELS, isClassId } from './data/classes';
+import type { StatId } from './data/classes';
 import { isDoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
@@ -38,9 +40,14 @@ import { checkGifts, claimGifts, handleStreet, renderGifts, renderStreet, render
 import type { VisitedClub } from './online/street';
 import { onRewards, startSync } from './online/sync';
 import { icon, iconUrl } from './ui/icons';
+import { smallIcon } from './ui/smallIcons';
+import type { SmallIconKey } from './ui/smallIcons';
+import { portraitUrl } from './scene/portraits';
 import { commandPanel, countBadge, isMenuSub, xpBar } from './commandMenu';
 import type { CommandMenuProps, MenuSub } from './commandMenu';
 import { keepTextOnPixels } from './ui/pixelSnap';
+import { installGba } from './ui/gba';
+import { mountStage } from './ui/stage';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -71,6 +78,8 @@ type Screen =
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing #app root element');
 const app: HTMLDivElement = root;
+installGba();
+mountStage(app);
 
 let progress: Progress = loadProgress();
 // The game opens on the title screen. The dev test links further down skip it.
@@ -143,22 +152,41 @@ const staffChips = (staff: LogEntry['staff']): string =>
 const changeChips = (entry: LogEntry): string =>
   `${deltaChips(entry.effect)}${staffChips(entry.staff)}` || '<span class="chip">No change</span>';
 
-// Slim HUD laid over the top of the club scene.
+// The night HUD: a window over the top of the scene with the time, cash, credibility, the crowd and
+// a risk gauge (art bible, the VIP screen).
+const hudClock = (label: string): string => (label.includes(':00 ') ? label.replace(':00 ', ' ') : label.replace(' ', ''));
+
 const hud = (night: Night): string => {
   const { cash, credibility, crowd, risk } = night.stats;
-  const riskClass = risk >= 70 ? 'hot' : risk >= 40 ? 'warm' : '';
   const moments = night.club.momentsPerNight;
   const moment = Math.min(night.index + 1, moments);
   return `
-    <header class="hud" aria-label="Moment ${moment} of ${moments}">
-      <span class="clock-time">${clockLabel(night.index, night.club)}</span>
-      <span class="stat" aria-label="Cash ${money(cash)}">${icon('cash')}<b>${shortMoney(cash)}</b></span>
-      <span class="stat" aria-label="Credibility">${icon('credibility')}<b>${credibility}</b></span>
-      <span class="stat" aria-label="Crowd">${icon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
-      <span class="risk ${riskClass}" aria-label="Risk ${risk} of 100">${icon('risk')}<span class="risk-bar"><span style="width:${risk}%"></span></span></span>
-      <span class="clock-bar" aria-hidden="true"><span style="width:${nightProgress(night.index, night.club) * 100}%"></span></span>
+    <header class="hud window" aria-label="Moment ${moment} of ${moments}">
+      <span class="hud-item hud-time">${smallIcon('clock')}<b>${hudClock(clockLabel(night.index, night.club))}</b></span>
+      <span class="hud-item hud-cash" aria-label="Cash ${money(cash)}">${smallIcon('coin')}<b>${shortMoney(cash)}</b></span>
+      <span class="hud-item hud-cred" aria-label="Credibility ${credibility}">${smallIcon('star')}<b>Cred ${credibility}</b></span>
+      <span class="hud-item hud-crowd" aria-label="Crowd ${crowd} of ${night.club.capacity}">${smallIcon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
+      <span class="hud-item hud-risk" aria-label="Risk ${risk} of 100">${smallIcon('flame')}<b>Risk</b><span class="gauge"><span style="width:round(down, ${Math.min(100, Math.max(0, risk))}%, 2px)"></span></span></span>
     </header>`;
 };
+
+// The moment's text in the speech bubble, with its last sentence in the darker pink.
+const bubbleText = (text: string): string => {
+  const sentences = text.match(/[^.!?]+[.!?]+["”]?\s*|[^.!?]+$/g) ?? [text];
+  if (sentences.length < 2) return escapeHtml(text);
+  const last = sentences.pop() ?? '';
+  return `${escapeHtml(sentences.join('').trim())} <em>${escapeHtml(last.trim())}</em>`;
+};
+
+// The story window: a gold tab, the portrait and the speech bubble.
+const storyWindow = (title: string, momentId: string, text: string): string => `
+      <section class="story-block">
+        <h2 class="tab story bold">${escapeHtml(title)}</h2>
+        <div class="window story-window">
+          <img class="portrait" src="${portraitUrl(momentId)}" alt="" width="72" height="84" />
+          <p class="story-bubble">${bubbleText(text)}</p>
+        </div>
+      </section>`;
 
 const soundButton = (): string =>
   `<button class="btn ghost small sound-toggle" data-action="music-mute" aria-pressed="${musicMuted()}" aria-label="${musicMuted() ? 'Music off: turn on' : 'Music on: turn off'}">${icon(musicMuted() ? 'mute' : 'music')}</button>`;
@@ -166,22 +194,42 @@ const soundButton = (): string =>
 const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
   `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;
 
-// A gamble shows its chance after the owner's stats, with the stat's name when one applies.
+// A locked choice says what it needs; a gamble or a passed check shows a pill on the right.
+// A stat is always shown in its own colour (data-stat).
+const statTag = (stat: StatId, text: string): string => `<span class="stat-text" data-stat="${stat}">${escapeHtml(text)}</span>`;
+
+const choiceLock = (choice: Choice, night: Night): string | null => {
+  if (choice.needs && !hasStaffFor(choice, night.club.staff)) return `Needs ${escapeHtml(staffNeedLabel(choice.needs.role, choice.needs.min))}`;
+  if (choice.check && !meetsCheck(choice, night.skills)) return `Needs ${statTag(choice.check.stat, `${statName(choice.check.stat)} ${choice.check.min}`)}`;
+  return null;
+};
+
 const choiceHint = (choice: Choice, night: Night): string => {
-  if (choice.needs) {
-    const label = staffNeedLabel(choice.needs.role, choice.needs.min);
-    if (!hasStaffFor(choice, night.club.staff)) return `<span class="hint" aria-label="Needs ${label} on shift">Needs ${label}</span>`;
-  }
+  if (choiceLock(choice, night) !== null) return '';
   if (choice.check) {
     const label = `${statName(choice.check.stat)} ${choice.check.min}`;
-    return meetsCheck(choice, night.skills)
-      ? `<span class="hint" aria-label="Stat check passed: ${label}">${label}</span>`
-      : `<span class="hint" aria-label="Needs ${label}">Needs ${label}</span>`;
+    return `<span class="hint" data-stat="${choice.check.stat}" aria-label="Stat check passed: ${label}">${label}</span>`;
   }
   if (!('gamble' in choice)) return '';
   const chance = Math.round(chanceFor(choice.gamble, night.skills) * 100);
   const stat = choice.gamble.stat ? `${statName(choice.gamble.stat)} ` : '';
-  return `<span class="hint" aria-label="${stat}${chance}% chance">${icon('gamble')}${stat}${chance}%</span>`;
+  return `<span class="hint"${choice.gamble.stat ? ` data-stat="${choice.gamble.stat}"` : ''} aria-label="${stat}${chance}% chance">${stat}${chance}%</span>`;
+};
+
+// The icon in a choice's tile: the choice's own, a lock, dice for a gamble, or the stat it moves most.
+const choiceIcon = (choice: Choice, locked: boolean): SmallIconKey => {
+  if (locked) return 'lock';
+  if (choice.icon) return choice.icon;
+  if ('gamble' in choice) return 'dice';
+  const effect = choice.outcome.effect;
+  const scores: [SmallIconKey, number][] = [
+    ['coin', (effect.cash ?? 0) / 40],
+    ['star', effect.credibility ?? 0],
+    ['crowd', (effect.crowd ?? 0) / 2],
+    ['shield', -(effect.risk ?? 0)],
+  ];
+  const best = scores.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return best[1] > 0 ? best[0] : 'hand';
 };
 
 const affordable = (): number =>
@@ -396,24 +444,29 @@ const menuProps = (): CommandMenuProps => {
 
 const renderStart = (): string => `${stage(badges())}${commandPanel(menuProps(), menuSub)}`;
 
+const nightStage = (night: Night, arrival: boolean): string =>
+  `${hud(night)}${stage(`${tonight ? tonightLine(tonight) : ''}${tonight && arrival ? arrivalNote(tonight) : ''}`)}`;
+
 const renderMoment = (night: Night): string => {
   const moment = night.current;
   if (!moment) return '';
   return `
-    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}${tonight && night.index === 0 ? arrivalNote(tonight) : ''}`)}
-    <main class="panel moment">
-      <div class="story">
-        <h2 class="window-title">${icon(moment.icon)}${escapeHtml(moment.title)}</h2>
-        <p>${escapeHtml(moment.text)}</p>
-      </div>
-      <div class="choices menu">
-        ${moment.choices
-          .map(
-            (c, i) =>
-              `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${meetsCheck(c, night.skills) && hasStaffFor(c, night.club.staff) ? '' : ' disabled'}><span>${escapeHtml(c.label)}</span>${choiceHint(c, night)}</button>`,
-          )
-          .join('')}
-      </div>
+    ${nightStage(night, night.index === 0)}
+    <main class="moment-panel">
+      ${storyWindow(moment.title, moment.id, moment.text)}
+      <section class="choices-block">
+        <h2 class="tab bold">Your call</h2>
+        <div class="window choices-window">
+          <div class="choices menu">
+            ${moment.choices
+              .map((c, i) => {
+                const lock = choiceLock(c, night);
+                return `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${lock === null ? '' : ' disabled'}><span class="tile">${smallIcon(choiceIcon(c, lock !== null))}</span><span class="choice-label">${escapeHtml(c.label)}${lock === null ? '' : `<small>${lock}</small>`}</span>${choiceHint(c, night)}</button>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      </section>
     </main>`;
 };
 
@@ -430,15 +483,17 @@ const renderResult = (night: Night, resolution: Resolution): string => {
     : '';
   const last = night.shutDown || night.index + 1 >= night.club.momentsPerNight;
   return `
-    ${stage(`${hud(night)}${tonight ? tonightLine(tonight) : ''}`)}
-    <main class="panel result">
-      <div class="story">
-        <div class="picked window-title">${icon(entry.icon)}${escapeHtml(entry.choiceLabel)}</div>
-        <p>${escapeHtml(entry.text)}</p>
-        <div class="chips">${badge}${changeChips(entry)}<span class="takings">${icon('bar')}Bar <b>${money(takings)}</b></span></div>
-      </div>
-      ${shut}
-      <button class="btn primary" data-action="next">${last ? 'Close up' : 'Keep going'}</button>
+    ${nightStage(night, false)}
+    <main class="moment-panel result">
+      ${storyWindow(entry.momentTitle, entry.momentId, entry.text)}
+      <section class="choices-block">
+        <h2 class="tab bold">${escapeHtml(entry.choiceLabel)}</h2>
+        <div class="window choices-window result-window">
+          <div class="chips">${badge}${changeChips(entry)}<span class="takings">${icon('bar')}Bar <b>${money(takings)}</b></span></div>
+          ${shut}
+          <button class="btn primary" data-action="next">${last ? 'Close up' : 'Keep going'}</button>
+        </div>
+      </section>
     </main>`;
 };
 
@@ -527,6 +582,7 @@ const renderSummary = (
 const nightScene = (night: Night, reaction: SceneState['reaction'], phase: SceneState['phase']): SceneState => ({
   upgrades: progress.upgrades,
   decor: progress.decor,
+  clubName: progress.clubName,
   player: ownerFigure(progress),
   crew: crewFigures(progress),
   crowd: night.stats.crowd,
@@ -543,6 +599,7 @@ const nightScene = (night: Night, reaction: SceneState['reaction'], phase: Scene
 const clubAtRest = (): SceneState => ({
   upgrades: progress.upgrades,
   decor: progress.decor,
+  clubName: progress.clubName,
   player: ownerFigure(progress),
   crew: crewFigures(progress),
   crowd: Math.round(TUNING.startCrowdBase + progress.credibility * TUNING.startCrowdPerCredibility),
@@ -561,6 +618,7 @@ const sceneFor = (current: Screen): SceneState => {
     return {
       upgrades: {},
       decor: current.flow.decor,
+      clubName: current.flow.clubName,
       player: flowFigure(current.flow),
       crew: [],
       crowd: Math.round(TUNING.startCrowdBase + TUNING.startingCredibility * TUNING.startCrowdPerCredibility),
@@ -594,6 +652,7 @@ const sceneFor = (current: Screen): SceneState => {
       return {
         upgrades: club.upgrades,
         decor: club.decor,
+        clubName: club.clubName,
         player: ownerFigure(club),
         crew: crewFigures(club),
         crowd: Math.round(TUNING.startCrowdBase + club.credibility * TUNING.startCrowdPerCredibility),
@@ -1241,7 +1300,7 @@ if (import.meta.env.DEV) {
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
-keepTextOnPixels(document.body);
+keepTextOnPixels(app);
 startSync();
 // A friend's pass link opens the game with ?invite=<code>; rewards show on the street screen when earned.
 captureInvite();

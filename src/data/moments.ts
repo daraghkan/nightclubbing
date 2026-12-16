@@ -4,6 +4,7 @@
 
 import type { StatId } from './classes';
 import type { IconKey } from '../ui/icons';
+import type { SmallIconKey } from '../ui/smallIcons';
 
 export type Stat = 'cash' | 'credibility' | 'crowd' | 'risk';
 
@@ -38,7 +39,7 @@ export interface StaffNeed {
   min: number;
 }
 
-export type Choice = ({ label: string; outcome: Outcome } | { label: string; gamble: Gamble }) & { check?: StatCheck; needs?: StaffNeed };
+export type Choice = ({ label: string; outcome: Outcome } | { label: string; gamble: Gamble }) & { check?: StatCheck; needs?: StaffNeed; icon?: SmallIconKey };
 
 export interface Requirement {
   minCrowd?: number;
@@ -90,10 +91,12 @@ export const MOMENTS: Moment[] = [
     choices: [
       {
         label: 'Rope up, straight in',
+        icon: 'rope',
         outcome: { text: 'Phones out everywhere. The line loves it.', effect: { credibility: 6, crowd: 7, cash: -60 } },
       },
       {
         label: 'Cover charge like everyone',
+        icon: 'ticket',
         gamble: {
           chance: 0.5,
           stat: 'charm',
@@ -103,6 +106,7 @@ export const MOMENTS: Moment[] = [
       },
       {
         label: 'Sorry, full tonight',
+        icon: 'hand',
         outcome: { text: 'Exclusive. Or rude. People are split.', effect: { credibility: 2, crowd: -5 } },
       },
       {

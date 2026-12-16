@@ -1,5 +1,4 @@
 /* Owner and crew screens (src/rpgScreens.ts) and stat checks on moment choices. Existing variables only. */
 .btn.choice:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
 }

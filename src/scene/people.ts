@@ -26,6 +26,7 @@ import {
   SKIN_TONES,
 } from './sprites';
 import type { ClassId } from '../data/classes';
+import { capColours, nearest } from '../ui/palette';
 import type { Bottom, ClothKey, Hat, HairStyle, Look, Outer, OverlayKey, PropKey, Shades, Sprite, Top } from './sprites';
 
 export type TorsoKey =
@@ -144,7 +145,7 @@ const solid = (colour: string): Shades => [colour, colour, colour, colour, colou
 const mix = (a: string, b: string, t: number): string => {
   const ch = (h: string, i: number): number => Number.parseInt(h.slice(i, i + 2), 16);
   const out = [1, 3, 5].map((i) => Math.round(ch(a, i) * (1 - t) + ch(b, i) * t).toString(16).padStart(2, '0'));
-  return `#${out.join('')}`;
+  return nearest(`#${out.join('')}`);
 };
 
 // The layers a person is drawn in, bottom first. Each layer takes its colours from fields of the
@@ -752,7 +753,7 @@ const trunk = (look: Look, chest: readonly [number, number]): Part => {
   if (look.print && (look.top === 'tee' || look.top === 'crop')) {
     // A small chest graphic of bars.
     const ink = solid(look.print);
-    const dark = solid(mix(look.print, '#000000', 0.45));
+    const dark = solid(mix(look.print, '#090d20', 0.45));
     [left + 2, left + 3, right - 3, right - 2].forEach((x, k) => tint(part, x, 16, 3, k % 2 === 0 ? ink : dark));
     for (let x = left + 2; x <= right - 2; x += 1) tint(part, x, 17, 3, x % 2 === 0 ? ink : dark);
   }
@@ -811,8 +812,8 @@ const faceDetails = (look: Look, canvas: Canvas): void => {
     if (i === null || canvas.owner[i] !== look.skin) return;
     write(canvas, i, colour, look.skin);
   };
-  const lash = mix(look.hairColour[0], '#000000', 0.3);
-  const irisDeep = mix(look.eyes, '#000000', 0.55);
+  const lash = mix(look.hairColour[0], '#090d20', 0.3);
+  const irisDeep = mix(look.eyes, '#090d20', 0.55);
   // Cast shadow on the forehead under the fringe.
   for (let x = 4; x <= 15; x += 1) {
     for (let r = 1; r <= 8; r += 1) {
@@ -839,7 +840,7 @@ const faceDetails = (look: Look, canvas: Canvas): void => {
   set(10, 10, look.skin[2]);
   set(9, 11, look.skin[1]);
   set(10, 11, look.skin[1]);
-  const blush = mix(look.skin[3], '#e8507a', 0.3);
+  const blush = mix(look.skin[3], '#d83b80', 0.3);
   set(5, 10, blush);
   set(14, 10, blush);
 };
@@ -1041,7 +1042,10 @@ export const personPixels = (
   overlays: readonly OverlayKey[],
   prop: PropKey | null = null,
   headShift: readonly [number, number] = [0, 0],
-): (string | null)[] => flatten(personLayers(look, torso, legs, flip, overlays, prop, headShift));
+): (string | null)[] => capColours(flatten(personLayers(look, torso, legs, flip, overlays, prop, headShift)), MAX_COLOURS);
+
+// The art bible allows 16 colours per character.
+const MAX_COLOURS = 16;
 
 // The same, from a Pose.
 export const posePixels = (look: Look, pose: Pose, overlays: readonly OverlayKey[] = []): (string | null)[] =>

@@ -1,0 +1,266 @@
+/* ---------- The night: HUD, scene, story and choices (art bible, the VIP screen) ----------
+   Measured in art pixels on the 195 x 422 stage, 2 CSS pixels each: the HUD window 0–34, the
+   scene from 32, the story window from 204 with its gold tab at 198, the choices window from 270
+   with its pink tab at 264, and choice rows on a 34 pixel step. A long story grows its window and
+   the scene loses its ceiling. */
+
+.screen-moment .hud.window,
+.screen-result .hud.window {
+  position: relative;
+  flex: none;
+  z-index: 4;
+  display: block;
+  height: 68px;
+  margin-bottom: -4px;
+  padding: 0;
+  border-bottom: 6px solid transparent;
+  font-size: 20px;
+  line-height: 14px;
+}
+
+.hud-item {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  height: 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-item b {
+  font-weight: normal;
+  text-shadow: var(--shadow);
+}
+
+.hud-time {
+  left: 10px;
+  top: 8px;
+  color: #70f1e3;
+}
+
+.hud-cash {
+  left: 122px;
+  top: 8px;
+  color: #b6ef59;
+}
+
+.hud-cred {
+  left: 258px;
+  top: 8px;
+  color: #ffd16d;
+}
+
+.hud-crowd {
+  left: 10px;
+  top: 34px;
+  color: #f6ebef;
+}
+
+.hud-crowd small {
+  color: #9383a8;
+  font-size: 20px;
+}
+
+.hud-risk {
+  left: 122px;
+  top: 34px;
+  color: #e5484d;
+}
+
+/* The risk gauge: x 100 to 186, 7 tall, red with a light top and a dark bottom, ticks in eighths. */
+.hud-risk .gauge {
+  position: absolute;
+  left: 72px;
+  top: 0;
+  width: 174px;
+  height: 14px;
+  border: 2px solid #090d20;
+  background: #34264f;
+}
+
+.hud-risk .gauge > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ff8f7a 0 2px, #e5484d 2px 8px, #a8303a 8px 10px);
+}
+
+.hud-risk .gauge::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, transparent 0 20px, #090d20 20px 22px);
+}
+
+.screen-moment .scene-slot,
+.screen-result .scene-slot {
+  flex: 0 1 344px;
+  height: 344px;
+  min-height: 120px;
+  align-items: flex-end;
+}
+
+.screen-moment .scene-canvas,
+.screen-result .scene-canvas {
+  margin-bottom: -8px;
+}
+
+.moment-panel {
+  position: relative;
+  z-index: 3;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  margin-top: -12px;
+}
+
+.story-block,
+.choices-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.choices-block {
+  flex: 1 0 auto;
+}
+
+.story-block > .tab,
+.choices-block > .tab {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 -12px 12px;
+}
+
+/* Story: the portrait in its gold box and a cream speech bubble with its tail to the left. */
+.story-window {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 120px;
+  padding: 10px 10px 8px;
+  background-image: var(--gba-pattern-list);
+}
+
+.portrait {
+  flex: none;
+  width: 72px;
+  height: 84px;
+  margin-top: 4px;
+  image-rendering: pixelated;
+}
+
+.story-bubble {
+  position: relative;
+  flex: 1;
+  min-height: 90px;
+  margin: 0;
+  padding: 10px 8px 4px 10px;
+  border: 2px solid #090d20;
+  background: #e6dcbc;
+  box-shadow: inset 0 0 0 2px #f6ebef;
+  color: #211c3e;
+  text-shadow: none;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.story-bubble em {
+  font-style: normal;
+  color: #752750;
+}
+
+.story-bubble::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 30px;
+  width: 14px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23090d20' d='M5 0h1v1h-1zM4 1h2v1h-2zM3 2h2v1h-2zM1 3h2v1h-2zM0 4h2v1h-2zM1 5h2v1h-2zM3 6h2v1h-2zM4 7h2v1h-2zM5 8h1v1h-1z'/%3E%3Cpath fill='%23e6dcbc' d='M6 1h1v1h-1zM5 2h2v1h-2zM3 3h4v1h-4zM2 4h5v1h-5zM3 5h4v1h-4zM5 6h2v1h-2zM6 7h1v1h-1z'/%3E%3C/svg%3E") 0 0 / 14px 18px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Choices: rows 26 tall on a 34 step, an icon tile, the label, and the odds pill top right. */
+.choices-window {
+  flex: 1 0 auto;
+  padding: 12px 12px 8px 0;
+}
+
+.choices-window .menu,
+.choices-window .menu:has(> .menu-item:nth-child(4)) {
+  gap: 16px;
+  padding-left: 28px;
+}
+
+.choices-window .btn.menu-item {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 10px;
+  height: auto;
+  min-height: 52px;
+  padding: 6px 10px 6px 8px;
+  letter-spacing: 0;
+}
+
+.choices-window .menu-item .tile {
+  margin: 0;
+}
+
+.choice-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding-top: 6px;
+  line-height: 20px;
+}
+
+.choice-label small {
+  font-size: 20px;
+  color: #9383a8;
+}
+
+.choices-window .menu-item:disabled .choice-label {
+  padding-top: 0;
+  color: #9383a8;
+}
+
+/* Odds pills take the colour of the stat they test; a gamble on no stat is plain. */
+.choices-window .hint {
+  margin-top: 2px;
+  height: 22px;
+  background: #34264f;
+  color: #f6ebef;
+  line-height: 18px;
+}
+
+.choices-window .hint[data-stat] {
+  background: var(--stat);
+  color: #090d20;
+  text-shadow: none;
+}
+
+.small-icon {
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* After a choice: what changed, then on. */
+.result-window {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 12px 12px;
+}
+
+.result-window .chips {
+  margin-top: 0;
+}
+
+.result-window .btn.primary {
+  margin-top: auto;
+}

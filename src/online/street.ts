@@ -57,8 +57,7 @@ const errorText = (code: string): string => ERRORS[code] ?? 'The street needs th
 
 const row = (c: StreetClub): string => `
   <li class="board-row street-row">
-    <span class="street-tag${c.friend ? ' friend' : ''}">${c.friend ? 'Friend' : 'Near'}</span>
-    <div class="board-name"><b>${escapeHtml(c.name)}</b><small>${escapeHtml(TIERS[c.tier] ?? 'Bar')}, ${c.nights} ${c.nights === 1 ? 'night' : 'nights'}, heat ${c.heat}</small></div>
+    <div class="board-name"><span class="street-tag${c.friend ? ' friend' : ''}">${c.friend ? 'Friend' : 'Near'}</span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(TIERS[c.tier] ?? 'Bar')}, ${c.nights} ${c.nights === 1 ? 'night' : 'nights'}, heat ${c.heat}</small></div>
     <button class="btn secondary small" data-action="street-visit" data-club="${escapeHtml(c.clubId)}">${c.visited ? 'Visit again' : 'Visit'}</button>
   </li>`;
 

@@ -14,6 +14,7 @@ export interface Stats {
 }
 
 export interface LogEntry {
+  momentId: string;
   momentTitle: string;
   icon: IconKey;
   choiceLabel: string;
@@ -172,6 +173,7 @@ export const choose = (night: Night, choiceIndex: number): Resolution | null => 
   night.crowdPeak = Math.max(night.crowdPeak, night.stats.crowd);
 
   const entry: LogEntry = {
+    momentId: moment.id,
     momentTitle: moment.title,
     icon: moment.icon,
     choiceLabel: choice.label,

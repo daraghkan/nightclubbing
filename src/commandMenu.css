@@ -1,21 +1,21 @@
 /* ---------- Between nights and after a night: one screen, no scrolling ---------- */
 
-/* The scene takes what the panel leaves, centred on the bar and the floor. */
+/* The whole scene at the top, and the panel takes the rest of the screen. */
 #app.screen-start,
 #app.screen-summary {
-  height: 100dvh;
+  height: 844px;
 }
 
 .screen-start .scene-slot,
 .screen-summary .scene-slot {
-  flex: 1 1 0;
-  height: auto;
+  flex: none;
+  height: var(--scene-h, 352px);
   min-height: 0;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .cmd-panel {
-  flex: none;
+  flex: 1 1 auto;
   min-height: 0;
   gap: 6px;
 }
@@ -36,8 +36,8 @@
   gap: 6px;
   margin: 0;
   padding: 2px 4px;
-  font-size: 16px;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .cmd-warning .money-note span {
@@ -71,7 +71,7 @@
 
 .cmd-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 6px) / 2), 2px));
   gap: 6px;
 }
 
@@ -84,20 +84,22 @@
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   clip-path: var(--notch);
-  line-height: 18px;
+  line-height: 20px;
 }
 
+/* The club name may take two lines, so it is never cut short at 28 characters. */
 .cmd-status-name b {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 16px;
+  overflow-wrap: anywhere;
+  font-size: 20px;
   color: var(--c-gold);
 }
 
 .cmd-status-name span {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -119,14 +121,15 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
 .cmd-status dd {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
   white-space: nowrap;
 }
 
@@ -135,8 +138,7 @@
 }
 
 .cmd-status .cmd-rent-when dd {
-  font-size: 16px;
-  font-weight: 400;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -160,7 +162,7 @@
 
 .cmd-sub-head .window-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-gold);
 }
 
@@ -174,7 +176,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -186,26 +188,27 @@
   background: var(--c-ink);
   color: var(--c-text);
   font: inherit;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 
 /* ---------- After a night ---------- */
 
+/* Bottom left of the scene, clear of the club's sign. */
 .night-tag {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 6px);
+  bottom: 8px;
   left: 6px;
   z-index: 2;
   padding: 2px 8px;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
   color: var(--c-gold);
 }
 
 .night-tag small {
   margin-left: 6px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -221,13 +224,13 @@
 }
 
 .result-head span {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
 .result-head b {
-  font-size: 32px;
-  line-height: 36px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .result-head b.up {
@@ -240,7 +243,7 @@
 
 .result-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, round(down, calc((100% - 2 * 4px) / 3), 2px));
   gap: 4px;
 }
 
@@ -253,25 +256,25 @@
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   clip-path: var(--notch);
-  line-height: 18px;
+  line-height: 20px;
 }
 
 .result-stats span {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
 .result-stats b {
-  font-size: 16px;
+  font-size: 20px;
   white-space: nowrap;
 }
 
 .result-stats small {
   display: block;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -288,7 +291,7 @@
   align-items: center;
   gap: 8px;
   min-height: 24px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -306,13 +309,13 @@
   align-items: center;
   gap: 6px;
   padding: 2px 6px;
-  font-size: 16px;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .result-commands {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 4px) / 2), 2px));
   gap: 4px;
 }
 
@@ -326,7 +329,7 @@
 
 /* The night in full, behind Details: the only part that scrolls, inside its own window. */
 .screen-summary.details .scene-slot {
-  flex: 0 0 18dvh;
+  flex: 0 0 152px;
 }
 
 .cmd-panel.details {
@@ -347,7 +350,5 @@
 .night-details h3 {
   margin: 4px 0 0;
   color: var(--c-cyan);
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-size: 16px;
+  font-size: 20px;
 }

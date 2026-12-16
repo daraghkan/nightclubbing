@@ -1,20 +1,21 @@
-// The look editor: a big live preview that plays the class move or stands holding the class prop, tabs of options, colour swatches,
-// a randomise button and a button back to the class look. It keeps its own state and redraws
-// only itself, so the preview keeps moving while the player taps through options.
+// The look editor: a live preview at 3x that plays the class's select act, two tabs of colour
+// swatches, a randomise button and a button back to the class look. It keeps its own state and
+// redraws only itself, so the preview keeps moving while the player taps through colours.
 
 import type { ClassId } from '../data/classes';
-import { CLOTH_SWATCHES, HAIR_SWATCHES, NAMES, OUTER_CHOICES, PRINT_SWATCHES, classSpec, randomSpec, toLook } from '../looks';
-import type { LookSpec } from '../looks';
-import { BODIES, BOTTOMS, EYE_COLOURS, FOOTWEAR, HAIR_STYLES, HAT_STYLES, SKIN_TONES, TOPS } from '../scene/sprites';
-import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
-import { drawPerson } from './sprite';
+import { PRESETS, classSpec, ownColour, presetColour, randomSpec, slotsOf, withChoice } from '../looks';
+import type { LookSpec, Slot, SlotValue } from '../looks';
+import { drawCast } from '../scene/cast/draw';
+import { frameAt } from '../scene/owners';
+import { shadeRuns } from '../ui/shade';
+import type { Run } from '../ui/shade';
 
-export type EditorTab = 'body' | 'hair' | 'clothes' | 'extras';
-const TABS: readonly { id: EditorTab; name: string }[] = [
-  { id: 'body', name: 'Body' },
-  { id: 'hair', name: 'Hair' },
-  { id: 'clothes', name: 'Clothes' },
-  { id: 'extras', name: 'Extras' },
+// A class's figure is fixed: only its colours change (art bible section 4). Each slot offers the
+// class's own colour, then a short list of preset ramps.
+export type EditorTab = 'colours' | 'skin';
+const TABS: readonly { id: EditorTab; name: string; slots: readonly Slot[] }[] = [
+  { id: 'colours', name: 'Colours', slots: ['hair', 'top', 'bottoms'] },
+  { id: 'skin', name: 'Skin', slots: ['skin'] },
 ];
 
 export interface Editor {
@@ -28,112 +29,45 @@ interface Options {
   onChange: (spec: LookSpec) => void;
 }
 
-const WIDTH = 140;
-const HEIGHT = 236;
-const SCALE = 6;
+// The preview canvas is in art pixels (shown at 2 CSS pixels each); the person stands at 3x.
+const WIDTH = 88;
+const HEIGHT = 100;
+const ZOOM = 3;
 
-type CycleField = 'body' | 'hair' | 'hat' | 'top' | 'bottom' | 'outer' | 'footwear';
-type ColourField = 'hairColour' | 'hatColour' | 'topColour' | 'bottomColour' | 'outerColour' | 'shoeColour';
-type FlagField = 'sunglasses' | 'earrings' | 'chain' | 'harness' | 'belt';
+const LABELS: Readonly<Record<Slot, string>> = { hair: 'Hair', top: 'Top', bottoms: 'Bottoms', skin: 'Skin' };
+const OWN = 'own';
 
-const LISTS: { [K in CycleField]: readonly LookSpec[K][] } = {
-  body: BODIES,
-  hair: HAIR_STYLES,
-  hat: HAT_STYLES,
-  top: TOPS,
-  bottom: BOTTOMS,
-  outer: OUTER_CHOICES,
-  footwear: FOOTWEAR,
-};
-
-const LABELS: Readonly<Record<CycleField, string>> = {
-  body: 'Build',
-  hair: 'Hair',
-  hat: 'Hat',
-  top: 'Top',
-  bottom: 'Bottom',
-  outer: 'Outer layer',
-  footwear: 'Footwear',
-};
-
-const FLAGS: readonly { field: FlagField; name: string }[] = [
-  { field: 'sunglasses', name: 'Sunglasses' },
-  { field: 'earrings', name: 'Earrings' },
-  { field: 'chain', name: 'Gold chain' },
-  { field: 'harness', name: 'Harness' },
-  { field: 'belt', name: 'Belt' },
-];
-
-const nameOf = (field: CycleField, value: string): string => (NAMES[field] as Readonly<Record<string, string>>)[value] ?? value;
-
-const cycler = (field: CycleField, spec: LookSpec): string => {
-  const value = String(spec[field]);
-  const label = LABELS[field];
+const swatches = (classId: ClassId, spec: LookSpec, slot: Slot): string => {
+  const label = LABELS[slot];
+  const current = spec.choices[slot];
+  const list: { value: string; colour: string; name: string }[] = [
+    { value: OWN, colour: ownColour(classId, slot), name: `${label}: class colour` },
+    ...(PRESETS[slot] as readonly SlotValue[]).map((v, i) => ({ value: String(v), colour: presetColour(slot, v), name: `${label} ${i + 1}` })),
+  ];
+  const on = current === undefined ? OWN : String(current);
   return `
-    <div class="ed-row">
-      <span class="ed-label">${label}</span>
-      <div class="ed-cycle">
-        <button class="btn secondary small" data-ed="cycle" data-field="${field}" data-step="-1" aria-label="Previous ${label.toLowerCase()}">&lt;</button>
-        <b aria-live="polite">${nameOf(field, value)}</b>
-        <button class="btn secondary small" data-ed="cycle" data-field="${field}" data-step="1" aria-label="Next ${label.toLowerCase()}">&gt;</button>
-      </div>
-    </div>`;
-};
-
-const swatches = (label: string, field: string, colours: readonly string[], current: string | null, withNone = false): string => `
   <div class="ed-row ed-swatch-row">
     <span class="ed-label">${label}</span>
     <div class="ed-swatches" role="radiogroup" aria-label="${label}">
-      ${withNone ? `<button class="ed-swatch none${current === null ? ' on' : ''}" role="radio" aria-checked="${current === null}" aria-label="None" data-ed="colour" data-field="${field}" data-value=""></button>` : ''}
-      ${colours
+      ${list
         .map(
-          (c, i) =>
-            `<button class="ed-swatch${c === current ? ' on' : ''}" role="radio" aria-checked="${c === current}" aria-label="${label} ${i + 1}" style="--sw:${c}" data-ed="colour" data-field="${field}" data-value="${c}"></button>`,
+          (s) =>
+            `<button class="ed-swatch${s.value === on ? ' on' : ''}" role="radio" aria-checked="${s.value === on}" aria-label="${s.name}" style="--sw:${s.colour}" data-ed="colour" data-slot="${slot}" data-value="${s.value}"></button>`,
         )
         .join('')}
     </div>
   </div>`;
+};
 
-const controls = (spec: LookSpec, tab: EditorTab): string => {
-  switch (tab) {
-    case 'body':
-      return `
-        ${swatches('Skin', 'skin', SKIN_TONES.map((r) => r[3]), SKIN_TONES[spec.skin]?.[3] ?? null)}
-        ${cycler('body', spec)}
-        ${swatches('Eyes', 'eyes', EYE_COLOURS, EYE_COLOURS[spec.eyes] ?? null)}`;
-    case 'hair':
-      return `
-        ${cycler('hair', spec)}
-        ${swatches('Colour', 'hairColour', HAIR_SWATCHES, spec.hairColour)}
-        ${cycler('hat', spec)}
-        ${spec.hat === 'police' || spec.hat === 'beanie' ? '<p class="hint ed-note">This hat covers the hair.</p>' : ''}
-        ${spec.hat !== 'none' ? swatches('Hat colour', 'hatColour', CLOTH_SWATCHES, spec.hatColour) : ''}`;
-    case 'clothes':
-      return `
-        ${cycler('top', spec)}
-        ${swatches(spec.bottom === 'dress' ? 'Top and dress' : 'Top colour', 'topColour', CLOTH_SWATCHES, spec.topColour)}
-        ${spec.top === 'tee' || spec.top === 'crop' ? swatches('Print', 'print', PRINT_SWATCHES, spec.print, true) : ''}
-        ${cycler('bottom', spec)}
-        ${spec.bottom === 'dress' ? '' : swatches('Bottom colour', 'bottomColour', CLOTH_SWATCHES, spec.bottomColour)}
-        ${cycler('outer', spec)}
-        ${spec.outer === 'none' || spec.outer === 'waistcoat' ? '' : swatches('Outer colour', 'outerColour', CLOTH_SWATCHES, spec.outerColour)}
-        ${cycler('footwear', spec)}
-        ${swatches('Shoe colour', 'shoeColour', CLOTH_SWATCHES, spec.shoeColour)}`;
-    case 'extras':
-      return `
-        <div class="ed-flags">
-          ${FLAGS.map(
-            (f) =>
-              `<button class="btn secondary ed-flag${spec[f.field] ? ' on' : ''}" aria-pressed="${spec[f.field]}" data-ed="flag" data-field="${f.field}"><span class="ed-tick" aria-hidden="true"></span>${f.name}</button>`,
-          ).join('')}
-        </div>`;
-  }
+const controls = (classId: ClassId, spec: LookSpec, tab: EditorTab): string => {
+  const allowed = slotsOf(classId);
+  const slots = (TABS.find((t) => t.id === tab)?.slots ?? []).filter((s) => allowed.includes(s));
+  return slots.map((slot) => swatches(classId, spec, slot)).join('');
 };
 
 export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   let spec = options.spec;
-  let look = toLook(spec);
-  let tab: EditorTab = 'body';
+  let tab: EditorTab = 'colours';
   let dancing = true;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -152,7 +86,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   const tabsEl = host.querySelector<HTMLElement>('.ed-tabs');
   const controlsEl = host.querySelector<HTMLElement>('.ed-controls');
   const danceButton = host.querySelector<HTMLElement>('[data-ed="dance"]');
-  const g = canvas?.getContext('2d');
+  const g = canvas?.getContext('2d', { willReadFrequently: true });
   if (!canvas || !tabsEl || !controlsEl || !g) throw new Error('Look editor markup is missing');
   g.imageSmoothingEnabled = false;
 
@@ -161,12 +95,11 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
       (t) =>
         `<button class="btn ${t.id === tab ? 'primary' : 'secondary'} small" role="tab" aria-selected="${t.id === tab}" data-ed="tab" data-tab="${t.id}">${t.name}</button>`,
     ).join('');
-    controlsEl.innerHTML = controls(spec, tab);
+    controlsEl.innerHTML = controls(options.classId, spec, tab);
   };
 
   const set = (next: LookSpec): void => {
     spec = next;
-    look = toLook(spec);
     renderControls();
     options.onChange(spec);
   };
@@ -174,38 +107,21 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   const onClick = (event: MouseEvent): void => {
     const button = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-ed]');
     if (!button) return;
-    const field = button.dataset.field ?? '';
     switch (button.dataset.ed) {
       case 'tab':
-        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'body' }).id;
+        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'colours' }).id;
         renderControls();
         return;
-      case 'cycle': {
-        const list = LISTS[field as CycleField] as readonly string[] | undefined;
-        if (!list) return;
-        const step = Number(button.dataset.step);
-        const at = list.indexOf(String(spec[field as CycleField]));
-        const value = list[(at + step + list.length) % list.length];
-        if (value === undefined) return;
-        const next = { ...spec, [field]: value } as LookSpec;
-        // A print shows only on a tee or crop top.
-        if (field === 'top' && value !== 'tee' && value !== 'crop') next.print = null;
-        set(next);
-        return;
-      }
       case 'colour': {
-        const value = button.dataset.value ?? '';
-        if (field === 'skin') set({ ...spec, skin: Math.max(0, SKIN_TONES.findIndex((r) => r[3] === value)) });
-        else if (field === 'eyes') set({ ...spec, eyes: Math.max(0, EYE_COLOURS.indexOf(value)) });
-        else if (field === 'print') set({ ...spec, print: value === '' ? null : value });
-        else set({ ...spec, [field as ColourField]: value });
+        const slot = button.dataset.slot as Slot | undefined;
+        const raw = button.dataset.value ?? OWN;
+        if (!slot) return;
+        const value: SlotValue | undefined = raw === OWN ? undefined : slot === 'skin' ? Number(raw) : raw;
+        set(withChoice(options.classId, spec, slot, value));
         return;
       }
-      case 'flag':
-        set({ ...spec, [field as FlagField]: !spec[field as FlagField] });
-        return;
       case 'random':
-        set(randomSpec());
+        set(randomSpec(options.classId));
         return;
       case 'reset':
         set(classSpec(options.classId));
@@ -220,23 +136,24 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
 
   let raf: number | null = null;
   const draw = (now: number): void => {
-    g.fillStyle = '#150b26';
+    g.fillStyle = '#090d20';
     g.fillRect(0, 0, WIDTH, HEIGHT);
     // A small lit floor under the feet.
-    g.fillStyle = '#21123a';
-    g.fillRect(0, HEIGHT - 22, WIDTH, 22);
-    g.fillStyle = '#3f2668';
-    g.fillRect(0, HEIGHT - 22, WIDTH, 2);
-    g.globalAlpha = 0.14;
-    g.fillStyle = '#fff2d6';
-    for (let y = 0; y < HEIGHT - 12; y += 1) {
-      const half = 22 + y * 0.18;
-      g.fillRect(Math.round(WIDTH / 2 - half), y, Math.round(half * 2), 1);
-    }
-    g.globalAlpha = 1;
-    // With Reduce Motion the preview holds the still pose with the prop.
-    const pose = dancing && !reduced.matches ? moveFrame(options.classId, now) : CLASS_MOVES[options.classId].still;
-    drawPerson(g, look, pose, WIDTH / 2, HEIGHT - 12, SCALE);
+    g.fillStyle = '#211c3e';
+    g.fillRect(0, HEIGHT - 11, WIDTH, 11);
+    g.fillStyle = '#2e2463';
+    g.fillRect(0, HEIGHT - 11, WIDTH, 1);
+    shadeRuns(
+      g,
+      Array.from({ length: HEIGHT - 6 }, (_, y): Run => {
+        const half = 11 + Math.floor(y * 0.18);
+        return [WIDTH / 2 - half, y, half * 2];
+      }),
+      1,
+    );
+    // The class's select act. With Reduce Motion the preview holds the first idle frame.
+    const moving = dancing && !reduced.matches;
+    drawCast(g, spec, moving ? 'select' : 'idle', moving ? frameAt('select', now) : 0, 'SE', WIDTH / 2, HEIGHT - 6, ZOOM);
     raf = window.requestAnimationFrame(draw);
   };
 

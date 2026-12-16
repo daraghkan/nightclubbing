@@ -3,8 +3,8 @@
 
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: 2px;
+  height: 2px;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
@@ -21,12 +21,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 10px 12px 12px;
 }
 
 .menu-screen .shop-head h2 {
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .head-buttons {
@@ -43,7 +43,7 @@
 /* The main button stays in reach at the bottom while the screen scrolls. */
 .create-screen > .btn.primary {
   position: sticky;
-  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  bottom: 8px;
   z-index: 5;
 }
 
@@ -54,13 +54,13 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: 100dvh;
+  min-height: 844px;
 }
 
 .title-logo {
-  width: 320px;
-  max-width: 100%;
-  height: auto;
+  display: block;
+  width: 372px;
+  height: 192px;
   image-rendering: pixelated;
   margin-top: auto;
 }
@@ -72,14 +72,14 @@
 }
 
 .title-menu {
-  width: min(280px, 100%);
+  width: min(278px, 100%);
   margin-top: 12px;
 }
 
 .title-menu .btn.menu-item {
   min-height: 52px;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .title-menu .btn.menu-item:disabled {
@@ -103,9 +103,10 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 16px;
+  font-size: 20px;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: var(--px);
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -133,7 +134,7 @@
 }
 
 .screen-title .btn.sound-toggle {
-  top: calc(env(safe-area-inset-top) + 8px);
+  top: 8px;
   bottom: auto;
 }
 
@@ -147,7 +148,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 4, 13, 0.85);
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .menu-card {
@@ -161,11 +162,13 @@
 
 .menu-card p {
   margin: 0;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .menu-card a {
   color: var(--c-cyan);
+  text-decoration-thickness: var(--px);
+  text-underline-offset: 4px;
 }
 
 .menu-card .btn.primary {
@@ -189,7 +192,7 @@
 
 .save-slot {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   padding: 8px;
   min-height: 92px;
@@ -201,8 +204,8 @@
 
 .save-face {
   flex: none;
-  width: 40px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
 }
 
@@ -212,18 +215,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .save-info b {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-gold);
   overflow-wrap: anywhere;
 }
 
 .save-date {
   color: var(--c-muted);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .save-actions {
@@ -243,7 +246,6 @@
 .carousel {
   position: relative;
   display: flex;
-  justify-content: center;
   margin: 0 -12px;
   outline: none;
 }
@@ -254,6 +256,8 @@
 
 .carousel-canvas {
   display: block;
+  /* Centred on a whole art pixel, so the stage never straddles two. */
+  margin-left: max(0px, round(down, calc(50% - 180px), 2px));
   width: 360px;
   max-width: 100%;
   height: auto;
@@ -264,11 +268,11 @@
 
 .carousel-arrow.btn {
   position: absolute;
-  top: 42%;
+  top: round(down, 42%, 2px);
   width: var(--tap);
   padding: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
   z-index: 2;
 }
 
@@ -314,8 +318,8 @@
 
 .class-info p {
   margin: 0;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .class-blurb {
@@ -332,7 +336,7 @@
   margin: 4px 0 0;
   padding: 0;
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 
 .stat-bars li {
@@ -340,7 +344,7 @@
   grid-template-columns: 64px 1fr 22px;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .stat-bars b {
@@ -350,7 +354,7 @@
 
 .stat-bars .bar {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(10, round(down, calc((100% - 9 * var(--px)) / 10), 2px));
   gap: var(--px);
   height: 12px;
   padding: var(--px);
@@ -363,8 +367,8 @@
 }
 
 .stat-bars .bar i.on {
-  background: var(--c-lime);
-  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--c-lime-dark);
+  background: var(--stat, var(--c-lime));
+  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--stat-dark, var(--c-lime-dark));
 }
 
 /* ---------- Look editor ---------- */
@@ -389,8 +393,8 @@
 
 .ed-canvas {
   flex: none;
-  width: 140px;
-  height: 236px;
+  width: 176px;
+  height: 200px;
   image-rendering: pixelated;
 }
 
@@ -403,7 +407,7 @@
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, round(down, calc((100% - 4px) / 2), 2px));
   gap: 4px;
 }
 
@@ -437,7 +441,7 @@
 }
 
 .ed-label {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -452,8 +456,8 @@
 
 .ed-cycle .btn {
   padding: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .ed-swatches {
@@ -469,7 +473,7 @@
   border: var(--px) solid var(--c-outline);
   clip-path: var(--notch);
   background: var(--sw, var(--c-ink));
-  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 rgba(0, 0, 0, 0.35);
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-outline);
   cursor: pointer;
 }
 
@@ -497,7 +501,7 @@
 
 .ed-flags {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 6px) / 2), 2px));
   gap: 6px;
 }
 
@@ -518,8 +522,8 @@
 }
 
 .ed-flag.on .ed-tick {
-  background: var(--c-lime);
-  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
+  background: var(--c-select);
+  box-shadow: inset 0 0 0 var(--px) var(--c-amber-dark);
 }
 
 /* ---------- Names ---------- */
@@ -549,7 +553,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -561,7 +565,7 @@
   border-radius: 0;
   background: var(--c-ink);
   color: var(--c-text);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .name-fields input:focus-visible {
@@ -591,19 +595,19 @@
 
 .decor-info p {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
 .decor-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, round(down, calc((100% - 2 * 6px) / 3), 2px));
   gap: 6px;
 }
 
 /* With a friends-only style earned there are seven: four a row keeps it to two rows at 360 x 640. */
 .decor-grid-wide {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, round(down, calc((100% - 3 * 6px) / 4), 2px));
 }
 
 .decor-option {
@@ -611,16 +615,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-height: var(--tap);
-  padding: 3px 2px 4px;
+  padding: 4px 2px 4px;
   border: var(--px) solid var(--c-slot-edge);
   clip-path: var(--notch);
   background: var(--c-slot);
   color: var(--c-muted);
   font-family: var(--font-pixel);
-  font-size: 16px;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
   text-align: center;
   cursor: pointer;
 }
@@ -638,15 +642,15 @@
 
 .decor-swatch {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   image-rendering: pixelated;
   border: var(--px) solid var(--c-outline);
 }
 
 .decor-note {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -656,7 +660,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 6px 4px 10px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .decor-row span {

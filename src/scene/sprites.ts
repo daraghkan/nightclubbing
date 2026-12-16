@@ -6,75 +6,71 @@
 // Sprites are rows of characters. '.' is transparent. Letters are fixed colours from INK, except
 // in the people grids, which take their colours from a Look (see the People section).
 
-// The scene is drawn at 180 x 260 and scaled by whole device pixels. On short screens the
-// top rows are cut off, so everything that matters sits below SAFE_TOP.
-export const SCENE_WIDTH = 180;
-export const SCENE_HEIGHT = 260;
-export const SAFE_TOP = 64;
+import { nearest } from '../ui/palette';
 
 export const PALETTE = {
-  outline: '#120a1c',
-  ink: '#07040d',
-  ceiling: '#0a0614',
-  truss: '#3b3252',
-  trussLight: '#5c5478',
-  wallDark: '#150b26',
-  wall: '#21123a',
-  wallMid: '#2e1a4f',
-  wallLight: '#3f2668',
-  floorDark: '#120a1e',
-  floor: '#1c1230',
-  floorLight: '#2a1c44',
-  tileShade: '#1a1030',
-  tileOff: '#24163a',
-  tileEdge: '#311f4d',
-  woodDark: '#3a1a10',
-  wood: '#5e2e1c',
-  woodLight: '#8a4a2a',
-  counterTop: '#d48a48',
-  counterLight: '#f0b878',
-  brass: '#e0b040',
-  brassDark: '#8a6420',
-  boothDark: '#1a1428',
-  booth: '#2a2240',
-  boothLight: '#463a66',
-  speaker: '#100d18',
-  speakerEdge: '#2a2538',
-  cone: '#3c3550',
-  coneLight: '#5e5678',
-  white: '#f4f1ff',
-  grey: '#a8a2c0',
-  darkGrey: '#5a5470',
-  pink: '#ff3d9a',
-  pinkDark: '#a01e60',
-  pinkLight: '#ff9ccb',
-  cyan: '#2ee6ff',
-  cyanDark: '#1488a8',
-  cyanLight: '#b0f6ff',
-  lime: '#b6ff3b',
-  limeDark: '#5e9a1a',
-  amber: '#ffb02e',
-  amberDark: '#a8601a',
-  violet: '#a35bff',
-  violetDark: '#5a2aa0',
-  red: '#ff4d5e',
-  redDark: '#a0202e',
-  police: '#1f3f9a',
-  policeDark: '#142a66',
-  gold: '#ffd23f',
-  sirenRed: '#ff2d3d',
-  sirenBlue: '#2d6bff',
-  houseLight: '#fff2d6',
-  doorGlow: '#ffcf6a',
-  brick: '#4a2230',
-  brickDark: '#2e141e',
-  brickLight: '#6a3444',
-  pavement: '#2a2838',
-  pavementLight: '#3a3850',
-  kerb: '#55536e',
-  road: '#16141f',
-  velvet: '#7a1a4a',
-  velvetLight: '#b02a6a',
+  outline: '#090d20',
+  ink: '#090d20',
+  ceiling: '#090d20',
+  truss: '#34264f',
+  trussLight: '#685080',
+  wallDark: '#090d20',
+  wall: '#211c3e',
+  wallMid: '#34264f',
+  wallLight: '#2e2463',
+  floorDark: '#090d20',
+  floor: '#13152e',
+  floorLight: '#211c3e',
+  tileShade: '#13152e',
+  tileOff: '#211c3e',
+  tileEdge: '#34264f',
+  woodDark: '#3b2420',
+  wood: '#532d2b',
+  woodLight: '#804530',
+  counterTop: '#c38b3c',
+  counterLight: '#ffb36b',
+  brass: '#edb42e',
+  brassDark: '#a96922',
+  boothDark: '#13152e',
+  booth: '#211c3e',
+  boothLight: '#4c3668',
+  speaker: '#090d20',
+  speakerEdge: '#211c3e',
+  cone: '#34264f',
+  coneLight: '#685080',
+  white: '#f6ebef',
+  grey: '#a69eac',
+  darkGrey: '#5a5560',
+  pink: '#fa4eaa',
+  pinkDark: '#b33272',
+  pinkLight: '#ff9bce',
+  cyan: '#70f1e3',
+  cyanDark: '#007f9e',
+  cyanLight: '#c8fff6',
+  lime: '#b6ef59',
+  limeDark: '#62813b',
+  amber: '#edb42e',
+  amberDark: '#a96922',
+  violet: '#8d66e8',
+  violetDark: '#5140a0',
+  red: '#e5484d',
+  redDark: '#a8303a',
+  police: '#2a4cb0',
+  policeDark: '#2e2463',
+  gold: '#edb42e',
+  sirenRed: '#e5484d',
+  sirenBlue: '#4f86f7',
+  houseLight: '#f6ebef',
+  doorGlow: '#ffd16d',
+  brick: '#4a1a24',
+  brickDark: '#3b2420',
+  brickLight: '#752750',
+  pavement: '#211c3e',
+  pavementLight: '#34264f',
+  kerb: '#5a5560',
+  road: '#090d20',
+  velvet: '#752750',
+  velvetLight: '#b33272',
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;
@@ -105,15 +101,15 @@ export type Ramp = readonly [string, string, string];
 
 // Floor tiles, unlocked in order as credibility rises.
 export const TILE_RAMPS: readonly Ramp[] = [
-  [PALETTE.violetDark, '#7a34d0', PALETTE.violet],
+  [PALETTE.violetDark, '#5140a0', PALETTE.violet],
   [PALETTE.pinkDark, PALETTE.pink, PALETTE.pinkLight],
   [PALETTE.cyanDark, PALETTE.cyan, PALETTE.cyanLight],
-  [PALETTE.limeDark, PALETTE.lime, '#e4ffb0'],
-  [PALETTE.amberDark, PALETTE.amber, '#ffe0a0'],
-  [PALETTE.redDark, PALETTE.red, '#ffa0a8'],
+  [PALETTE.limeDark, PALETTE.lime, '#e6dcbc'],
+  [PALETTE.amberDark, PALETTE.amber, '#ffe681'],
+  [PALETTE.redDark, PALETTE.red, '#ff9bce'],
 ];
 export const BEAM_COLOURS = [PALETTE.pink, PALETTE.cyan, PALETTE.lime, PALETTE.violet] as const;
-export const BOTTLE_COLOURS = ['#3cf0a0', PALETTE.amber, PALETTE.red, PALETTE.cyan, PALETTE.white, PALETTE.violet] as const;
+export const BOTTLE_COLOURS = ['#70f1e3', PALETTE.amber, PALETTE.red, PALETTE.cyan, PALETTE.white, PALETTE.violet] as const;
 
 export type Sprite = readonly string[];
 
@@ -153,56 +149,58 @@ const towards = (h: number, target: number, amount: number): number => {
 };
 
 // muted scales the saturation of the shadows, for materials such as skin that look too vivid when dark.
+// Every step is a palette colour, in hard steps, and the outline is the night ramp's darkest, never
+// pure black (art bible: 1 px dark outline from the night ramp).
 export const ramp = (base: string, muted = 1): Shades => {
   const [h, s, l] = hsl(base);
   const sat = (v: number): number => Math.min(1, v);
   return [
-    hex(towards(h, 262, 0.3), sat(s * 0.8 + 0.1), Math.max(0.05, l * 0.24)),
-    hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5),
-    hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74),
-    base,
-    hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38),
-    hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72),
+    PALETTE.outline,
+    nearest(hex(towards(h, 262, 0.16), sat((s * 0.95 + 0.05) * muted), l * 0.5)),
+    nearest(hex(towards(h, 262, 0.08), sat((s + 0.03) * muted), l * 0.74)),
+    nearest(base),
+    nearest(hex(towards(h, 48, 0.12), sat(s * 0.95), l + (1 - l) * 0.38)),
+    nearest(hex(towards(h, 48, 0.2), sat(s * 0.7), l + (1 - l) * 0.72)),
   ];
 };
 
-export const SKIN_TONES: readonly Shades[] = ['#fcd8bc', '#f2bd92', '#dca472', '#bc8352', '#91603a', '#643e27'].map((c) => ramp(c, 0.62));
+export const SKIN_TONES: readonly Shades[] = ['#e6dcbc', '#f2bd8c', '#ffb36b', '#bf7545', '#93604c', '#614238'].map((c) => ramp(c, 0.62));
 
 export const HAIR_COLOURS: readonly Shades[] = [
-  '#2e2838', // black
-  '#5c3c24', // dark brown
-  '#9a5a2c', // chestnut
-  '#e6be5a', // blonde
-  '#dcd8ea', // platinum
-  '#c8442c', // red
-  '#ee5ca4', // dyed pink
-  '#2aaab6', // dyed teal
-  '#9a7ae0', // dyed lilac
+  '#211c3e', // black
+  '#532d2b', // dark brown
+  '#a96922', // chestnut
+  '#ffb36b', // blonde
+  '#ffd6ea', // platinum
+  '#a8303a', // red
+  '#fa4eaa', // dyed pink
+  '#34afbd', // dyed teal
+  '#8d66e8', // dyed lilac
 ].map((c) => ramp(c));
 
-export const EYE_COLOURS: readonly string[] = ['#3a2418', '#2a4a9a', '#2a6a3a', '#6a4220', '#6a3a9a'];
+export const EYE_COLOURS: readonly string[] = ['#3b2420', '#2a4cb0', '#31462e', '#7a3418', '#5140a0'];
 
 // Clothes: club blacks and greys, cargo khaki, denim, satin and a few loud colours.
 const CLOTH_BASES = {
-  black: '#2c2838',
-  charcoal: '#4a4658',
-  white: '#e8e6f2',
-  khaki: '#9a8a52',
-  olive: '#5e6c34',
-  denim: '#46629e',
-  pink: '#ec4c9c',
-  lime: '#9ad832',
-  orange: '#ee7a26',
-  purple: '#7e4ad6',
-  red: '#cc2e40',
-  cyan: '#26b4d4',
-  silver: '#c4c2d6',
-  champagne: '#d8bc88',
-  gold: '#e4b232',
-  police: '#22409c',
-  leather: '#2a2230',
-  metal: '#b8bccc',
-  sole: '#f0eef6',
+  black: '#211c3e',
+  charcoal: '#5a5560',
+  white: '#f6ebef',
+  khaki: '#c38b3c',
+  olive: '#62813b',
+  denim: '#2a4cb0',
+  pink: '#fa4eaa',
+  lime: '#8fbf3f',
+  orange: '#e8803a',
+  purple: '#8d66e8',
+  red: '#a8303a',
+  cyan: '#34afbd',
+  silver: '#c5bddb',
+  champagne: '#f2bd8c',
+  gold: '#edb42e',
+  police: '#2a4cb0',
+  leather: '#211c3e',
+  metal: '#c5bddb',
+  sole: '#f6ebef',
 } as const;
 export type ClothKey = keyof typeof CLOTH_BASES;
 export const CLOTH = Object.fromEntries(Object.entries(CLOTH_BASES).map(([k, v]) => [k, ramp(v)])) as Readonly<Record<ClothKey, Shades>>;
@@ -649,142 +647,6 @@ export const SPRITES = {
   cooler: ['.CCCC.', '.CccC.', 'KKKKKK', 'KWWWWK', 'KWDDWK', 'KWWWWK', 'KWWWWK', 'KWWWWK', 'KKKKKK'],
 } as const satisfies Record<string, Sprite>;
 
-// Where things sit in the 180 x 260 scene.
-export const LAYOUT = {
-  truss: 28,
-  lampY: 32,
-  lampXs: [22, 64, 116, 158],
-  backWallBottom: 134,
-  wainscot: 126,
-  // Bar, back left.
-  barLeft: 0,
-  barRight: 50,
-  shelfYs: [94, 108],
-  counterTop: 114,
-  counterBottom: 138,
-  bartenderX: 24,
-  // DJ booth, back centre, with an LED wall behind.
-  ledLeft: 60,
-  ledRight: 120,
-  ledTop: 66,
-  ledBottom: 104,
-  boothLeft: 62,
-  boothRight: 118,
-  boothTop: 110,
-  boothBottom: 136,
-  djX: 90,
-  speakerLeftX: 50,
-  speakerRightX: 119,
-  speakerWidth: 11,
-  speakerTop: 74,
-  // Lounge, back right.
-  loungeLeft: 134,
-  // Dance floor, drawn in perspective towards a point above the room.
-  floorTop: 142,
-  floorBottom: 216,
-  floorHalfWidth: 82,
-  vanishY: -180,
-  floorRows: [142, 152, 163, 175, 188, 201, 216],
-  floorCols: 8,
-  // Front ledge, door and street.
-  ledgeTop: 218,
-  ledgeBottom: 226,
-  doorLeft: 140,
-  doorRight: 162,
-  doorX: 151,
-  insideY: 212,
-  streetFeetY: 249,
-  kerbY: 250,
-  bouncerX: 126,
-  queueXs: [108, 92, 76, 60, 44, 28],
-  policeX: 151,
-  exitX: 198,
-  mirrorBallX: 90,
-  mirrorBallY: 52,
-  fightX: 90,
-  fightY: 186,
-} as const;
-
-// Dancer spots: four staggered rows so that nobody stands right behind anyone else.
-// Filled in this order, so the crowd grows from the middle of the floor.
-export const DANCE_SPOTS: readonly { x: number; y: number }[] = [
-  { x: 84, y: 180 },
-  { x: 102, y: 198 },
-  { x: 66, y: 198 },
-  { x: 120, y: 180 },
-  { x: 48, y: 180 },
-  { x: 102, y: 162 },
-  { x: 138, y: 198 },
-  { x: 30, y: 198 },
-  { x: 66, y: 162 },
-  { x: 138, y: 162 },
-  { x: 84, y: 214 },
-  { x: 120, y: 214 },
-  { x: 48, y: 214 },
-  { x: 156, y: 180 },
-  { x: 156, y: 214 },
-  { x: 30, y: 162 },
-];
-// Extra dancer spots opened by dance floor upgrades, one list per level.
-// Level 2 spots stand on podiums at the sides of the floor.
-export const FLOOR_SPOTS: readonly (readonly { x: number; y: number }[])[] = [
-  [
-    { x: 12, y: 205 },
-    { x: 168, y: 205 },
-  ],
-  [
-    { x: 13, y: 160 },
-    { x: 167, y: 160 },
-  ],
-  [
-    { x: 48, y: 146 },
-    { x: 84, y: 146 },
-    { x: 120, y: 146 },
-  ],
-];
-
-// Where upgrades sit in the scene.
-export const UPGRADE_LAYOUT = {
-  extraLampXs: [43, 137],
-  lineArrayXs: [36, 144],
-  lineArrayTop: 30,
-  subXs: [49, 118],
-  subTop: 128,
-  podiums: [
-    { x: 5, top: 160, w: 16 },
-    { x: 159, top: 160, w: 16 },
-  ],
-  taps: [12, 17, 22],
-  bartenderXs: [14, 38],
-  vipRopeLeft: 136,
-  vipRopeRight: 177,
-  vipRopeY: 141,
-  vipSignX: 147,
-  vipSignY: 80,
-  vipGuestXs: [148, 168],
-  vipGuestY: 124,
-  laserX: 90,
-  laserY: 109,
-  bouncer2X: 173,
-  hostX: 137,
-  cameraX: 163,
-  cameraY: 194,
-  scannerX: 133,
-  airconSpots: [
-    { x: 2, y: 58 },
-    { x: 152, y: 62 },
-  ],
-  securityX: 172,
-  securityY: 148,
-  mascotX: 40,
-  mascotY: 140,
-  coolerX: 2,
-  coolerY: 141,
-  truckX: 0,
-  truckY: 228,
-  boothGlowY: 124,
-} as const;
-
 // Looks bought in the shop, by level. Level 0 is the original look.
 export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
   { sign: PALETTE.pink, bar: PALETTE.cyan },
@@ -794,5 +656,3 @@ export const NEON_LOOKS: readonly { sign: string; bar: string }[] = [
 ];
 export const OUTFIT_TOPS: readonly (Shades | null)[] = [null, CLOTH.red, CLOTH.gold];
 
-export const MAX_DANCERS = DANCE_SPOTS.length;
-export const MAX_QUEUE = LAYOUT.queueXs.length;

@@ -1,69 +1,76 @@
 /*
-  Nightclubbing interface: 16-bit RPG menus to match the club scene.
+  Nightclubbing interface, after the art bible (draft 4): GBA-style windows stacked like a DS,
+  the scene on top and the menus below.
 
-  Shared pieces for every screen (use these on new screens too):
-  - Tokens on :root: --c-* colours from the scene palette (src/scene/sprites.ts), --font-pixel,
-    --px (one art pixel, 2 CSS px), --tap (smallest tap target).
-  - .window: a menu window with a hard pixel frame. Add .alert (red) or .gold (gold).
-  - .window-title: a heading with an icon in front.
-  - .menu with .menu-item buttons: a choice list with a pointer cursor. The pointer sits on the
-    first item until another is hovered, focused or pressed.
-  - .btn: pixel buttons. .primary (main action), .secondary, .ghost, .small, .buy.
-  - .chip (.up, .down), .hint, .badge (.win, .lose): small labels. .px-icon: icons from
+  The game is drawn at 195 x 422 art pixels and scaled by a whole number (src/ui/stage.ts). Inside
+  #app, layout is in design pixels, two to an art pixel (390 x 844), so every length here is a
+  whole even number of pixels: --px is one art pixel. Never use odd pixel values, percentages that
+  land between pixels, or transparency.
+
+  Shared pieces (use them on new screens too):
+  - Tokens on :root: --c-* roles from the 64-colour palette (src/ui/palette.ts), --font-pixel,
+    --px, --tap. The window frame, tabs, choice rows and cursor are drawn in src/ui/gba.ts and
+    arrive as --gba-* variables.
+  - .window: a framed window with the diamond fill. .list for the darker list fill. .alert (red)
+    and .gold frames for warnings and rewards.
+  - .tab: a label on a window's top edge. .story for the gold tab.
+  - .window-title: a heading inside a window, drawn as a tab.
+  - .menu with .menu-item buttons: choice rows with an icon tile and a pointing cursor. The cursor
+    sits on the first row until another is hovered, focused or pressed.
+  - .btn: pixel buttons. .primary (pink, the main action), .secondary, .ghost, .small, .buy.
+  - .chip, .hint (odds pill), .badge (.win, .lose): small labels. .px-icon: icons from
     src/ui/icons.ts, drawn at whole pixels.
   - .slot: a sunken box inside a window, for list rows and stat boxes.
-  - .speech: a speech bubble in the window style, with a pixel tail pointing down. Position it
-    with left and top at the speaker's head; .small for the club scene.
-  - .pass-overlay with .pass: the free entry pass (src/share/pass.ts), a gold ticket with a torn stub.
-  - .board-overlay with .board: the hottest clubs list (src/hottest.ts), your row in .you.
-  The window frames are small SVGs in border-image, so their colours are written out in them.
+  - .speech: a cream speech bubble with a stepped tail.
+  - .bold: doubled text, for tabs and buttons.
 */
 
 /*
-  Text: Fusion Pixel 8px (public/fonts, SIL OFL 1.1), drawn on an 8-pixel em. Font sizes are only
-  16px, 24px or 32px, so each font pixel is 2, 3 or 4 CSS pixels and lands on whole screen pixels
-  at any device pixel ratio. Line heights are whole even pixels for the same reason. There is no
-  bold face and font-synthesis is off, so font-weight never smears a glyph: use colour instead.
+  Text: the game's own 5 x 7 pixel font (src/ui/font5x7.ts, built by pnpm font). One size only:
+  20 design pixels, so one font pixel is one art pixel; lines are 20 apart (10 art pixels).
+  Bold is drawn by doubling each column with a text shadow, never with font-weight.
 */
 @font-face {
-  font-family: 'Fusion Pixel 8';
-  src: url('/fonts/FusionPixel8.woff2') format('woff2');
+  font-family: 'Nightclubbing 5x7';
+  src: url('/fonts/nightclubbing-5x7.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
   font-display: block;
 }
 
 :root {
-  --c-ink: #07040d;
-  --c-outline: #120a1c;
-  --c-night: #0a0614;
-  --c-wall-dark: #150b26;
-  --c-wall: #21123a;
-  --c-wall-mid: #2e1a4f;
-  --c-wall-light: #3f2668;
-  --c-white: #f4f1ff;
-  --c-grey: #a8a2c0;
-  --c-dark-grey: #5a5470;
-  --c-pink: #ff3d9a;
-  --c-pink-dark: #a01e60;
-  --c-pink-light: #ff9ccb;
-  --c-cyan: #2ee6ff;
-  --c-cyan-dark: #1488a8;
-  --c-lime: #b6ff3b;
-  --c-lime-dark: #5e9a1a;
-  --c-amber: #ffb02e;
-  --c-amber-dark: #a8601a;
-  --c-gold: #ffd23f;
-  --c-red: #ff4d5e;
-  --c-red-dark: #a0202e;
-  --c-violet: #a35bff;
-  --c-violet-dark: #5a2aa0;
+  --c-ink: #090d20;
+  --c-outline: #090d20;
+  --c-night: #090d20;
+  --c-wall-dark: #13152e;
+  --c-wall: #211c3e;
+  --c-wall-mid: #34264f;
+  --c-wall-light: #4c3668;
+  --c-white: #f6ebef;
+  --c-grey: #c5bddb;
+  --c-dark-grey: #9383a8;
+  --c-pink: #fa4eaa;
+  --c-pink-dark: #b33272;
+  --c-pink-light: #ff9bce;
+  --c-cyan: #70f1e3;
+  --c-cyan-dark: #216576;
+  --c-lime: #b6ef59;
+  --c-lime-dark: #62813b;
+  --c-amber: #ffd16d;
+  --c-amber-dark: #a96922;
+  --c-gold: #ffd16d;
+  --c-red: #e5484d;
+  --c-red-dark: #a8303a;
+  --c-violet: #8d66e8;
+  --c-violet-dark: #5140a0;
+  --c-bubble: #e6dcbc;
+  --c-bubble-text: #211c3e;
 
   --c-text: var(--c-white);
   --c-muted: var(--c-grey);
   --c-slot: var(--c-wall-dark);
   --c-slot-edge: var(--c-wall-light);
-  --c-select: var(--c-gold);
+  --c-select: var(--c-amber);
 
   /* Older names, kept so screens written before the restyle still pick up the palette. */
   --text: var(--c-text);
@@ -78,23 +85,31 @@
   --card: var(--c-slot);
   --card-edge: var(--c-slot-edge);
 
-  --font-pixel: 'Fusion Pixel 8', ui-monospace, monospace;
+  --font-pixel: 'Nightclubbing 5x7';
   --px: 2px;
   --tap: 44px;
+  --shadow: var(--px) var(--px) 0 var(--c-outline);
+  --bold: var(--px) 0 0 currentColor, var(--px) var(--px) 0 var(--c-outline), calc(var(--px) * 2) var(--px) 0 var(--c-outline);
+  --bold-pink: var(--px) 0 0 currentColor, var(--px) var(--px) 0 #431c45, calc(var(--px) * 2) var(--px) 0 #431c45;
 
-  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23120a1c' d='M1 0h6v1H1zM0 1h1v6H0zM7 1h1v6H7zM1 7h6v1H1z'/%3E%3Cpath fill='%23f4f1ff' d='M1 1h6v1H1zM1 2h1v4H1zM6 2h1v4H6zM1 6h6v1H1z'/%3E%3Cpath fill='%235a2aa0' d='M2 2h4v1H2zM2 3h1v2H2zM5 3h1v2H5zM2 5h4v1H2z'/%3E%3Cpath fill='%2321123a' d='M3 3h2v2H3z'/%3E%3C/svg%3E");
-  --frame-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23120a1c' d='M1 0h6v1H1zM0 1h1v6H0zM7 1h1v6H7zM1 7h6v1H1z'/%3E%3Cpath fill='%23ff4d5e' d='M1 1h6v1H1zM1 2h1v4H1zM6 2h1v4H6zM1 6h6v1H1z'/%3E%3Cpath fill='%23a0202e' d='M2 2h4v1H2zM2 3h1v2H2zM5 3h1v2H5zM2 5h4v1H2z'/%3E%3Cpath fill='%232e141e' d='M3 3h2v2H3z'/%3E%3C/svg%3E");
-  --frame-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23120a1c' d='M1 0h6v1H1zM0 1h1v6H0zM7 1h1v6H7zM1 7h6v1H1z'/%3E%3Cpath fill='%23ffd23f' d='M1 1h6v1H1zM1 2h1v4H1zM6 2h1v4H6zM1 6h6v1H1z'/%3E%3Cpath fill='%23a8601a' d='M2 2h4v1H2zM2 3h1v2H2zM5 3h1v2H5zM2 5h4v1H2z'/%3E%3Cpath fill='%23150b26' d='M3 3h2v2H3z'/%3E%3C/svg%3E");
-  /* Two-pixel notched corners for buttons and slots. */
+  /* Older frame names, now the GBA frames. */
+  --frame: var(--gba-frame);
+  --frame-alert: var(--gba-frame-alert);
+  --frame-gold: var(--gba-frame-gold);
+  /* One-pixel notched corners for buttons and slots. */
   --notch: polygon(
     var(--px) 0,
     calc(100% - var(--px)) 0,
+    calc(100% - var(--px)) var(--px),
     100% var(--px),
     100% calc(100% - var(--px)),
+    calc(100% - var(--px)) calc(100% - var(--px)),
     calc(100% - var(--px)) 100%,
     var(--px) 100%,
+    var(--px) calc(100% - var(--px)),
     0 calc(100% - var(--px)),
-    0 var(--px)
+    0 var(--px),
+    var(--px) var(--px)
   );
   color-scheme: dark;
 }
@@ -107,48 +122,69 @@ html,
 body {
   margin: 0;
   padding: 0;
+  height: 100%;
 }
 
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  background: var(--c-night);
 }
 
 body {
-  min-height: 100dvh;
+  overflow: hidden;
   background: var(--c-night);
   color: var(--c-text);
   font-family: var(--font-pixel);
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
   font-variant-ligatures: none;
+  font-kerning: none;
   font-synthesis: none;
-  /* macOS font smoothing thickens glyphs by a fraction of a pixel, which blurs their edges. */
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  text-shadow: var(--shadow);
+  -webkit-font-smoothing: none;
   -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
+  overscroll-behavior: none;
+}
+
+::placeholder {
+  color: var(--c-muted);
+  opacity: 1;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font-family: inherit;
+  font-size: 20px;
+  line-height: 20px;
+  font-weight: 400;
+  text-shadow: inherit;
 }
 
+b,
+strong,
+h1,
+h2,
+h3,
+h4,
+th {
+  font-weight: 400;
+}
+
+/* The stage: 390 x 844 design pixels, placed and scaled by src/ui/stage.ts. */
 #app {
-  max-width: 480px;
-  margin: 0 auto;
-  min-height: 100dvh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 844px;
+  transform-origin: 0 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--c-ink);
-}
-
-/* Night and start screens fill the screen exactly: the scene takes what the panel leaves. */
-#app.screen-moment,
-#app.screen-result,
-#app.screen-start {
-  height: 100dvh;
 }
 
 /* ---------- Shared pieces ---------- */
@@ -160,28 +196,82 @@ input {
   image-rendering: pixelated;
 }
 
-.window {
-  border: 6px solid transparent;
-  border-image: var(--frame) 3 fill / 6px / 0 stretch;
-  background: none;
+.bold {
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
 }
 
-/* Speech bubble: a small window with a stepped tail. left and top mark the tip of the tail. */
+.window {
+  border: 6px solid transparent;
+  border-image: var(--gba-frame) 3 / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+}
+
+.window.list {
+  background-image: var(--gba-pattern-list);
+}
+
+.window.alert {
+  border-image-source: var(--gba-frame-alert);
+}
+
+.window.gold {
+  border-image-source: var(--gba-frame-gold);
+}
+
+/* A label on a window's top edge: 12 art pixels tall, bold, pink for choices. */
+.tab,
+.window-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--px);
+  align-self: flex-start;
+  width: max-content;
+  max-width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0 6px 2px;
+  border-style: solid;
+  border-width: 4px 4px 2px;
+  border-color: transparent;
+  border-image: var(--gba-tab) 2 2 1 2 fill / 4px 4px 2px 4px / 0 stretch;
+  image-rendering: pixelated;
+  font-size: 20px;
+  line-height: 16px;
+  letter-spacing: var(--px);
+  color: var(--c-white);
+  text-shadow: var(--bold-pink);
+  white-space: nowrap;
+}
+
+.tab.story {
+  border-image-source: var(--gba-tab-story);
+}
+
+.window-title .px-icon {
+  display: none;
+}
+
+/* Speech bubble: cream, with a light edge and dark text, and a stepped tail under the middle.
+   left and top mark the tip of the tail. */
 .speech {
   position: absolute;
   z-index: 2;
   left: 50%;
   margin: 0;
-  max-width: min(240px, calc(100% - 16px));
+  max-width: 240px;
   width: max-content;
-  padding: 1px 6px 2px;
-  border: 6px solid transparent;
-  border-image: var(--frame) 3 fill / 6px / 0 stretch;
-  font-family: var(--font-pixel);
-  font-size: 16px;
+  padding: 2px 8px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-bubble);
+  box-shadow: inset 0 var(--px) 0 var(--c-white), inset var(--px) 0 0 var(--c-white);
+  font-size: 20px;
   line-height: 20px;
-  color: var(--c-text);
-  text-align: center;
+  color: var(--c-bubble-text);
+  text-shadow: none;
+  text-align: left;
   pointer-events: none;
   transform: translate(-50%, calc(-100% - 12px));
   animation: speech-pop 160ms steps(3, end);
@@ -191,40 +281,36 @@ input {
   display: none;
 }
 
-/* The tail: white steps outlined in the frame colour, under the middle of the bubble. */
+/* The tail: cream steps outlined in the night colour. */
 .speech::after {
   content: '';
   position: absolute;
-  left: calc(var(--tail, 50%) - 5px);
-  bottom: -14px;
-  width: 10px;
+  left: round(down, calc(var(--tail, 50%) - 6px), 2px);
+  bottom: -12px;
+  width: 12px;
   height: 10px;
   background: var(--c-outline);
-  clip-path: polygon(0 0, 100% 0, 100% 20%, 80% 20%, 80% 40%, 60% 40%, 60% 60%, 40% 60%, 40% 100%, 20% 100%, 20% 20%, 0 20%);
+  clip-path: polygon(0 0, 12px 0, 12px 4px, 8px 4px, 8px 10px, 4px 10px, 4px 4px, 0 4px);
 }
 
 .speech::before {
   content: '';
   position: absolute;
-  left: calc(var(--tail, 50%) - 3px);
-  bottom: -10px;
-  width: 6px;
-  height: 6px;
+  left: round(down, calc(var(--tail, 50%) - 2px), 2px);
+  bottom: -8px;
+  width: 4px;
+  height: 8px;
   z-index: 1;
-  background: var(--c-white);
-  clip-path: polygon(0 0, 100% 0, 100% 34%, 67% 34%, 67% 67%, 34% 67%, 34% 100%, 0 100%);
+  background: var(--c-bubble);
 }
 
 .speech.small {
-  font-size: 16px;
-  padding: 0 4px 1px;
-  border-width: 4px;
-  border-image-width: 4px;
+  padding: 0 4px;
 }
 
 @keyframes speech-pop {
   from {
-    transform: translate(-50%, calc(-100% - 8px)) scale(0.6);
+    transform: translate(-50%, calc(-100% - 8px)) scale(0.5);
   }
 }
 
@@ -234,32 +320,13 @@ input {
   }
 }
 
-.window.alert {
-  border-image-source: var(--frame-alert);
-}
-
-.window.gold {
-  border-image-source: var(--frame-gold);
-}
-
-.window-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 26px;
-  color: var(--c-gold);
-}
-
 .slot {
   background: var(--c-slot);
-  border: var(--px) solid var(--c-slot-edge);
-  clip-path: var(--notch);
+  border: var(--px) solid var(--c-outline);
+  box-shadow: inset 0 var(--px) 0 var(--c-wall-mid);
 }
 
-/* Buttons: solid pixel blocks with a hard bevel. Pressing pushes them in. */
+/* Buttons: an outline, a lit top edge, bold text. Pressing pushes them in. */
 .btn {
   appearance: none;
   position: relative;
@@ -268,27 +335,26 @@ input {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 50px;
-  padding: 0 14px;
-  border: var(--px) solid var(--c-outline);
+  min-height: 48px;
+  padding: 0 12px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 4px 4px 2px;
   border-radius: 0;
-  clip-path: var(--notch);
-  background: var(--c-wall-mid);
-  box-shadow:
-    inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-wall-dark),
-    inset var(--px) var(--px) 0 var(--c-wall-light);
+  border-image: var(--gba-button-plain) 2 2 1 2 fill / 4px 4px 2px 4px / 0 stretch;
+  background: none;
+  image-rendering: pixelated;
   font: inherit;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
+  letter-spacing: var(--px);
   color: var(--c-text);
-  text-shadow: var(--px) var(--px) 0 var(--c-outline);
+  text-shadow: var(--bold);
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .btn:active:not(:disabled) {
-  box-shadow: inset var(--px) var(--px) 0 var(--c-wall-dark);
   padding-top: var(--px);
 }
 
@@ -299,86 +365,69 @@ input {
 
 .btn.primary {
   margin-top: auto;
-  background: var(--c-pink);
-  box-shadow:
-    inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-pink-dark),
-    inset var(--px) var(--px) 0 var(--c-pink-light);
-}
-
-.btn.primary:active {
-  box-shadow: inset var(--px) var(--px) 0 var(--c-pink-dark);
+  border-image-source: var(--gba-button);
+  text-shadow: var(--bold-pink);
 }
 
 .btn.secondary {
   min-height: var(--tap);
-  font-size: 16px;
 }
 
 .btn.ghost {
-  background: var(--c-ink);
+  border-image-source: var(--gba-row);
   color: var(--c-muted);
-  box-shadow: inset 0 0 0 var(--px) var(--c-wall-mid);
-  text-shadow: none;
+  letter-spacing: 0;
+  text-shadow: var(--shadow);
 }
 
 .btn.small {
   min-height: var(--tap);
-  font-size: 16px;
-  font-weight: 400;
+  letter-spacing: 0;
+  text-shadow: var(--shadow);
 }
 
 .btn:disabled {
   cursor: not-allowed;
+  border-image-source: var(--gba-row);
   color: var(--c-dark-grey);
-  background: var(--c-wall-dark);
-  box-shadow: none;
-  text-shadow: none;
+  letter-spacing: 0;
+  text-shadow: var(--shadow);
 }
 
-/* Choice menus: a pointer marks the selected item, as in an RPG battle menu. */
+/* Choice rows, as in a GBA menu: a framed row with an icon tile, and a white pointing cursor
+   outside the row on the left of the selected one. Rows sit on a 34 art pixel step. */
 .menu {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 14px;
+  padding-left: 28px;
 }
 
 .btn.menu-item {
   justify-content: space-between;
-  min-height: var(--tap);
-  padding: 4px 10px 4px 34px;
+  gap: 8px;
+  min-height: 54px;
+  padding: 4px 8px 4px 10px;
+  border-width: 4px 2px 2px;
+  border-image: var(--gba-row) 2 1 1 1 fill / 4px 2px 2px 2px / 0 stretch;
   text-align: left;
-  background: var(--c-slot);
-  box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 20px;
-  text-shadow: none;
+  letter-spacing: 0;
+  color: var(--c-text);
+  text-shadow: var(--shadow);
 }
 
-/* Four or more choices (moments with a stat check): tighter items so the scene keeps its share. */
 .menu:has(> .menu-item:nth-child(4)) {
-  gap: 3px;
-}
-
-.menu:has(> .menu-item:nth-child(4)) > .btn.menu-item {
-  padding-left: 28px;
-  font-size: 16px;
-  line-height: 18px;
-}
-
-.menu:has(> .menu-item:nth-child(4)) .hint {
-  font-size: 16px;
+  gap: 10px;
 }
 
 .btn.menu-item::before {
   content: '';
   position: absolute;
-  left: 8px;
-  top: 50%;
-  width: 20px;
-  height: 20px;
-  margin-top: -10px;
-  background: var(--pointer) center / 20px 20px no-repeat;
+  left: -26px;
+  top: 14px;
+  width: 18px;
+  height: 12px;
+  background: var(--gba-cursor) 0 0 / 18px 12px no-repeat;
   image-rendering: pixelated;
   visibility: hidden;
 }
@@ -395,60 +444,162 @@ input {
 .menu-item:focus-visible,
 .menu-item:active {
   color: var(--c-select);
-  box-shadow: inset 0 0 0 var(--px) var(--c-select);
+  border-image: var(--gba-row-selected) 3 2 2 2 fill / 6px 4px 4px 4px / 2px stretch;
 }
 
 .menu-item:focus-visible {
   outline: none;
 }
 
+.menu-item:disabled {
+  color: var(--c-dark-grey);
+}
+
+/* The icon tile at the left of a choice row. */
+.menu-item .tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 28px;
+  margin: -2px 2px -2px -2px;
+  background: var(--gba-tile) 0 0 / 100% 100%;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-mid);
+}
+
+.menu-item:disabled .tile {
+  background: var(--c-wall);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px 2px 2px;
-  background: var(--c-ink);
-  box-shadow: inset 0 0 0 var(--px) var(--c-wall-mid);
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
+  padding: 0 6px 0 2px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-dark);
+  color: var(--c-text);
 }
 
-.chip.up,
-.up {
-  color: var(--c-lime);
+/* Each stat in its own colour from the art bible, wherever it is named: stat bars, chips,
+   odds pills and "Needs" lines. */
+[data-stat='charm'] {
+  --stat: var(--c-pink);
+  --stat-dark: var(--c-pink-dark);
 }
 
-.chip.down,
+[data-stat='ear'] {
+  --stat: var(--c-cyan);
+  --stat-dark: var(--c-cyan-dark);
+}
+
+[data-stat='nerve'] {
+  --stat: var(--c-gold);
+  --stat-dark: var(--c-amber-dark);
+}
+
+[data-stat='hustle'] {
+  --stat: var(--c-lime);
+  --stat-dark: var(--c-lime-dark);
+}
+
+[data-stat='style'] {
+  --stat: var(--c-violet);
+  --stat-dark: var(--c-violet-dark);
+}
+
+.chip[data-stat],
+.stat-text {
+  color: var(--stat);
+}
+
+.chip .px-icon {
+  margin: 2px 0;
+}
+
+.up,
 .down {
-  color: var(--c-red);
+  color: var(--c-text);
 }
 
-.hint {
+/* Odds and checks: a pill on the right of a choice row. Its colour comes from the stat. A paragraph
+   with .hint is a plain note in the muted colour. */
+p.hint {
+  margin: 0;
+  color: var(--c-muted);
+}
+
+span.hint {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 16px;
-  color: var(--c-amber);
+  padding: 0 6px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-mid);
+  color: var(--c-text);
+}
+
+.hint .px-icon {
+  display: none;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px 2px 2px;
-  font-size: 16px;
-  background: var(--c-ink);
+  padding: 0 6px 0 2px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-dark);
 }
 
 .badge.win {
   color: var(--c-lime);
-  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
 }
 
 .badge.lose {
-  color: var(--c-red);
-  box-shadow: inset 0 0 0 var(--px) var(--c-red-dark);
+  color: var(--c-dark-grey);
+}
+
+/* Stat colours: each stat's own colour, used for that stat and its odds only. */
+.stat-charm {
+  color: #fa4eaa;
+}
+
+.stat-ear,
+.stat-time {
+  color: #70f1e3;
+}
+
+.stat-nerve,
+.stat-cred {
+  color: #ffd16d;
+}
+
+.stat-hustle,
+.stat-money {
+  color: #b6ef59;
+}
+
+.stat-style {
+  color: #8d66e8;
+}
+
+.stat-risk {
+  color: #e5484d;
+}
+
+.hint.stat-charm {
+  background: #752750;
+  color: #ffd6ea;
+}
+
+/* Overlays dim what is under them with a dither, never transparency. */
+.dither {
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
+  image-rendering: pixelated;
 }
 
 /* ---------- Club scene ---------- */
@@ -456,8 +607,8 @@ input {
 /* Edge to edge, anchored to the bottom so short screens lose only the ceiling. */
 .scene-slot {
   position: relative;
-  flex: 0 1 var(--scene-h, 60dvh);
-  height: var(--scene-h, 60dvh);
+  flex: 0 1 var(--scene-h, 506px);
+  height: var(--scene-h, 506px);
   min-height: 200px;
   overflow: hidden;
   display: flex;
@@ -484,9 +635,11 @@ input {
   flex-direction: column;
   gap: 6px;
   margin-top: -6px;
-  padding: 6px 10px calc(env(safe-area-inset-bottom) + 8px);
+  padding: 6px 10px 8px;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   position: relative;
   z-index: 3;
 }
@@ -497,29 +650,26 @@ input {
 
 .story p {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
 /* ---------- Club name field, under Menu then Rename club ---------- */
 
 .club-name {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
   color: var(--c-pink);
-  text-shadow:
-    var(--px) var(--px) 0 var(--c-outline),
-    0 var(--px) 0 var(--c-pink-dark);
   margin: 2px 0;
-  line-height: 28px;
+  line-height: 20px;
 }
 
 .club-name {
   width: 100%;
   min-height: var(--tap);
-  background: transparent;
   border: none;
-  border-bottom: var(--px) dashed var(--c-wall-light);
+  background: repeating-linear-gradient(90deg, var(--c-wall-light) 0 4px, transparent 4px 8px) bottom left / 100% var(--px) no-repeat;
   border-radius: 0;
   text-align: center;
   padding: 2px 0;
@@ -534,7 +684,7 @@ input {
 
 .ledger {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 4px) / 2), 2px));
   gap: 4px;
 }
 
@@ -548,7 +698,7 @@ input {
   background: var(--c-slot);
   box-shadow: inset 0 0 0 var(--px) var(--c-slot-edge);
   clip-path: var(--notch);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .ledger > div > .px-icon {
@@ -557,7 +707,7 @@ input {
 
 .ledger span {
   color: var(--c-muted);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .ledger b {
@@ -576,16 +726,17 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  padding: calc(env(safe-area-inset-top) + 4px) 6px 6px;
+  padding: 4px 6px 6px;
   background: var(--c-ink);
   border-bottom: var(--px) solid var(--c-wall-light);
-  font-size: 16px;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .clock-time {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
   color: var(--c-cyan);
   white-space: nowrap;
 }
@@ -615,7 +766,7 @@ input {
 
 .stat small {
   color: var(--c-muted);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .risk {
@@ -655,7 +806,7 @@ input {
 .picked {
   margin-bottom: 6px;
   flex-wrap: wrap;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .chips {
@@ -672,7 +823,7 @@ input {
   gap: 2px;
   margin-left: auto;
   color: var(--c-muted);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .takings b {
@@ -685,7 +836,7 @@ input {
   gap: 8px;
   padding: 2px 6px;
   color: var(--c-pink-light);
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -695,9 +846,7 @@ input {
 .panel.upgrades h3 {
   margin: 6px 0 0;
   color: var(--c-cyan);
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .highlights {
@@ -721,14 +870,14 @@ input {
 
 .highlights p {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .totals {
   text-align: center;
   color: var(--c-muted);
   margin: 2px 0;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .totals b {
@@ -745,7 +894,7 @@ input {
 .row .btn {
   gap: 6px;
   padding: 0 8px;
-  font-size: 16px;
+  font-size: 20px;
   white-space: nowrap;
 }
 
@@ -753,10 +902,10 @@ input {
   display: inline-block;
   min-width: 20px;
   padding: 0 4px;
-  background: var(--c-lime);
+  background: var(--c-select);
   color: var(--c-outline);
-  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
-  font-size: 16px;
+  box-shadow: inset 0 0 0 var(--px) var(--c-amber-dark);
+  font-size: 20px;
   line-height: 20px;
   text-align: center;
   text-shadow: none;
@@ -766,24 +915,24 @@ input {
 
 #app.screen-upgrades,
 #app.screen-prenight {
-  height: 100dvh;
+  height: 844px;
 }
 
 .screen-upgrades .scene-slot {
   flex: none;
-  height: 36dvh;
+  height: 304px;
   align-items: center;
 }
 
 .screen-prenight .scene-slot {
   flex: none;
-  height: 30dvh;
+  height: 252px;
   align-items: center;
 }
 
 .shop-cash {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 6px);
+  top: 6px;
   right: 8px;
   z-index: 2;
   display: flex;
@@ -792,7 +941,9 @@ input {
   padding: 2px 8px 2px 2px;
   border: 6px solid transparent;
   border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
-  font-size: 16px;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
+  font-size: 20px;
   line-height: 20px;
   color: var(--c-lime);
 }
@@ -814,8 +965,8 @@ input {
 
 .shop-head h2 {
   margin: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
   color: var(--c-gold);
 }
 
@@ -845,7 +996,11 @@ input {
 }
 
 .upgrade.is-locked {
-  opacity: 0.6;
+  color: var(--c-dark-grey);
+}
+
+.upgrade.is-locked .px-icon {
+  mask: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .up-head {
@@ -862,12 +1017,12 @@ input {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 16px;
+  gap: 4px;
+  font-size: 20px;
 }
 
 .up-kind {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -885,8 +1040,8 @@ input {
 }
 
 .pips i.on {
-  background: var(--c-lime);
-  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
+  background: var(--c-grey);
+  box-shadow: inset 0 0 0 var(--px) var(--c-wall-light);
 }
 
 .btn.buy {
@@ -894,7 +1049,7 @@ input {
   min-width: 88px;
   min-height: var(--tap);
   padding: 0 10px;
-  font-size: 16px;
+  font-size: 20px;
   background: var(--c-pink);
   box-shadow:
     inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-pink-dark),
@@ -911,8 +1066,8 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 16px;
-  color: var(--c-lime);
+  font-size: 20px;
+  color: var(--c-muted);
   text-align: right;
 }
 
@@ -924,7 +1079,7 @@ input {
 .up-blurb,
 .up-next {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -941,14 +1096,12 @@ input {
 }
 
 .up-next .chip {
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .panel.prenight h3 {
   margin: 6px 0 0;
-  font-size: 16px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  font-size: 20px;
   color: var(--c-cyan);
 }
 
@@ -956,13 +1109,13 @@ input {
    the ceiling of the scene, under the HUD, so the moment panel keeps its size. */
 .tonight {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
 .scene-slot .tonight {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 36px);
+  top: 36px;
   left: 0;
   right: 0;
   z-index: 2;
@@ -979,7 +1132,9 @@ input {
   padding: 4px 8px;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
-  font-size: 16px;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -993,7 +1148,7 @@ input {
 
 .scene-slot .booking-note {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 62px);
+  top: 62px;
   left: 8px;
   right: 8px;
   z-index: 2;
@@ -1006,9 +1161,9 @@ input {
   z-index: 2;
   width: var(--tap);
   min-height: var(--tap);
-  padding: 0;
+  padding: 0 0 2px;
   justify-content: center;
-  line-height: 16px;
+  line-height: 20px;
 }
 
 .btn.sound-toggle .px-icon {
@@ -1025,13 +1180,15 @@ input {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 4, 13, 0.82);
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .howto-card {
   position: relative;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   width: 100%;
   max-width: 400px;
   display: flex;
@@ -1044,14 +1201,14 @@ input {
 
 .howto-card h2 {
   margin: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
   color: var(--c-gold);
 }
 
 .howto-card p {
   margin: 0;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .howto-card p .px-icon {
@@ -1067,7 +1224,7 @@ input {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 4, 13, 0.86);
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .pass {
@@ -1080,13 +1237,13 @@ input {
 .pass-stub {
   border: 6px solid transparent;
   border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   text-align: center;
 }
 
 .pass-ticket {
   padding: 10px 12px 12px;
-  background: linear-gradient(var(--c-wall-mid), var(--c-wall-dark));
-  background-clip: padding-box;
 }
 
 .pass-stub {
@@ -1114,28 +1271,25 @@ input {
 }
 
 .pass-kicker {
-  font-size: 16px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--c-pink-light);
+  font-size: 20px;
+  color: var(--c-gold);
 }
 
 .pass-title {
   margin: 2px 0;
-  font-size: 32px;
-  line-height: 32px;
-  text-transform: uppercase;
+  font-size: 20px;
+  line-height: 20px;
   color: var(--c-gold);
-  text-shadow: 2px 2px 0 var(--c-pink-dark);
+  text-shadow: 2px 2px 0 var(--c-amber-dark);
 }
 
 .pass-club {
-  font-size: 16px;
-  color: var(--c-white);
+  font-size: 20px;
+  color: var(--c-bubble);
 }
 
 .pass-rank {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-amber);
 }
 
@@ -1148,8 +1302,8 @@ input {
 }
 
 .pass-owner {
-  width: 60px;
-  height: 108px;
+  width: 128px;
+  height: 128px;
   image-rendering: pixelated;
 }
 
@@ -1161,14 +1315,14 @@ input {
 }
 
 .pass-host {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-grey);
 }
 
 .pass-status {
   min-height: 1.2em;
-  font-size: 16px;
-  color: var(--c-lime);
+  font-size: 20px;
+  color: var(--c-text);
   overflow-wrap: anywhere;
 }
 
@@ -1194,7 +1348,7 @@ input {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 4, 13, 0.86);
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .board {
@@ -1240,8 +1394,8 @@ input {
 }
 
 .board-rank {
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
   text-align: center;
   color: var(--c-pink-light);
 }
@@ -1259,7 +1413,7 @@ input {
 }
 
 .board-name small {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-grey);
 }
 
@@ -1268,7 +1422,7 @@ input {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .board-heat .chip {
@@ -1278,8 +1432,8 @@ input {
 .board-bar {
   width: 100%;
   height: 6px;
-  background: linear-gradient(90deg, var(--c-amber) 0 var(--heat), var(--c-wall-dark) var(--heat) 100%);
-  box-shadow: inset 0 0 0 1px var(--c-outline);
+  background: linear-gradient(90deg, var(--c-amber) 0 round(down, var(--heat), 2px), var(--c-wall-dark) round(down, var(--heat), 2px) 100%);
+  box-shadow: inset 0 0 0 2px var(--c-outline);
 }
 
 .howto-skip {
@@ -1293,7 +1447,7 @@ input {
   background: transparent;
   color: var(--c-muted);
   font: inherit;
-  font-size: 16px;
+  font-size: 20px;
   cursor: pointer;
 }
 
@@ -1319,11 +1473,10 @@ input {
 /* Tester tools: only shown with ?tester=1. Dashed and amber so they never look like part of the game. */
 .btn.tester-btn {
   min-height: var(--tap);
-  font-size: 16px;
-  font-weight: 400;
+  font-size: 20px;
   background: transparent;
   color: var(--c-amber);
-  border: var(--px) dashed var(--c-amber);
+  border: var(--px) solid var(--c-amber);
   box-shadow: none;
   text-shadow: none;
   clip-path: none;
@@ -1336,7 +1489,7 @@ input {
 }
 
 .tester-note {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -1344,7 +1497,7 @@ input {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -1356,7 +1509,7 @@ input {
   background: var(--c-ink);
   color: var(--c-text);
   font: inherit;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .tester-quick {
@@ -1386,18 +1539,27 @@ input {
 }
 
 /* The shared street (src/online/street.ts): the board's rows with a tag and a Visit button. */
+/* Friend or Near sits as a small tab above the name, so the name gets the full width. */
 .street-row {
-  grid-template-columns: 52px 1fr auto;
+  grid-template-columns: 1fr auto;
+}
+
+.street-row .board-name b {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .street-tag {
-  font-size: 16px;
-  text-align: center;
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 4px;
+  font-size: 20px;
+  background: var(--c-wall-mid);
   color: var(--c-grey);
 }
 
 .street-tag.friend {
-  color: var(--c-lime);
+  color: var(--c-text);
 }
 
 .street-add {
@@ -1413,8 +1575,7 @@ input {
 
 .street-code {
   color: var(--c-gold);
-  letter-spacing: 2px;
-}
+  }
 
 .visit-panel {
   display: flex;

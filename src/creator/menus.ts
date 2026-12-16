@@ -3,7 +3,7 @@
 
 import { CLASSES, CREW, STATS, STAT_RANGE, classById } from '../data/classes';
 import type { ClassId } from '../data/classes';
-import { classLook, classSpec, toLook } from '../looks';
+import { classSpec } from '../looks';
 import type { LookSpec } from '../looks';
 import { crewSlots, levelFor, newRpg } from '../rpg';
 import { ownerLabel } from '../rpgScreens';
@@ -16,8 +16,7 @@ import { renderDecorPicker } from './decorPicker';
 import { playWhoosh } from '../soundtrack';
 import { mountCarousel } from './carousel';
 import { mountEditor } from './editor';
-import { mountLogo } from './logo';
-import { lookImage } from './sprite';
+import { castImage } from '../scene/cast/draw';
 import './menus.css';
 
 export type Purpose =
@@ -100,11 +99,10 @@ export const newFlow = (purpose: Purpose, progress: Progress, slot = 1): Flow =>
 };
 
 // The owner being made, for the club scene behind the decor step.
-export const flowFigure = (flow: Flow): SceneFigure => ({ look: toLook(flow.spec), classId: classAt(flow.classIndex) });
+export const flowFigure = (flow: Flow): SceneFigure => ({ look: flow.spec, classId: classAt(flow.classIndex) });
 
 // The look a save shows: the player's own, or the class look for saves from before looks.
-export const ownerLook = (progress: Progress) =>
-  progress.rpg ? (progress.ownerLook ? toLook(progress.ownerLook) : classLook(progress.rpg.ownerClass)) : null;
+export const ownerLook = (progress: Progress): LookSpec | null => (progress.rpg ? (progress.ownerLook ?? classSpec(progress.rpg.ownerClass)) : null);
 
 // The owner and crew for the club scene: each look with its class, so they do their class move.
 export const ownerFigure = (progress: Progress): SceneFigure | null => {
@@ -115,7 +113,7 @@ export const ownerFigure = (progress: Progress): SceneFigure | null => {
 export const crewFigures = (progress: Progress): SceneFigure[] =>
   (progress.rpg?.crew ?? []).map((classId, i) => {
     const spec = progress.crewLooks[i];
-    return { look: spec ? toLook(spec) : classLook(classId), classId };
+    return { look: spec ?? classSpec(classId), classId };
   });
 
 // ---------- Title ----------
@@ -123,7 +121,7 @@ export const crewFigures = (progress: Progress): SceneFigure[] =>
 const renderTitle = (): string => `
   <main class="menu-screen title-screen">
     <h1 class="sr-only">Nightclubbing</h1>
-    <canvas class="title-logo" aria-hidden="true"></canvas>
+    <img class="title-logo" src="/art/title-lettering.png" alt="" width="372" height="192" />
     <p class="title-tag">Run a club, one night at a time.</p>
     <div class="menu title-menu">
       <button class="btn menu-item" data-action="menu-new">New game</button>
@@ -141,7 +139,6 @@ const renderCredits = (): string => `
     <div class="window menu-card">
       <h2 class="window-title" id="credits-title">Credits</h2>
       <p>Nightclubbing: game, pixel art and music by Daragh Kan.</p>
-      <p>Pixel font: Fusion Pixel 8px, by TakWolf, under the SIL Open Font License 1.1.</p>
       <p>Real club locations for check-ins: &copy; OpenStreetMap contributors, under the Open Database Licence.</p>
       <p>The code is open source under the AGPL-3.0. The name, logo and art are not; see TRADEMARKS.md on <a href="https://github.com/daraghkan/nightclubbing" target="_blank" rel="noopener">GitHub</a>.</p>
       <p>What the game keeps about you: <a href="/privacy.html">Privacy</a>.</p>
@@ -171,7 +168,7 @@ const slotRow = (slot: Slot | null, n: number, mode: 'load' | 'new'): string => 
   const who = p.rpg ? `${ownerLabel(p.rpg)}${p.ownerName ? ` · ${escapeHtml(p.ownerName)}` : ''}` : 'No owner yet';
   return `
     <li class="slot save-slot">
-      ${look ? `<img class="save-face" src="${lookImage(look, 2)}" alt="" width="40" height="72" />` : '<span class="save-face"></span>'}
+      ${look ? `<img class="save-face" src="${castImage(look)}" alt="" width="64" height="64" />` : '<span class="save-face"></span>'}
       <div class="save-info">
         <b>${escapeHtml(p.clubName)}</b>
         <span>${who}</span>
@@ -221,7 +218,7 @@ const statBars = (id: ClassId): string => {
   return `<ul class="stat-bars">${STATS.map((s) => {
     const value = cls.stats[s.id];
     const pips = Array.from({ length: STAT_RANGE.max }, (_, i) => `<i class="${i < value ? 'on' : ''}"></i>`).join('');
-    return `<li><span>${s.name}</span><span class="bar" role="meter" aria-label="${s.name}" aria-valuemin="${STAT_RANGE.min}" aria-valuemax="${STAT_RANGE.max}" aria-valuenow="${value}">${pips}</span><b>${value}</b></li>`;
+    return `<li data-stat="${s.id}"><span>${s.name}</span><span class="bar" role="meter" aria-label="${s.name}" aria-valuemin="${STAT_RANGE.min}" aria-valuemax="${STAT_RANGE.max}" aria-valuenow="${value}">${pips}</span><b>${value}</b></li>`;
   }).join('')}</ul>`;
 };
 
@@ -283,13 +280,13 @@ const renderLookStep = (flow: Flow, progress: Progress): string => {
 };
 
 const renderNameStep = (flow: Flow): string => {
-  const look = toLook(flow.spec);
+  const look = flow.spec;
   const cls = classById(classAt(flow.classIndex));
   return `
     <main class="menu-screen create-screen name-screen">
       ${stepHead(flow, 'Names')}
       <div class="window name-card">
-        <img class="name-face" src="${lookImage(look, 4)}" alt="Your character" width="80" height="144" />
+        <img class="name-face" src="${castImage(look)}" alt="Your character" width="128" height="128" />
         <div class="name-fields">
           <label><span>Your name</span><input id="cc-owner" maxlength="20" autocomplete="off" value="${escapeHtml(flow.ownerName)}" placeholder="${escapeHtml(cls?.name ?? 'Owner')}" /></label>
           <label><span>Your club</span><input id="cc-club" maxlength="28" autocomplete="off" value="${escapeHtml(flow.clubName)}" /></label>
@@ -338,8 +335,6 @@ export const renderMenu = (screen: MenuScreen, progress: Progress, music: string
 // Starts the moving parts of a menu screen after its markup is on the page. Returns a cleanup.
 export const mountMenu = (screen: MenuScreen, root: HTMLElement): (() => void) => {
   const stops: (() => void)[] = [];
-  const logo = root.querySelector<HTMLCanvasElement>('.title-logo');
-  if (logo) stops.push(mountLogo(logo));
   if (screen.kind === 'create') {
     const flow = screen.flow;
     const stage = root.querySelector<HTMLElement>('.carousel');

@@ -1,6 +1,6 @@
 /* Check-in overlay. Built on the how-to window; only the few extra pieces it needs live here. */
 .checkin-card {
-  max-height: calc(100dvh - 32px);
+  max-height: calc(844px - 32px);
   overflow-y: auto;
   align-items: stretch;
   text-align: left;
@@ -12,22 +12,39 @@
 
 .checkin-points {
   margin: 0;
-  padding-left: 1.1em;
+  padding-left: 16px;
+  list-style: none;
   color: var(--c-muted);
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 20px;
+  line-height: 20px;
+}
+
+/* Square pixel bullets: the browser's round ones are drawn with blended edges. */
+.checkin-points li {
+  position: relative;
+}
+
+.checkin-points li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: -12px;
+  width: 4px;
+  height: 4px;
+  background: var(--c-wall-light);
 }
 
 .checkin-note {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-amber) !important;
 }
 
 .checkin-reward {
-  font-size: 24px;
-  line-height: 28px;
-  font-weight: 700;
-  color: var(--c-lime) !important;
+  font-size: 20px;
+  line-height: 20px;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
+  color: var(--c-gold) !important;
 }
 
 .checkin-picks {
@@ -38,7 +55,6 @@
 
 .checkin-picks small {
   color: var(--c-muted);
-  font-weight: 400;
 }
 
 .checkin-tester {
@@ -46,7 +62,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: var(--px) dashed var(--c-amber);
+  border: var(--px) solid var(--c-amber);
   color: var(--c-amber);
 }
 
@@ -61,7 +77,7 @@
 }
 
 .checkin-credit {
-  font-size: 16px !important;
+  font-size: 20px;
   color: var(--c-muted) !important;
   text-align: center;
 }
