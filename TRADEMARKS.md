@@ -12,6 +12,8 @@ The following are **not** covered by that licence. They are copyright Daragh Kan
   - `src/scene/clubScene.ts`: the drawing of the club, its people and its animation.
   - `src/scene/people.ts`: the people, built from layers (hair, face, clothes, shoes and accessories).
   - `src/ui/icons.ts`: the pixel icons for stats, add-ons and moments.
+  - `src/ui/smallIcons.ts`: the small icons on the night HUD and the choice rows.
+  - `src/scene/ownerFrames.ts`, `src/scene/owners.ts` and `src/scene/portraits.ts`: the owner sprites and the moment portraits.
   - `public/art/title-lettering.png`: the title lettering.
   - `src/ui/font5x7.ts` and `public/fonts/nightclubbing-5x7.ttf`: the game's own pixel font.
   - `src/ui/gba.ts`: the window frames, tabs and cursor.
