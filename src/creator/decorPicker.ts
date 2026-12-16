@@ -9,8 +9,8 @@ import { hasUnlock } from '../online/invites';
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
-// Each swatch is a corner of the bare room: wall, panelling and floor.
-const SWATCH = { x: 150, y: 4, w: 40, h: 40 } as const;
+// Each swatch is a corner of the bare room where the wall meets the floor, shown at one art pixel per pixel.
+const SWATCH = { x: 160, y: 26, w: 20, h: 20 } as const;
 const swatches = new Map<DecorId, string>();
 const swatchUrl = (id: DecorId): string => {
   const cached = swatches.get(id);

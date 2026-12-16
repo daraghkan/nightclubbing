@@ -219,7 +219,7 @@ const statBars = (id: ClassId): string => {
   return `<ul class="stat-bars">${STATS.map((s) => {
     const value = cls.stats[s.id];
     const pips = Array.from({ length: STAT_RANGE.max }, (_, i) => `<i class="${i < value ? 'on' : ''}"></i>`).join('');
-    return `<li><span>${s.name}</span><span class="bar" role="meter" aria-label="${s.name}" aria-valuemin="${STAT_RANGE.min}" aria-valuemax="${STAT_RANGE.max}" aria-valuenow="${value}">${pips}</span><b>${value}</b></li>`;
+    return `<li data-stat="${s.id}"><span>${s.name}</span><span class="bar" role="meter" aria-label="${s.name}" aria-valuemin="${STAT_RANGE.min}" aria-valuemax="${STAT_RANGE.max}" aria-valuenow="${value}">${pips}</span><b>${value}</b></li>`;
   }).join('')}</ul>`;
 };
 

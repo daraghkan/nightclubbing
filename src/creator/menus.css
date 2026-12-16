@@ -366,9 +366,35 @@
   background: var(--c-wall-dark);
 }
 
+/* Each stat in its own colour from the art bible. */
+.stat-bars li[data-stat='charm'] {
+  --stat: var(--c-pink);
+  --stat-dark: var(--c-pink-dark);
+}
+
+.stat-bars li[data-stat='ear'] {
+  --stat: var(--c-cyan);
+  --stat-dark: var(--c-cyan-dark);
+}
+
+.stat-bars li[data-stat='nerve'] {
+  --stat: var(--c-gold);
+  --stat-dark: var(--c-amber-dark);
+}
+
+.stat-bars li[data-stat='hustle'] {
+  --stat: var(--c-lime);
+  --stat-dark: var(--c-lime-dark);
+}
+
+.stat-bars li[data-stat='style'] {
+  --stat: var(--c-violet);
+  --stat-dark: var(--c-violet-dark);
+}
+
 .stat-bars .bar i.on {
-  background: var(--c-lime);
-  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--c-lime-dark);
+  background: var(--stat, var(--c-lime));
+  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--stat-dark, var(--c-lime-dark));
 }
 
 /* ---------- Look editor ---------- */
@@ -522,8 +548,8 @@
 }
 
 .ed-flag.on .ed-tick {
-  background: var(--c-lime);
-  box-shadow: inset 0 0 0 var(--px) var(--c-lime-dark);
+  background: var(--c-select);
+  box-shadow: inset 0 0 0 var(--px) var(--c-amber-dark);
 }
 
 /* ---------- Names ---------- */
@@ -642,8 +668,8 @@
 
 .decor-swatch {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   image-rendering: pixelated;
   border: var(--px) solid var(--c-outline);
 }

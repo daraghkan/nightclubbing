@@ -44,7 +44,7 @@
   line-height: 20px;
   letter-spacing: var(--px);
   text-shadow: var(--bold);
-  color: var(--c-lime) !important;
+  color: var(--c-gold) !important;
 }
 
 .checkin-picks {
