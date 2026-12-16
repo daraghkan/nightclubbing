@@ -10,7 +10,7 @@ import { PALETTE } from './sprites';
 export type DecorId = 'warehouse' | 'bunker' | 'neon' | 'velvet' | 'tropical' | 'deco' | 'afterparty';
 
 export type WallPattern = 'panels' | 'brick' | 'concrete' | 'drapes' | 'bamboo' | 'deco';
-export type FloorPattern = 'boards' | 'concrete' | 'carpet' | 'decking' | 'checker';
+export type FloorPattern = 'boards' | 'concrete' | 'carpet' | 'decking' | 'checker' | 'gloss';
 
 export interface Decor {
   id: DecorId;
@@ -128,7 +128,7 @@ export const DECORS: readonly Decor[] = [
     wainscot: [PALETTE.wallLight, PALETTE.wallDark, PALETTE.wall],
     floor: [PALETTE.floorDark, PALETTE.floor, PALETTE.floorLight],
     floorLine: PALETTE.floorDark,
-    floorPattern: 'boards',
+    floorPattern: 'gloss',
     tiles: [PALETTE.tileEdge, PALETTE.tileOff, PALETTE.tileShade],
     mirror: [PALETTE.wallMid, PALETTE.wallLight],
     backlight: [PALETTE.amberDark, PALETTE.amber, PALETTE.amberDark],
@@ -293,12 +293,12 @@ export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
     bar: ['#685080', '#34264f', '#13152e', '#211c3e', '#13152e', '#34264f'],
   },
   neon: {
-    wall: ['#211c3e', '#2e2463', '#5140a0'],
-    panel: ['#c98b66', '#7c532e', '#532d2b', '#3b2420', '#614238'],
-    floor: ['#532d2b', '#3b2420', '#614238', '#4a1a24'],
-    trim: ['#7c532e', '#c38b3c', '#edb42e', '#ffe681'],
+    wall: ['#13152e', '#211c3e', '#34264f'],
+    panel: ['#685080', '#34264f', '#211c3e', '#13152e', '#4c3668'],
+    floor: ['#13152e', '#090d20', '#752750', '#216576'],
+    trim: ['#216576', '#34afbd', '#70f1e3', '#c8fff6'],
     seat: ['#431c45', '#752750', '#b33272', '#ff9bce', '#752750'],
-    bar: ['#ffe681', '#c38b3c', '#edb42e', '#7c532e', '#532d2b', '#3b2420'],
+    bar: ['#70f1e3', '#34264f', '#34afbd', '#211c3e', '#13152e', '#4c3668'],
   },
   velvet: {
     wall: ['#4a1a24', '#431c45', '#a8303a'],
@@ -309,9 +309,9 @@ export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
     bar: ['#ffe681', '#c38b3c', '#edb42e', '#3b2420', '#4a1a24', '#532d2b'],
   },
   tropical: {
-    wall: ['#31462e', '#1d2b1f', '#62813b'],
-    panel: ['#ffd16d', '#a96922', '#7c532e', '#532d2b', '#c38b3c'],
-    floor: ['#804530', '#532d2b', '#bf7545', '#614238'],
+    wall: ['#62813b', '#31462e', '#8fbf3f'],
+    panel: ['#ffd16d', '#a96922', '#c38b3c', '#7c532e', '#edb42e'],
+    floor: ['#c38b3c', '#7c532e', '#edb42e', '#a96922'],
     trim: ['#7c532e', '#a96922', '#c38b3c', '#ffd16d'],
     seat: ['#7a3418', '#e8803a', '#da6e67', '#ff8f7a', '#a8303a'],
     bar: ['#ffd16d', '#c38b3c', '#a96922', '#804530', '#532d2b', '#614238'],
@@ -319,7 +319,7 @@ export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
   deco: {
     wall: ['#16204f', '#13152e', '#2a4cb0'],
     panel: ['#ffd16d', '#a96922', '#16204f', '#13152e', '#2a4cb0'],
-    floor: ['#e6dcbc', '#a69eac', '#c5bddb', '#211c3e'],
+    floor: ['#c5bddb', '#9383a8', '#f6ebef', '#9383a8'],
     trim: ['#7c532e', '#c38b3c', '#edb42e', '#ffe681'],
     seat: ['#16204f', '#2a4cb0', '#2a4cb0', '#4f86f7', '#16204f'],
     bar: ['#e6dcbc', '#a69eac', '#c5bddb', '#16204f', '#13152e', '#2a4cb0'],
@@ -327,7 +327,7 @@ export const ROOM_COLOURS: Readonly<Record<DecorId, RoomColours>> = {
   afterparty: {
     wall: ['#2e2463', '#211c3e', '#8d66e8'],
     panel: ['#c5bddb', '#685080', '#431c45', '#2e2463', '#752750'],
-    floor: ['#431c45', '#2e2463', '#752750', '#211c3e'],
+    floor: ['#431c45', '#752750', '#752750', '#752750'],
     trim: ['#685080', '#9383a8', '#c5bddb', '#f6ebef'],
     seat: ['#431c45', '#752750', '#b33272', '#ff9bce', '#431c45'],
     bar: ['#f6ebef', '#9383a8', '#c5bddb', '#2e2463', '#211c3e', '#5140a0'],

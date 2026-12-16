@@ -210,6 +210,20 @@ const drawWall = (g: G, d: Decor, c: RoomColours): void => {
       }
       break;
   }
+  // Neon retro: pink and cyan tubes along the wall.
+  if (d.id === 'neon') {
+    [
+      [7, '#fa4eaa', '#ff9bce'],
+      [21, '#08bdd5', '#70f1e3'],
+    ].forEach(([y, tube, core]) => {
+      const row = Number(y);
+      px(g, 0, row - 1, SCENE_WIDTH, 3, '#431c45');
+      px(g, 0, row, SCENE_WIDTH, 1, String(tube));
+      for (let x = 0; x < SCENE_WIDTH; x += 6) px(g, x + 2, row, 2, 1, String(core));
+    });
+  }
+  // Tropical: palm leaves in silhouette against the bamboo.
+  if (d.id === 'tropical') [58, 124, 178].forEach((x, i) => drawPalm(g, x, ROOM.rail - 1, i % 2 === 0, c.wall[1]));
   // Wall top cap, and the shadow line under it.
   px(g, 0, 0, SCENE_WIDTH, ROOM.wallTop, NIGHT[6]);
   px(g, 0, 0, SCENE_WIDTH, 1, NIGHT[7]);
@@ -225,6 +239,31 @@ const drawWall = (g: G, d: Decor, c: RoomColours): void => {
     px(g, x, ROOM.rail + 4, 6, 1, insetTop);
   }
   px(g, 0, ROOM.wallBottom, SCENE_WIDTH, 1, OUTLINE);
+};
+
+// A palm frond clump, flat in one colour, from a base point up and out.
+const drawPalm = (g: G, x: number, base: number, flip: boolean, colour: string): void => {
+  const fronds: readonly [number, number][] = [
+    [-9, -10],
+    [-5, -16],
+    [2, -18],
+    [8, -13],
+    [11, -6],
+  ];
+  fronds.forEach(([tx, ty]) => {
+    const dx = flip ? -tx : tx;
+    for (let k = 0; k <= 12; k += 1) {
+      const t = k / 12;
+      const fx = Math.round(x + dx * t);
+      const fy = Math.round(base + ty * t + 3 * t * t * (ty < -12 ? 0 : 1));
+      px(g, fx, fy, 1, 1, colour);
+      if (k > 3 && k < 11) {
+        px(g, fx, fy + 1, 1, 1, colour);
+        if (k % 2 === 0) px(g, fx + (dx < 0 ? -1 : 1), fy + 2, 1, 1, colour);
+      }
+    }
+  });
+  px(g, x, base - 3, 1, 4, colour);
 };
 
 // Bottles on the back-bar shelves, a different colour and height each.
@@ -328,6 +367,16 @@ const drawFloor = (g: G, d: Decor, c: RoomColours): void => {
           else if (a === 4 && b === 4) px(g, x, y, 1, 1, grainDark);
         }
       }
+      break;
+    case 'gloss':
+      // A dark glossy floor, with the wall's neon caught in short streaks.
+      for (let y = top + 3; y < SCENE_HEIGHT; y += 3) {
+        for (let k = 0; k < 6; k += 1) {
+          const gx = hash(k, y) % 190;
+          px(g, gx, y, 2 + (hash(gx, y) % 5), 1, k % 2 === 0 ? grain : grainDark);
+        }
+      }
+      for (let y = top; y < SCENE_HEIGHT; y += 12) px(g, 0, y, SCENE_WIDTH, 1, joint);
       break;
     case 'checker':
       for (let y = top; y < SCENE_HEIGHT; y += 1) {

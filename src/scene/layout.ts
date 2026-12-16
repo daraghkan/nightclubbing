@@ -58,59 +58,50 @@ export const BARTENDER_XS = [22, 22] as const;
 export const BARTENDERS_TWO_XS = [12, 34] as const;
 export const BARTENDER_Y = 50;
 
-// Dancer spots, staggered so nobody stands right behind anyone else, filled from the middle out.
+// Dancer spots, filled from the middle out. The room shows a sample of the crowd, not every head:
+// at most about a dozen people, spread over the floor, the bar and the edges, with heads on the
+// same row at least 4 px apart (people are 20 px wide, so 24 px between feet).
 export const DANCE_SPOTS: readonly Spot[] = [
-  { x: 97, y: 92 },
-  { x: 87, y: 106 },
-  { x: 107, y: 78 },
-  { x: 117, y: 92 },
-  { x: 77, y: 92 },
-  { x: 107, y: 106 },
-  { x: 67, y: 78 },
-  { x: 127, y: 106 },
-  { x: 87, y: 78 },
-  { x: 67, y: 106 },
-  { x: 137, y: 92 },
-  { x: 57, y: 92 },
-  { x: 127, y: 78 },
-  { x: 97, y: 120 },
-  { x: 77, y: 120 },
-  { x: 117, y: 120 },
+  { x: 97, y: 84 },
+  { x: 84, y: 104 },
+  { x: 121, y: 84 },
+  { x: 108, y: 104 },
+  { x: 73, y: 84 },
+  { x: 36, y: 76 },
+  { x: 132, y: 104 },
+  { x: 60, y: 104 },
 ];
 // Extra spots opened by each dance floor level. Level 2 spots stand on the podiums.
 export const FLOOR_SPOTS: readonly (readonly Spot[])[] = [
   [
-    { x: 50, y: 118 },
-    { x: 144, y: 118 },
+    { x: 10, y: 76 },
+    { x: 146, y: 122 },
   ],
   [
     { x: 30, y: 100 },
-    { x: 165, y: 76 },
+    { x: 166, y: 74 },
   ],
-  [
-    { x: 58, y: 124 },
-    { x: 136, y: 124 },
-    { x: 46, y: 106 },
-  ],
+  [{ x: 50, y: 124 }],
 ];
 export const PODIUMS: readonly Spot[] = [
   { x: 30, y: 100 },
-  { x: 165, y: 76 },
+  { x: 166, y: 74 },
 ];
 
 // The door is off the bottom edge, past the rug: guests come in up the right of the rope.
 export const ENTRY: Spot = { x: 146, y: 194 };
 export const INSIDE: Spot = { x: 146, y: 128 };
 
-// Behind the rope, the queue, front of the line first.
+// Behind the rope, the queue, front of the line first. Promoters keep the longer line.
 export const QUEUE_SPOTS: readonly Spot[] = [
-  { x: 112, y: 170 },
-  { x: 94, y: 174 },
-  { x: 76, y: 170 },
-  { x: 58, y: 174 },
+  { x: 116, y: 170 },
+  { x: 92, y: 172 },
+  { x: 68, y: 170 },
   { x: 104, y: 188 },
-  { x: 84, y: 190 },
+  { x: 80, y: 190 },
+  { x: 56, y: 188 },
 ];
+export const QUEUE_BASE = 3;
 // Each ex-bouncer on the crew at the door moves the queue this far right.
 export const QUEUE_SHIFT = 8;
 
@@ -118,7 +109,9 @@ export const DOOR = {
   bouncer: { x: 156, y: 156 },
   bouncer2: { x: 176, y: 150 },
   host: { x: 134, y: 168 },
-  police: { x: 184, y: 172 },
+  police: { x: 142, y: 146 },
+  // Promoters: a lit awning over the way in.
+  awning: { left: 136, right: 194, y: 166 },
   scanner: { x: 124, y: 152 },
   camera: { x: 186, y: 18 },
   crew: [

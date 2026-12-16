@@ -25,6 +25,7 @@ import {
   MAX_QUEUE,
   MIRROR_BALL,
   PLAYER_SPOT,
+  QUEUE_BASE,
   QUEUE_SHIFT,
   QUEUE_SPOTS,
   ROOM,
@@ -180,6 +181,7 @@ const doorCrew = (state: SceneState): number => placeFigures(state).filter((p) =
 const dressed = (look: Look, level: number): Look => dressedIn(look, OUTFIT_TOPS[level] ?? null, level);
 
 const NIGHT = RAMPS.night;
+const SAMPLE = 7;
 // Lit dance floor tiles and LED wall cells: [face, highlight, shade], as in the art bible's scene.
 const LIT: readonly (readonly [string, string, string])[] = [
   ['#fa4eaa', '#ff9bce', '#b33272'],
@@ -207,17 +209,18 @@ const spotsFor = (levels: UpgradeLevels): readonly Point[] => [
 const dancerTarget = (state: SceneState): number => {
   if (state.shutDown || state.phase !== 'open') return 0;
   if (state.crowd <= 0) return 0;
-  const max = MAX_DANCERS + FLOOR_SPOTS.slice(0, levelOf(state.upgrades, 'floor')).flat().length;
-  return Math.min(max, Math.max(1, Math.round((state.crowd / TUNING.capacity) * 14)));
+  // A sample of the crowd: never more than SAMPLE dancers, however big the floor.
+  const max = Math.min(SAMPLE, MAX_DANCERS + FLOOR_SPOTS.slice(0, levelOf(state.upgrades, 'floor')).flat().length);
+  return Math.min(max, Math.max(1, Math.round((state.crowd / TUNING.capacity) * 9)));
 };
 
 const queueTarget = (state: SceneState): number => {
   if (state.shutDown || state.phase !== 'open') return 0;
-  if (state.reaction === 'packed') return MAX_QUEUE;
   // Promoters keep a longer queue outside.
-  const promoted = levelOf(state.upgrades, 'promoters') > 0 ? 2 : 0;
-  const demand = state.credibility / 20 + (state.crowd / state.capacity) * 1.5 + promoted;
-  return Math.min(MAX_QUEUE, Math.max(1, Math.round(demand)));
+  const max = levelOf(state.upgrades, 'promoters') > 0 ? MAX_QUEUE : QUEUE_BASE;
+  if (state.reaction === 'packed') return max;
+  const demand = state.credibility / 30 + (state.crowd / state.capacity) * 1.5;
+  return Math.min(max, Math.max(1, Math.round(demand)));
 };
 
 const describe = (state: SceneState, dancers: number): string => {
@@ -570,7 +573,7 @@ export const createClubScene = (): ClubScene => {
     for (let i = 0; i < 6; i += 1) {
       const angle = Math.PI / 2 + Math.sin(t * 0.8 + i * 0.9) * 1.2;
       const colour = pick(colours, i);
-      for (let r = 8; r < 150; r += 2) {
+      for (let r = 8; r < 150; r += 4) {
         const x = Math.round(DJ.x + Math.cos(angle) * r);
         const y = Math.round(ROOM.decks.top + Math.sin(angle) * r * 0.7);
         if (x < 0 || x >= SCENE_WIDTH || y >= SCENE_HEIGHT) break;
@@ -610,6 +613,15 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
+  // Promoters: a striped awning with bulbs over the way in, lit while the club is open.
+  const drawAwning = (t: number, lit: boolean): void => {
+    const { left, right, y } = DOOR.awning;
+    px(left, y, right - left + 1, 9, PALETTE.outline);
+    for (let x = left + 1; x < right; x += 1) px(x, y + 1, 1, 5, Math.floor((x - left) / 4) % 2 === 0 ? '#fa4eaa' : '#e6dcbc');
+    for (let x = left + 2; x < right; x += 1) if ((x - left) % 4 === 2) px(x, y + 6, 1, 1, Math.floor((x - left) / 4) % 2 === 0 ? '#b33272' : '#a69eac');
+    for (let x = left + 3; x < right - 1; x += 5) px(x, y + 7, 2, 1, lit && (Math.floor(t * 2) + x) % 7 !== 0 ? '#ffe681' : '#a96922');
+  };
+
   const drawMascot = (beat: number, musicOn: boolean): void => {
     const hop = musicOn && beat % 2 === 0 ? 1 : 0;
     paintGrid(ctx, SPRITES.penguin, MASCOT.x - 5, MASCOT.y - SPRITES.penguin.length - hop, inkResolver, musicOn && beat % 4 >= 2);
@@ -645,27 +657,39 @@ export const createClubScene = (): ClubScene => {
         mask: (x, y) => {
           const k = (y - top) / (ty - top);
           const cx = lampX + (tx - lampX) * k;
-          return Math.abs(x - cx) <= 1 + k * 7 && (x + y) % 2 === 0;
+          return Math.abs(x - cx) <= 1 + k * 7 && x % 2 === 0 && y % 2 === 0;
         },
       });
-      lights.push({ colour, amount: 0.35 + band * 0.05, box: { x0: tx - 15, y0: ty - 6, x1: tx + 15, y1: ty + 6 }, mask: inEllipse(tx, ty, 15, 6) });
     }
     return lights;
   };
 
-  // Police lights: red and blue from the door, off the bottom right, strongest near it.
-  const sirenLight = (t: number, strong: boolean): Light => {
-    const red = Math.floor(t * flashRate()) % 2 === 0;
-    const sx = red ? SCENE_WIDTH + 10 : SCENE_WIDTH - 40;
-    const sy = SCENE_HEIGHT + 10;
-    return {
-      colour: red ? '#e5484d' : '#4f86f7',
-      amount: strong ? 0.55 : 0.45,
-      mask: (x, y) => {
-        const near = 1 - Math.min(1, Math.hypot(x - sx, (y - sy) * 1.4) / 190);
-        return dithered(x, y, near * near * 1.6);
-      },
-    };
+  // Where each beam lands: a pool of light, drawn over the people standing in it.
+  const beamPools = (t: number, beat: number, band: number, lighting: number, beams: readonly string[]): Light[] => {
+    const lamps = lampXs(lighting);
+    const count = lighting >= 3 ? lamps.length : Math.min(lamps.length, band + 1 + (lighting >= 1 ? 2 : 0));
+    const pools: Light[] = [];
+    for (let i = 0; i < count; i += 1) {
+      const colour = pick(beams, i + Math.floor(beat / 4));
+      const tx = DJ.x + Math.sin(t * 1.1 + i * 1.9) * 62;
+      const ty = 100 + Math.cos(t * 0.9 + i) * 26;
+      pools.push({ colour, amount: 0.3 + band * 0.05, box: { x0: tx - 15, y0: ty - 6, x1: tx + 15, y1: ty + 6 }, mask: inEllipse(tx, ty, 15, 6) });
+    }
+    return pools;
+  };
+
+  // Police lights: red and blue taking turns on the two halves of the back wall and at the doorway.
+  const sirenLights = (t: number, strong: boolean): Light[] => {
+    const flip = Math.floor(t * flashRate()) % 2 === 0;
+    const amount = strong ? 0.5 : 0.4;
+    const half = SCENE_WIDTH / 2;
+    const left = flip ? '#e5484d' : '#4f86f7';
+    const right = flip ? '#4f86f7' : '#e5484d';
+    return [
+      { colour: left, amount, box: { x0: 0, y0: 0, x1: half - 1, y1: ROOM.wallBottom } },
+      { colour: right, amount, box: { x0: half, y0: 0, x1: SCENE_WIDTH - 1, y1: ROOM.wallBottom } },
+      { colour: right, amount, box: { x0: 0, y0: 160, x1: SCENE_WIDTH - 1, y1: SCENE_HEIGHT - 1 }, mask: (x, y) => dithered(x, y, Math.min(1, (y - 158) / 12)) },
+    ];
   };
 
   const fogLight = (t: number): Light => ({
@@ -676,7 +700,7 @@ export const createClubScene = (): ClubScene => {
       for (let i = 0; i < 4; i += 1) {
         const mid = 62 + i * 22 + Math.sin(t * 0.4 + i) * 3;
         const thick = 4 + Math.sin(x * 0.08 + t * 0.6 + i) * 2;
-        if (Math.abs(y - mid) < thick) return dithered(x, y, 0.5);
+        if (Math.abs(y - mid) < thick) return dithered(x, y, 0.25);
       }
       return false;
     },
@@ -718,6 +742,19 @@ export const createClubScene = (): ClubScene => {
     if (musicOn && lv('ledfloor') >= 1) drawTiles(beat, lv('floor') >= 3 ? Math.min(3, band + 1) : band, lv('tiles'));
     if (lv('floor') >= 1 && musicOn) drawFloorEdge(beat, lv('floor'), d.edge, d.neon.sign);
     if (lv('vip') >= 2) drawVipSign(!shut && !closed);
+
+    // Effects sit behind the people, so people and the floor always read: lasers, sparkles, fog,
+    // beams and camera flashes. Only the pools where beams land fall on the people.
+    const strobing = musicOn && lv('strobe') >= 1 && !still && beat % 8 === 0 && beatPhase < 0.12;
+    const flashSpot = musicOn && lv('photographer') >= 1 && !strobing ? cameraFlash(t) : null;
+    if (musicOn && band >= 2 && lv('mirrorball') >= 1) drawSparkles(beat, band);
+    if (musicOn && lv('fog') >= 1) drawLasers(t, d.lasers);
+    const behind: Light[] = [];
+    if (musicOn && rig) behind.push(...beamLights(t, beat, band, lv('lighting'), d.beams));
+    if (musicOn && lv('fog') >= 1) behind.push(fogLight(t));
+    if (flashSpot) behind.push({ colour: NIGHT[8], amount: 0.6, box: { x0: flashSpot.x - 11, y0: flashSpot.y - 36, x1: flashSpot.x + 11, y1: flashSpot.y }, mask: (x, y) => inEllipse(flashSpot.x, flashSpot.y - 18, 11, 18)(x, y) && x % 2 === 0 && y % 2 === 0 });
+    applyLights(ctx, behind);
+    if (flashSpot) paintGrid(ctx, SPRITES.star, flashSpot.x - 2, flashSpot.y - 26, inkResolver);
 
     // Everyone and the furniture in front of them, back to front.
     const scene: { y: number; paint: () => void }[] = layers.fronts.map((f) => ({ y: f.depth, paint: () => ctx.drawImage(f.canvas, 0, 0) }));
@@ -841,13 +878,10 @@ export const createClubScene = (): ClubScene => {
         },
       });
     }
+    if (lv('promoters') >= 1) scene.push({ y: SCENE_HEIGHT, paint: () => drawAwning(t, !shut && !home) });
     scene.sort((a, b) => a.y - b.y).forEach((c) => c.paint());
 
     if (fight) drawScuffle(t);
-    if (musicOn && band >= 2 && lv('mirrorball') >= 1) drawSparkles(beat, band);
-    if (musicOn && lv('fog') >= 1) drawLasers(t, d.lasers);
-    const flashSpot = musicOn && lv('photographer') >= 1 ? cameraFlash(t) : null;
-    if (flashSpot) paintGrid(ctx, SPRITES.star, flashSpot.x - 2, flashSpot.y - 26, inkResolver);
 
     // Light, as palette shifts. With a lighting rig the room is dim at low credibility and the rig
     // does the work; without one, plain house lights all night. Darker when the music stops, house
@@ -858,14 +892,12 @@ export const createClubScene = (): ClubScene => {
     lights.push({ colour: 'dark', amount: dark });
     if (closed && !shut && !home) lights.push({ colour: '#ffe681', amount: 0.15 });
     if (!rig && lv('rooftop') < 1 && !shut && !home) ROOM.pendantXs.forEach((x) => lights.push({ colour: '#ffe681', amount: home ? 0.25 : 0.3, box: { x0: x - 16, y0: 94, x1: x + 16, y1: 106 }, mask: (x2, y2) => inEllipse(x, 100, 16, 6)(x2, y2) && (x2 + y2) % 2 === 0 }));
-    if (musicOn && rig) lights.push(...beamLights(t, beat, band, lv('lighting'), d.beams));
-    if (musicOn && lv('fog') >= 1) lights.push(fogLight(t));
+    if (musicOn && rig) lights.push(...beamPools(t, beat, band, lv('lighting'), d.beams));
     // Light from the open door, off the bottom edge.
-    if (!closed && !shut) lights.push({ colour: '#ffd16d', amount: 0.3, box: { x0: ROOM.rug.left, y0: 164, x1: ROOM.rug.right, y1: SCENE_HEIGHT - 1 }, mask: (x, y) => dithered(x, y, (y - 164) / 24) });
-    if (flashSpot) lights.push({ colour: NIGHT[8], amount: 0.6, box: { x0: flashSpot.x - 11, y0: flashSpot.y - 36, x1: flashSpot.x + 11, y1: flashSpot.y }, mask: inEllipse(flashSpot.x, flashSpot.y - 18, 11, 18) });
-    if (police || (state.risk >= POLICE_RISK && !closed)) lights.push(sirenLight(t, shut));
+    if (!closed && !shut) lights.push({ colour: '#ffd16d', amount: 0.3, box: { x0: ROOM.rug.left, y0: 164, x1: ROOM.rug.right, y1: SCENE_HEIGHT - 1 }, mask: (x, y) => dithered(x, y, Math.min(0.25, (y - 164) / 24)) });
+    if (police || (state.risk >= POLICE_RISK && !closed)) lights.push(...sirenLights(t, shut));
     // Strobe: a flash on every eighth beat, left out with Reduce Motion.
-    if (musicOn && lv('strobe') >= 1 && !still && beat % 8 === 0 && beatPhase < 0.12) lights.push({ colour: NIGHT[8], amount: 0.5 });
+    if (strobing) lights.push({ colour: NIGHT[8], amount: 0.5 });
     if (state.reaction === 'flicker' && !closed) {
       const flick = Math.floor(t * (still ? 1.5 : 9));
       if ((flick * 7) % 5 < 2) lights.push({ colour: 'dark', amount: 3 });
