@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
-import { ANIMS, SIZE } from '../src/scene/cast/body.ts';
+import { ANIMS, BASE_IDS, SIZE } from '../src/scene/cast/body.ts';
 import type { Anim, View } from '../src/scene/cast/body.ts';
 import { CLASS_CAST, STAFF_CAST, crowd, isNeighbourOk, usesReserved } from '../src/scene/cast/cast.ts';
 import { composePerson, mirror } from '../src/scene/cast/compose.ts';
@@ -19,6 +19,7 @@ import { OWNER_FRAMES, OWNER_PALETTE } from '../src/scene/ownerFrames.ts';
 import type { OwnerId } from '../src/scene/ownerFrames.ts';
 import { glyphFor } from '../src/ui/font5x7.ts';
 import { nearest } from '../src/ui/palette.ts';
+import { OUTLINE } from '../src/scene/cast/ramps.ts';
 
 const OUT = process.argv[2] ?? 'docs/people-review';
 const BG = '#211c3e';
@@ -174,6 +175,12 @@ lineup(figures, 'Owners, then two people per base, then one per class. True size
   lineup(short, 'Revised shaping: owners, medium base in two outfits, promoter and bouncer classes. Idle frame 1.', 'people-short.png');
 }
 
+lineup(
+  HAIR_IDS.map((hair, i) => figure(hair, { ...CLASS_CAST.dj, base: (['slim', 'medium', 'stocky'] as const)[i % 3] ?? 'medium', hair, hairColour: (['brown', 'black', 'ginger', 'blonde', 'pink'] as const)[i % 5] ?? 'brown', top: 'tee', topColour: 'grey', prop: 'none' })),
+  'Every hair style at 4x, SE and NE, across the three bases.',
+  'hair.png',
+);
+
 // anims.png: every frame of one person per base, SE and NE, with the owners' own frames above.
 {
   const step = SIZE * 4 + 4;
@@ -260,6 +267,18 @@ lineup(figures, 'Owners, then two people per base, then one per class. True size
     const before = room[i];
     return before ? !isNeighbourOk(before, p) : false;
   }).length;
+  // Nothing may touch the frame's top row except outline: hair or a hat there has lost its outline.
+  const clipped: string[] = [];
+  BASE_IDS.forEach((b) =>
+    HAIR_IDS.forEach((hair) =>
+      HAT_IDS.forEach((hat) => {
+        const sheet = composePerson({ ...CLASS_CAST.dj, base: b, hair, hat, prop: 'none' });
+        const bad = (['SE', 'NE'] as const).some((v) => ANIMS.some((a) => sheet.frames[v][a].some((px) => px.slice(0, SIZE).some((c) => c !== null && c !== OUTLINE))));
+        if (bad) clipped.push(`${b}/${hair}/${hat}`);
+      }),
+    ),
+  );
+  report.push(`top row: ${clipped.length ? `clipped ${clipped.join(' ')}` : 'no part clipped'}`);
   report.push(`room: ${room.length} crowd, ${badNeighbours} neighbour clashes, ${room.filter(usesReserved).length} in reserved colours`);
   report.unshift(`room.png (2x): ${save(c, 'room.png', 2)}`, `room-4x.png: ${save(c, 'room-4x.png', 4)}`);
 }

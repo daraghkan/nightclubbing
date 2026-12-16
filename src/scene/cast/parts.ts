@@ -32,9 +32,9 @@ const HEAD_SPANS: readonly (readonly [number, number])[] = [
 ];
 
 // The back view of a hair style, from its front: the hair closes over the head down to the nape row
-// (and across any strands hanging either side), then every edge facing down or right takes the
-// shadow step. Strand clusters and the top-left highlight carry over from the front.
-const back = (front: Placed, nape: number): Placed => {
+// (and across any strands hanging either side), leaving the near ear clear on short styles, then
+// every edge facing down or right takes the shadow step. Strand clusters and the top-left highlight carry over from the front.
+const back = (front: Placed, nape: number, ear: boolean): Placed => {
   const top = Math.min(front.y, 0);
   const bottom = Math.max(front.y + front.grid.length - 1, nape);
   const left = Math.min(front.x, 0);
@@ -47,12 +47,14 @@ const back = (front: Placed, nape: number): Placed => {
   }
   rows.forEach((row, ry) => {
     const y = ry + top;
-    if (y > nape) return;
+    // Rows above the head keep their tufts and gaps; only the head itself closes over.
+    if (y > nape || y < 0) return;
     const filled = row.map((c, i) => (c === '.' ? -1 : i)).filter((i) => i >= 0);
     const span = y >= 0 ? HEAD_SPANS[y] : undefined;
     const from = Math.min(...filled, span ? span[0] - left : Number.POSITIVE_INFINITY);
     const to = Math.max(...filled, span ? span[1] - left : Number.NEGATIVE_INFINITY);
-    for (let i = from; i <= to; i += 1) if (row[i] === '.') row[i] = 'b';
+    const clear = (i: number): boolean => ear && (y === 4 || y === 5) && i + left >= 7 && i + left <= 8;
+    for (let i = from; i <= to; i += 1) if (row[i] === '.' && !clear(i)) row[i] = 'b';
   });
   const shaded = rows.map((row, ry) =>
     row.map((c, i) => {
@@ -65,97 +67,151 @@ const back = (front: Placed, nape: number): Placed => {
   return { x: left, y: top, grid: shaded.map((r) => r.join('')) };
 };
 
-const hair = (front: Placed, nape: number): Views => ({ SE: front, NE: back(front, nape) });
+const hair = (front: Placed, nape: number, ear = true): Views => ({ SE: front, NE: back(front, nape, ear) });
 
 export type HairId = 'buzz' | 'crop' | 'spiky' | 'quiff' | 'curtains' | 'bob' | 'long' | 'ponytail' | 'afro' | 'buns';
 
 export const HAIRS: Readonly<Record<HairId, Views>> = {
-  buzz: hair({ x: -1, y: -1, grid: ['...aaaaaa...', '..abbbbbbaa.', '.abccbbbbbba', '.abdbbaaaaa.', '.abba.......', '.aa.........'] }, 5),
+  buzz: hair(
+    {
+      x: -2,
+      y: -2,
+      grid: [
+      '.....a..a.....',
+      '....abbabba...',
+      '...abcbbbbbaa.',
+      '..abdcbbbbbbba',
+      '..abcbbabbabaa',
+      '..ab.ba..a.a..',
+      ],
+    },
+    5,
+  ),
   crop: hair(
-    { x: -1, y: -2, grid: ['....bbbbb....', '..bbcbbbbbb..', '.bccdcbbbbbba', '.bcdcbbabbbba', '.bcbbbabbaba.', '.bbba..a.....', '.bba.........', '.aa..........'] },
+    {
+      x: -2,
+      y: -3,
+      grid: [
+      '....b..b.b....',
+      '...bcbbbbbbb..',
+      '..bcdcbbbbbba.',
+      '.bcddcbbbbbbba',
+      '.bccbbbbabbbba',
+      '..bcbbabbabbaa',
+      '..bba.ba.a.ab.',
+      ],
+    },
     5,
   ),
   spiky: hair(
     {
       x: -2,
-      y: -4,
-      grid: ['...c...b..b...', '..cc..bb.bb...', '..cdcbbbbbba..', '.ccdcbbbbbbba.', '.cbccbbabbbbba', '.cbbbbababbaba', '.bbbbaab.ab.a.', '.bba..........', '.ba...........'],
+      y: -3,
+      grid: [
+      '..c..b..b..b..',
+      '.ccb.bb.bb.bb.',
+      '.cdcbbbbbbbbba',
+      '.cddcbbbbabbba',
+      '..cbbbabbbbabb',
+      '..bbabbabbabba',
+      '..ba.a..a..a..',
+      ],
     },
     5,
   ),
   quiff: hair(
     {
       x: -1,
-      y: -4,
-      grid: ['......bbbb...', '....ccbbbbbb.', '...cddcbbbbba', '..ccccbbbbbba', '.ccbbbbbbaaaa', '.cbbbbbbaa...', '.bbbba.......', '.bba.........', '.aa..........'],
+      y: -3,
+      grid: [
+      '.....ccbbb...',
+      '...ccddcbbbb.',
+      '..cdcccbbbbba',
+      '.cbbbbbbbbbab',
+      '.cbbbbabbaaa.',
+      '.bba..a......',
+      '.ba..........',
+      ],
     },
     5,
   ),
   curtains: hair(
     {
       x: -2,
-      y: -2,
-      grid: ['.....bbbbb....', '...ccbbabbbb..', '..ccdcbaabbbba', '.ccdcba..abbba', '.cbcba....abba', '.bbba......aba', '.bbba.......a.', '.abba.........', '..aa..........'],
+      y: -3,
+      grid: [
+      '.....b..b.....',
+      '...cbbbbbbbb..',
+      '..ccdcbabbbbb.',
+      '.ccdcbaabbbbba',
+      '.cbcba..abbbba',
+      '.bbba....abba.',
+      '.bba.....aba..',
+      '.ab.......a...',
+      '.a............',
+      ],
     },
-    6,
+    6, false,
   ),
   bob: hair(
     {
       x: -2,
-      y: -2,
+      y: -3,
       grid: [
-        '....bbbbbb....',
-        '..ccbbbbbbbb..',
-        '.ccdcbbbbbbbb.',
-        '.cdcbbbbbbbbba',
-        '.cbcbbbabbbbba',
-        '.cbbba.....aba',
-        '.bbbba......ba',
-        '.bcbba......ba',
-        '.abbba......a.',
-        '..aaaa........',
+      '....b.bbb.b....',
+      '...bcbbbbbbbb..',
+      '.accdcbbbbbbbb.',
+      '.ccddcbbbbbbbba',
+      'acdcbbbbabbbbba',
+      '.cbcbbabbabbaba',
+      '.cbbba.a..a.aba',
+      'abcbba.......ba',
+      '.bbbba.......aa',
+      '.abbab.......b.',
+      '..ab.a........a',
       ],
     },
-    7,
+    7, false,
   ),
   long: hair(
     {
       x: -2,
-      y: -2,
+      y: -3,
       grid: [
-        '....bbbbbb....',
-        '..ccbbbbbbbb..',
-        '.ccdcbbbbbbbb.',
-        '.cdcbbbbbbbbba',
-        '.cbcbbbabbbbba',
-        '.cbbba.....aba',
-        '.bbbba......ba',
-        '.bcbba......ba',
-        '.bcbba......ba',
-        '.bbbba......ba',
-        '.bbbaa.......a',
-        '.bbba.........',
-        '.abba.........',
-        '..aa..........',
+      '....b.bbb.b....',
+      '...bcbbbbbbbb..',
+      '..ccdcbbbbbbbb.',
+      '.ccddcbbbbbbbba',
+      '.cdcbbbbabbbbba',
+      '.cbcbbabbabbaba',
+      '.cbbba.a..a.aba',
+      '.bcbba.......ba',
+      '.bcbba.......ab',
+      '.bbcba.......ba',
+      '.bbbba.......b.',
+      '.bcbab.......a.',
+      '.abba..........',
+      '..ba...........',
       ],
     },
-    8,
+    8, false,
   ),
   ponytail: hair(
     {
       x: -4,
-      y: -2,
+      y: -3,
       grid: [
-        '......bbbbbb....',
-        '.....ccbbbbbbb..',
-        '..aa.cdcbbbbbbb.',
-        '.abbacdcbbbbbbba',
-        '.bcbbcbcbbabbba.',
-        '.bcba.cbbba.....',
-        '.bba..bba.......',
-        '.bba..ba........',
-        '.ba.............',
-        '..a.............',
+      '.......b.bb.b...',
+      '.....ccbbbbbbbb.',
+      '..ab.cdcbbbbbbbb',
+      '.abbacddcbbbbbba',
+      '.bcbbcbcbbabbbba',
+      '.bcbacbbbbabaaba',
+      '.bba..bba.a.a...',
+      '.bba..ba........',
+      '.ba.............',
+      '.ba.............',
+      '..a.............',
       ],
     },
     6,
@@ -163,39 +219,35 @@ export const HAIRS: Readonly<Record<HairId, Views>> = {
   afro: hair(
     {
       x: -3,
-      y: -4,
+      y: -3,
       grid: [
-        '.....abbbbba....',
-        '...abccbbbbbba..',
-        '..acdcbbabbbbba.',
-        '.abcdcbbbbbabbba',
-        '.bccbbbabbbbbbba',
-        'abcbbabbbbbabbba',
-        'abbbbbbbabbbbaba',
-        'abbbab.......aba',
-        '.abbba.......ba.',
-        '.abba.........a.',
-        '..abba..........',
-        '...aa...........',
+      '....a.bbb.ba....',
+      '..abbcbbbbbbba..',
+      '.abccdcbbabbbbba',
+      'abcddcbbbbbabbb.',
+      'abccbbabbbbbbbab',
+      '.cbbabbbbabbabb.',
+      'abbbbbabbabbbaba',
+      'abb..........bba',
+      '.ab..........ba.',
+      '.a..............',
       ],
     },
-    8,
+    7, false,
   ),
   buns: hair(
     {
       x: -3,
-      y: -4,
+      y: -3,
       grid: [
-        '..abba....abba..',
-        '.acdbba..abcbba.',
-        '.abbbba..abbbba.',
-        '..aabbbbbbbaa...',
-        '...ccdcbbbbbba..',
-        '..cdcbbbbbbbbba.',
-        '..cbbbbbabbbaa..',
-        '..bbba..........',
-        '..bba...........',
-        '..aa............',
+      '..abba...abba...',
+      '.acdbba.abcbba..',
+      '.abbbbabbbbbba..',
+      '...cdcbbbbbbba..',
+      '..cdcbbbbbbbbba.',
+      '..cbcbbabbbabba.',
+      '..bba.a.a..a.a..',
+      '..a.............',
       ],
     },
     5,
@@ -211,12 +263,12 @@ export interface HatArt extends Readonly<Record<View, Placed>> {
   hides: number;
 }
 
-const BEANIE: Grid = ['.....cb.....', '.....ba.....', '...cdbbbb...', '..cdcbbbbba.', '.ccbbbbbbbba', '.cbbbbbbbbba', '.cbbbbbbbbba', '.ccccccccbba', '.aaaaaaaaaa.'];
+const BEANIE: Grid = ['.....cb.....', '...cdbbbb...', '..cdcbbbbba.', '.ccbbbbbbbba', '.cbbbbbbbbba', '.ccccccccbba', '.aaaaaaaaaa.'];
 const BUCKET: Grid = ['.....bbbbbb.....', '....cdbbbbbb....', '....cbbbbbbba...', '...aaaaaaaaaa...', '..cbbbbbbbbbba..', '.cbbbbbbbbbbbba.', '.aa.........aa..'];
 
 export const HATS: Readonly<Record<HatId, HatArt | null>> = {
   none: null,
-  beanie: { hides: 3, SE: { x: -1, y: -5, grid: BEANIE }, NE: { x: -1, y: -5, grid: BEANIE } },
+  beanie: { hides: 3, SE: { x: -1, y: -3, grid: BEANIE }, NE: { x: -1, y: -3, grid: BEANIE } },
   cap: {
     hides: 2,
     SE: { x: -1, y: -2, grid: ['...bbbbbb.....', '..cdbbcbbbb...', '.cdbbbbbbbbb..', '.cbbbbbbbbbbba', '.aaaaaaaaabbba'] },

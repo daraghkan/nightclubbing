@@ -63,7 +63,7 @@ export const BASES: Readonly<Record<BaseId, BaseSpec>> = {
     narrowHips: false,
   },
   stocky: {
-    head: { x: 12, y: 3 },
+    head: { x: 12, y: 4 },
     torso: { x0: 9, x1: 22, top: 12, bottom: 21 },
     legs: { left: [11, 14], right: [17, 20] },
     shoes: { left: [11, 15], right: [17, 21] },
@@ -74,17 +74,18 @@ export const BASES: Readonly<Record<BaseId, BaseSpec>> = {
 };
 
 // The bare head, fill only (the outer outline is added around the whole person). 3 light,
-// 2 base, 1 shadow (inner lines and the chin), E eye. SE looks right and down: the face sits to
-// the right with the ear behind it. NE looks away, the ear on the right.
+// 2 base, 1 shadow (inner lines, the ear and the chin), E eye. SE looks right and down: the eyes,
+// a nose bump past the outline and the mouth sit to the right, the ear on the left. NE looks away:
+// only the near ear and the jaw edge show.
 const HEAD: Readonly<Record<View, readonly string[]>> = {
   SE: [
     '..333322..',
     '.33332222.',
     '3333222222',
     '3322222222',
-    '3112E22E22',
-    '3112E22E22',
-    '2222222221',
+    '31222E22E2',
+    '21222E22E2',
+    '21222222222',
     '.22222212.',
     '..111111..',
   ],
