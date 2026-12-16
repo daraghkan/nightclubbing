@@ -141,7 +141,6 @@ const renderCredits = (): string => `
     <div class="window menu-card">
       <h2 class="window-title" id="credits-title">Credits</h2>
       <p>Nightclubbing: game, pixel art and music by Daragh Kan.</p>
-      <p>Pixel font: Fusion Pixel 8px, by TakWolf, under the SIL Open Font License 1.1.</p>
       <p>Real club locations for check-ins: &copy; OpenStreetMap contributors, under the Open Database Licence.</p>
       <p>The code is open source under the AGPL-3.0. The name, logo and art are not; see TRADEMARKS.md on <a href="https://github.com/daraghkan/nightclubbing" target="_blank" rel="noopener">GitHub</a>.</p>
       <p>What the game keeps about you: <a href="/privacy.html">Privacy</a>.</p>

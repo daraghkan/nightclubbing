@@ -20,6 +20,7 @@
     "build": "tsc --noEmit && tsc -p functions && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
     "icons": "node scripts/make-icons.ts",
+    "font": "node scripts/make-pixel-font.ts",
     "simulate-djs": "node --import ./scripts/ts-resolve.ts scripts/simulate-djs.ts",
     "venues": "node scripts/fetch-venues.ts",
     "simulate-classes": "node --import ./scripts/ts-resolve.ts scripts/simulate-classes.ts",
