@@ -5,6 +5,7 @@ import type { Choice, Effect, Moment } from './data/moments';
 import { DJ_LATE_MOMENT } from './booking';
 import { openCheckIn } from './checkin/ui';
 import { LEVELS, isClassId } from './data/classes';
+import type { StatId } from './data/classes';
 import { isDoorPolicyId } from './data/doorPolicies';
 import { isStyleId } from './data/styles';
 import { CATEGORIES, UPGRADES, clubNumbers, effectLines, levelOf, missingPrerequisites, nextLevel, upgradeById } from './data/upgrades';
@@ -194,9 +195,12 @@ const stage = (overlay: string, fit: 'cover' | 'contain' = 'cover'): string =>
   `<div class="scene-slot" data-fit="${fit}">${overlay}${soundButton()}</div>`;
 
 // A locked choice says what it needs; a gamble or a passed check shows a pill on the right.
+// A stat is always shown in its own colour (data-stat).
+const statTag = (stat: StatId, text: string): string => `<span class="stat-text" data-stat="${stat}">${escapeHtml(text)}</span>`;
+
 const choiceLock = (choice: Choice, night: Night): string | null => {
-  if (choice.needs && !hasStaffFor(choice, night.club.staff)) return `Needs ${staffNeedLabel(choice.needs.role, choice.needs.min)}`;
-  if (choice.check && !meetsCheck(choice, night.skills)) return `Needs ${statName(choice.check.stat)} ${choice.check.min}`;
+  if (choice.needs && !hasStaffFor(choice, night.club.staff)) return `Needs ${escapeHtml(staffNeedLabel(choice.needs.role, choice.needs.min))}`;
+  if (choice.check && !meetsCheck(choice, night.skills)) return `Needs ${statTag(choice.check.stat, `${statName(choice.check.stat)} ${choice.check.min}`)}`;
   return null;
 };
 
@@ -204,12 +208,12 @@ const choiceHint = (choice: Choice, night: Night): string => {
   if (choiceLock(choice, night) !== null) return '';
   if (choice.check) {
     const label = `${statName(choice.check.stat)} ${choice.check.min}`;
-    return `<span class="hint" aria-label="Stat check passed: ${label}">${label}</span>`;
+    return `<span class="hint" data-stat="${choice.check.stat}" aria-label="Stat check passed: ${label}">${label}</span>`;
   }
   if (!('gamble' in choice)) return '';
   const chance = Math.round(chanceFor(choice.gamble, night.skills) * 100);
   const stat = choice.gamble.stat ? `${statName(choice.gamble.stat)} ` : '';
-  return `<span class="hint" aria-label="${stat}${chance}% chance">${stat}${chance}%</span>`;
+  return `<span class="hint"${choice.gamble.stat ? ` data-stat="${choice.gamble.stat}"` : ''} aria-label="${stat}${chance}% chance">${stat}${chance}%</span>`;
 };
 
 // The icon in a choice's tile: the choice's own, a lock, dice for a gamble, or the stat it moves most.
@@ -457,7 +461,7 @@ const renderMoment = (night: Night): string => {
             ${moment.choices
               .map((c, i) => {
                 const lock = choiceLock(c, night);
-                return `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${lock === null ? '' : ' disabled'}><span class="tile">${smallIcon(choiceIcon(c, lock !== null))}</span><span class="choice-label">${escapeHtml(c.label)}${lock === null ? '' : `<small>${escapeHtml(lock)}</small>`}</span>${choiceHint(c, night)}</button>`;
+                return `<button class="btn choice menu-item" data-action="choose" data-index="${i}"${lock === null ? '' : ' disabled'}><span class="tile">${smallIcon(choiceIcon(c, lock !== null))}</span><span class="choice-label">${escapeHtml(c.label)}${lock === null ? '' : `<small>${lock}</small>`}</span>${choiceHint(c, night)}</button>`;
               })
               .join('')}
           </div>

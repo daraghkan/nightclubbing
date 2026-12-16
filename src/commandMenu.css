@@ -87,11 +87,13 @@
   line-height: 20px;
 }
 
+/* The club name may take two lines, so it is never cut short at 28 characters. */
 .cmd-status-name b {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 20px;
   color: var(--c-gold);
 }

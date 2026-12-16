@@ -285,18 +285,18 @@ th {
 .speech::after {
   content: '';
   position: absolute;
-  left: calc(var(--tail, 50%) - 6px);
+  left: round(down, calc(var(--tail, 50%) - 6px), 2px);
   bottom: -12px;
   width: 12px;
   height: 10px;
   background: var(--c-outline);
-  clip-path: polygon(0 0, 100% 0, 100% 40%, 67% 40%, 67% 100%, 33% 100%, 33% 40%, 0 40%);
+  clip-path: polygon(0 0, 12px 0, 12px 4px, 8px 4px, 8px 10px, 4px 10px, 4px 4px, 0 4px);
 }
 
 .speech::before {
   content: '';
   position: absolute;
-  left: calc(var(--tail, 50%) - 2px);
+  left: round(down, calc(var(--tail, 50%) - 2px), 2px);
   bottom: -8px;
   width: 4px;
   height: 8px;
@@ -481,6 +481,38 @@ th {
   border: var(--px) solid var(--c-outline);
   background: var(--c-wall-dark);
   color: var(--c-text);
+}
+
+/* Each stat in its own colour from the art bible, wherever it is named: stat bars, chips,
+   odds pills and "Needs" lines. */
+[data-stat='charm'] {
+  --stat: var(--c-pink);
+  --stat-dark: var(--c-pink-dark);
+}
+
+[data-stat='ear'] {
+  --stat: var(--c-cyan);
+  --stat-dark: var(--c-cyan-dark);
+}
+
+[data-stat='nerve'] {
+  --stat: var(--c-gold);
+  --stat-dark: var(--c-amber-dark);
+}
+
+[data-stat='hustle'] {
+  --stat: var(--c-lime);
+  --stat-dark: var(--c-lime-dark);
+}
+
+[data-stat='style'] {
+  --stat: var(--c-violet);
+  --stat-dark: var(--c-violet-dark);
+}
+
+.chip[data-stat],
+.stat-text {
+  color: var(--stat);
 }
 
 .chip .px-icon {
@@ -1240,7 +1272,7 @@ span.hint {
 
 .pass-kicker {
   font-size: 20px;
-  color: var(--c-pink-light);
+  color: var(--c-gold);
 }
 
 .pass-title {
@@ -1248,12 +1280,12 @@ span.hint {
   font-size: 20px;
   line-height: 20px;
   color: var(--c-gold);
-  text-shadow: 2px 2px 0 var(--c-pink-dark);
+  text-shadow: 2px 2px 0 var(--c-amber-dark);
 }
 
 .pass-club {
   font-size: 20px;
-  color: var(--c-white);
+  color: var(--c-bubble);
 }
 
 .pass-rank {
@@ -1507,13 +1539,22 @@ span.hint {
 }
 
 /* The shared street (src/online/street.ts): the board's rows with a tag and a Visit button. */
+/* Friend or Near sits as a small tab above the name, so the name gets the full width. */
 .street-row {
-  grid-template-columns: 80px 1fr auto;
+  grid-template-columns: 1fr auto;
+}
+
+.street-row .board-name b {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .street-tag {
+  align-self: flex-start;
+  margin-bottom: 2px;
+  padding: 0 4px;
   font-size: 20px;
-  text-align: center;
+  background: var(--c-wall-mid);
   color: var(--c-grey);
 }
 

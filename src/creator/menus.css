@@ -268,7 +268,7 @@
 
 .carousel-arrow.btn {
   position: absolute;
-  top: 42%;
+  top: round(down, 42%, 2px);
   width: var(--tap);
   padding: 0;
   font-size: 20px;
@@ -364,32 +364,6 @@
 
 .stat-bars .bar i {
   background: var(--c-wall-dark);
-}
-
-/* Each stat in its own colour from the art bible. */
-.stat-bars li[data-stat='charm'] {
-  --stat: var(--c-pink);
-  --stat-dark: var(--c-pink-dark);
-}
-
-.stat-bars li[data-stat='ear'] {
-  --stat: var(--c-cyan);
-  --stat-dark: var(--c-cyan-dark);
-}
-
-.stat-bars li[data-stat='nerve'] {
-  --stat: var(--c-gold);
-  --stat-dark: var(--c-amber-dark);
-}
-
-.stat-bars li[data-stat='hustle'] {
-  --stat: var(--c-lime);
-  --stat-dark: var(--c-lime-dark);
-}
-
-.stat-bars li[data-stat='style'] {
-  --stat: var(--c-violet);
-  --stat-dark: var(--c-violet-dark);
 }
 
 .stat-bars .bar i.on {

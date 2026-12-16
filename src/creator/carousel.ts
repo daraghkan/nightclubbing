@@ -36,24 +36,25 @@ interface Options {
   onSpin: () => void;
 }
 
-// Canvas size in pixels; shown at one canvas pixel per CSS pixel, so the art stays sharp.
-const WIDTH = 360;
-const HEIGHT = 200;
+// Canvas size in art pixels; shown at exactly two CSS pixels per canvas pixel, so every pixel is a
+// whole art pixel. Everyone on the stage is drawn at the same whole scale: those further back are
+// darker by up to two steps down their ramps, never smaller.
+const WIDTH = 180;
+const HEIGHT = 112;
 const CX = WIDTH / 2;
-const RING = { rx: 132, ry: 30, feetY: 164 };
-const FRONT_SCALE = 3;
+const RING = { rx: 66, ry: 14, feetY: 88 };
+const SCALE = 2;
 // Pixels of drag that turn the stage by one place.
 const DRAG_STEP = 70;
 // The arrival: spotlight sweep, step forward and sparkle, all inside this many milliseconds.
 const INTRO_MS = 420;
-const FADE_MS = 160;
-const STEP_OUT = 4;
+const STEP_OUT = 2;
 // Speech bubble: first shown this long after arriving, then on for SAY_MS in every SAY_CYCLE_MS.
 const SAY_DELAY_MS = 600;
 const SAY_MS = 2800;
 const SAY_CYCLE_MS = 5200;
 // Top of the front person's head, as a share of the canvas height, for the bubble.
-const HEAD_TOP = (RING.feetY + STEP_OUT - PERSON_HEIGHT * FRONT_SCALE + 14) / HEIGHT;
+const HEAD_TOP = (RING.feetY + RING.ry + STEP_OUT - PERSON_HEIGHT * SCALE - 6) / HEIGHT;
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
@@ -74,7 +75,8 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   bubble.className = 'speech';
   bubble.setAttribute('aria-hidden', 'true');
   bubble.hidden = true;
-  bubble.style.top = `${(HEAD_TOP * 100).toFixed(1)}%`;
+  // In whole art pixels (two CSS pixels each), so the bubble and its tail never straddle two.
+  bubble.style.top = `${Math.round(HEAD_TOP * HEIGHT) * 2}px`;
   host.append(bubble);
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,28 +110,27 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   const drawStage = (turn: number, sweep: number, glow: number): void => {
     // Back wall, dark, with a soft band of light.
     px(0, 0, WIDTH, HEIGHT, '#090d20');
-    for (let y = 20; y < 130; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#090d20' : '#090d20');
     // The turning stage: rim, top and lights round the edge that move with it.
-    ellipse(CX, RING.feetY + 6, RING.rx + 30, RING.ry + 12, '#090d20');
-    ellipse(CX, RING.feetY + 2, RING.rx + 26, RING.ry + 10, '#2e2463');
-    ellipse(CX, RING.feetY, RING.rx + 24, RING.ry + 8, '#211c3e');
-    ellipse(CX, RING.feetY - 1, RING.rx - 10, RING.ry - 4, '#34264f');
+    ellipse(CX, RING.feetY + 3, RING.rx + 15, RING.ry + 6, '#090d20');
+    ellipse(CX, RING.feetY + 1, RING.rx + 13, RING.ry + 5, '#2e2463');
+    ellipse(CX, RING.feetY, RING.rx + 12, RING.ry + 4, '#211c3e');
+    ellipse(CX, RING.feetY, RING.rx - 5, RING.ry - 2, '#34264f');
     const lights = 24;
     for (let i = 0; i < lights; i += 1) {
       const a = ((i - turn * (lights / count)) * Math.PI * 2) / lights;
-      const x = CX + (RING.rx + 22) * Math.sin(a);
-      const y = RING.feetY + 2 + (RING.ry + 8) * Math.cos(a);
-      if (Math.cos(a) > -0.2) px(x - 1, y - 1, 2, 2, i % 3 === 0 ? '#edb42e' : i % 3 === 1 ? '#fa4eaa' : '#70f1e3');
+      const x = CX + (RING.rx + 11) * Math.sin(a);
+      const y = RING.feetY + 1 + (RING.ry + 4) * Math.cos(a);
+      if (Math.cos(a) > -0.2) px(x, y, 1, 1, i % 3 === 0 ? '#edb42e' : i % 3 === 1 ? '#fa4eaa' : '#70f1e3');
     }
     // Spotlight on whoever is at the front. It sweeps in from the side on arrival, swinging from
     // a lamp above the stage, and glows brighter for a moment as it lands.
     // It lifts what it falls on one step up the night ramp, two as it flares.
     const floor = RING.feetY + RING.ry;
     const beam = Array.from({ length: floor }, (_, y): Run => {
-      const half = 14 + (y / floor) * 40;
+      const half = 7 + (y / floor) * 20;
       return [CX + sweep * (y / floor) - half, y, half * 2];
     });
-    shadeRuns(g, [...beam, ...ellipseRuns(Math.round(CX + sweep), floor, 40, 7)], glow > 0.5 ? 2 : 1);
+    shadeRuns(g, [...beam, ...ellipseRuns(Math.round(CX + sweep), floor, 20, 4)], glow > 0.5 ? 2 : 1);
   };
 
   // Pixel stars bursting out round the new arrival.
@@ -137,11 +138,11 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     const colours = ['#edb42e', '#f6ebef', '#70f1e3', '#fa4eaa'];
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2 + 0.3;
-      const r = 26 + p * 34;
+      const r = 13 + p * 17;
       const sx = Math.round(x + Math.cos(a) * r * 1.1);
-      const sy = Math.round(feetY - 56 + Math.sin(a) * r * 1.3);
+      const sy = Math.round(feetY - 36 + Math.sin(a) * r * 1.3);
       const c = colours[i % colours.length] ?? '#f6ebef';
-      const size = p < 0.6 ? 3 : 2;
+      const size = p < 0.6 ? 2 : 1;
       px(sx - size, sy, size * 3, size, c);
       px(sx, sy - size, size, size * 3, c);
       if (p < 0.4) px(sx, sy, size, size, '#f6ebef');
@@ -155,7 +156,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     const intro = atRest && !still && since < INTRO_MS ? since / INTRO_MS : 1;
     // Spotlight: swings in over the first half of the arrival, flares as it lands.
     const sweepP = Math.min(1, intro * 2);
-    const sweep = still || !atRest ? 0 : -turnDir * 90 * (1 - sweepP) ** 2;
+    const sweep = still || !atRest ? 0 : -turnDir * 45 * (1 - sweepP) ** 2;
     const glow = still || !atRest ? 0 : intro < 1 ? Math.max(0, 1 - Math.abs(intro - 0.5) * 2.5) : 0;
     drawStage(angle, sweep, glow);
     // The seven classes, back to front.
@@ -167,7 +168,6 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     people
       .sort((p, q) => p.depth - q.depth)
       .forEach((p) => {
-        const scale = 1.2 + (FRONT_SCALE - 1.2) * p.depth ** 2;
         const id = options.classes[p.i];
         const isFront = p.i === front && atRest;
         const move = id ? CLASS_MOVES[id] : null;
@@ -175,13 +175,8 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
         if (isFront && id && move && !still) pose = intro < 1 ? move.intro : moveFrame(id, since - INTRO_MS);
         const y = p.i === front ? p.y + Math.round(stepOut) : p.y;
         // Shadow at the feet.
-        shadeRuns(g, ellipseRuns(Math.round(p.x), y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale))), -1);
-        // With Reduce Motion the new front class fades in quickly instead.
-        g.globalAlpha = isFront && still ? Math.min(1, since / FADE_MS) : 1;
-        // Whole-pixel scale at rest at the front, so the chosen class is crisp.
-        const s = isFront ? FRONT_SCALE : scale;
-        drawPerson(g, p.look, pose, p.x, y, s, { kind: 'dim', level: Math.round((1 - p.depth) * 5) });
-        g.globalAlpha = 1;
+        shadeRuns(g, ellipseRuns(Math.round(p.x), y, 10, 2), -1);
+        drawPerson(g, p.look, pose, p.x, y, SCALE, { kind: 'dim', level: isFront ? 0 : Math.round((1 - p.depth) * 2) });
         if (isFront && !still && intro > 0.35 && intro < 1) sparkle(p.x, y, (intro - 0.35) / 0.65);
       });
     speak(now, atRest);
@@ -262,8 +257,8 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       // A tap on someone at the side brings them to the front.
       const rect = canvas.getBoundingClientRect();
       const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
-      if (x < CX - 60) turn(-1);
-      else if (x > CX + 60) turn(1);
+      if (x < CX - 30) turn(-1);
+      else if (x > CX + 30) turn(1);
       else target = Math.round(target);
       return;
     }

@@ -11,7 +11,7 @@ type Nudge = { node: Text; holder: HTMLElement | null; x: number; y: number };
 
 // Boxes centred in a space an odd number of design pixels wide or tall (dialogs, the pass, the title
 // lettering, small bars) are nudged the same way, as a whole, before their text is measured.
-const BOXES = '.menu-card, .pass, .title-logo, .name-face, .howto-dots, .cmd-xp, .howto .px-icon';
+const BOXES = '.menu-card, .pass, .title-logo, .name-face, .howto-dots, .cmd-xp, .howto .px-icon, .street-row .btn';
 
 const snapBoxes = (root: HTMLElement, frame: DOMRect, zoom: number): void => {
   // In page order, so a box inside a nudged box is measured after its parent has moved.

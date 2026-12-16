@@ -126,3 +126,19 @@ export const capColours = (pixels: readonly (string | null)[], max: number, keep
   }
   return pixels.map((c) => (c === null ? null : (swap.get(c) ?? c)));
 };
+
+// Moves a palette colour along its own ramp by whole steps (negative is darker). Colours on no ramp
+// are left as they are.
+const RAMP_OF = new Map<string, readonly string[]>(
+  Object.values(RAMPS)
+    .reverse()
+    .flatMap((ramp) => ramp.map((hex) => [hex, ramp] as const)),
+);
+
+export const rampStep = (hex: string, steps: number): string => {
+  const key = hex.toLowerCase();
+  const ramp = RAMP_OF.get(key);
+  if (!ramp) return hex;
+  const i = ramp.indexOf(key);
+  return ramp[Math.max(0, Math.min(ramp.length - 1, i + steps))] ?? hex;
+};

@@ -228,12 +228,19 @@
   color: #9383a8;
 }
 
+/* Odds pills take the colour of the stat they test; a gamble on no stat is plain. */
 .choices-window .hint {
   margin-top: 2px;
   height: 22px;
-  background: #752750;
-  color: #ffd6ea;
+  background: #34264f;
+  color: #f6ebef;
   line-height: 18px;
+}
+
+.choices-window .hint[data-stat] {
+  background: var(--stat);
+  color: #090d20;
+  text-shadow: none;
 }
 
 .small-icon {

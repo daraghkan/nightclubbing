@@ -5,21 +5,12 @@ import { poseKey, posePixels } from '../scene/people';
 import type { Pose } from '../scene/people';
 import { PERSON_HEIGHT, PERSON_WIDTH } from '../scene/sprites';
 import type { Look } from '../scene/sprites';
-import { nearest } from '../ui/palette';
+import { rampStep } from '../ui/palette';
 
 export type { Pose };
 
 export const STILL: Pose = { torso: 'idle', legs: 'stand', flip: false, bob: 0 };
 
-const hexToRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
-
-// Darkens a colour towards the night colour, for people at the back of the stage.
-const dim = (hex: string, amount: number): string => {
-  const [r, g, b] = hexToRgb(hex);
-  const night = [10, 6, 20] as const;
-  const mixC = (c: number, n: number): string => Math.round(c * (1 - amount) + n * amount).toString(16).padStart(2, '0');
-  return nearest(`#${mixC(r, night[0])}${mixC(g, night[1])}${mixC(b, night[2])}`);
-};
 
 export interface Shade {
   kind: 'dim';
@@ -28,7 +19,8 @@ export interface Shade {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-// One frame at one art pixel per canvas pixel. dim levels run 0 (full colour) to 5 (darkest).
+// One frame at one art pixel per canvas pixel. dim levels are steps down each colour's ramp: 0 is
+// full colour, 2 is the back of the class stage.
 export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', level: 0 }): HTMLCanvasElement => {
   const key = `${look.key}|${poseKey(pose)}|d${shade.level}`;
   const hit = cache.get(key);
@@ -43,7 +35,7 @@ export const frame = (look: Look, pose: Pose, shade: Shade = { kind: 'dim', leve
     if (colour === null) return;
     const x = i % PERSON_WIDTH;
     const y = Math.floor(i / PERSON_WIDTH);
-    g.fillStyle = shade.level === 0 ? colour : dim(colour, shade.level * 0.13);
+    g.fillStyle = shade.level === 0 ? colour : rampStep(colour, -shade.level);
     g.fillRect(x, y, 1, 1);
   });
   cache.set(key, canvas);

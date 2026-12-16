@@ -2,7 +2,7 @@
 // and change class between nights. Markup reuses the upgrade screen's classes, like src/preNight.ts.
 
 import { CLASSES, CREW, LEVELS, STATS, classById, isClassId } from './data/classes';
-import type { Bonus, OwnerClass } from './data/classes';
+import type { Bonus, OwnerClass, StatId } from './data/classes';
 import {
   classChangeFee,
   crewSlots,
@@ -42,8 +42,8 @@ const escapeHtml = (text: string): string =>
 const money = (value: number): string => `${value < 0 ? '−' : ''}$${Math.abs(value).toLocaleString('en-AU')}`;
 const signed = (value: number): string => (value > 0 ? `+${value}` : `−${Math.abs(value)}`);
 
-const chip = (text: string, tone: 'up' | 'down' | '' = ''): string =>
-  `<span class="chip${tone ? ` ${tone}` : ''}">${escapeHtml(text)}</span>`;
+const chip = (text: string, tone: 'up' | 'down' | '' = '', stat?: StatId): string =>
+  `<span class="chip${tone ? ` ${tone}` : ''}"${stat ? ` data-stat="${stat}"` : ''}>${escapeHtml(text)}</span>`;
 
 const head = (title: string, back: string, label = 'Back'): string => `
   <div class="shop-head">
@@ -71,13 +71,13 @@ export const bonusChips = (bonus: Bonus, share = 1): string => {
   if (bonus.ownSet && share === 1) chips.push(chip('Can play their own set', 'up'));
   Object.entries(bonus.stats ?? {}).forEach(([id, value]) => {
     const stat = STATS.find((s) => s.id === id);
-    if (stat && value) chips.push(chip(`${signed(value)} ${stat.name}`, value > 0 ? 'up' : 'down'));
+    if (stat && value) chips.push(chip(`${signed(value)} ${stat.name}`, value > 0 ? 'up' : 'down', stat.id));
   });
   return chips.join('');
 };
 
 const statLine = (cls: OwnerClass): string =>
-  STATS.map((s) => chip(`${s.name} ${cls.stats[s.id]}`, cls.stats[s.id] >= 7 ? 'up' : cls.stats[s.id] <= 3 ? 'down' : '')).join('');
+  STATS.map((s) => chip(`${s.name} ${cls.stats[s.id]}`, cls.stats[s.id] >= 7 ? 'up' : cls.stats[s.id] <= 3 ? 'down' : '', s.id)).join('');
 
 const classCard = (cls: OwnerClass, action: string, button: string, disabled = false, selected = false): string => `
   <li class="upgrade${selected ? ' selected' : ''}">
@@ -152,7 +152,7 @@ const crewCard = (rpg: RpgState, slot: number, progress: Progress): string => {
         <div class="up-title"><b>${escapeHtml(cls.name)}</b><small class="up-kind">Crew slot ${slot + 1}</small></div>
         <button class="btn buy" data-action="rpg-crew-release" data-slot="${slot}">Let go</button>
       </div>
-      <p class="up-next"><span>Brings</span>${chip(`+${CREW.statBoost} ${STATS.find((s) => s.id === cls.mainStat)?.name ?? ''}`, 'up')}${bonusChips(cls.bonus, CREW.share)}</p>
+      <p class="up-next"><span>Brings</span>${chip(`+${CREW.statBoost} ${STATS.find((s) => s.id === cls.mainStat)?.name ?? ''}`, 'up', cls.mainStat)}${bonusChips(cls.bonus, CREW.share)}</p>
     </li>`;
 };
 
@@ -174,7 +174,7 @@ const renderOwner = (progress: Progress): string => {
           ${owed > 0 ? `<button class="btn buy" data-action="rpg-perk-open">Pick a perk${owed > 1 ? ` (${owed})` : ''}</button>` : ''}
         </div>
         <p class="up-blurb">${escapeHtml(cls.blurb)} Earn XP every night, more for good nights.</p>
-        <p class="up-next"><span>Stats</span>${STATS.map((s) => chip(`${s.name} ${stats[s.id]}`)).join('')}</p>
+        <p class="up-next"><span>Stats</span>${STATS.map((s) => chip(`${s.name} ${stats[s.id]}`, '', s.id)).join('')}</p>
         <p class="up-next"><span>Strength</span>${chip(cls.strength, 'up')}</p>
         <p class="up-next"><span>Weakness</span>${chip(cls.weakness, 'down')}</p>
         ${perks.length > 0 ? `<p class="up-next"><span>Perks</span>${perks.map((p) => chip(p.name)).join('')}</p>` : ''}
@@ -222,7 +222,7 @@ const renderCrew = (progress: Progress): string => `
         <div class="up-title"><b>${escapeHtml(cls.name)}</b></div>
         <button class="btn buy" data-action="rpg-hire" data-id="${cls.id}"${CREW.hireFee > progress.cash ? ' disabled' : ''}>Hire ${money(CREW.hireFee)}</button>
       </div>
-      <p class="up-next"><span>Brings</span>${chip(`+${CREW.statBoost} ${STATS.find((s) => s.id === cls.mainStat)?.name ?? ''}`, 'up')}${bonusChips(cls.bonus, CREW.share)}</p>
+      <p class="up-next"><span>Brings</span>${chip(`+${CREW.statBoost} ${STATS.find((s) => s.id === cls.mainStat)?.name ?? ''}`, 'up', cls.mainStat)}${bonusChips(cls.bonus, CREW.share)}</p>
     </li>`,
   ).join('')}</ul>`;
 
