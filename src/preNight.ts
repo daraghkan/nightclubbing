@@ -71,15 +71,16 @@ const head = (title: string, back: string): string => `
   </div>`;
 
 // One row a style, like the GBA menus: tap to hear it, then the button under the list picks it.
-const genreRow = (id: StyleId | null, name: string, focus: StyleId | null): string => {
+// The card game (src/cards/ui.ts) uses the same rows with its own action.
+export const genreRow = (id: StyleId | null, name: string, focus: StyleId | null, action = 'hear-style'): string => {
   const on = id === focus;
   return `
-    <button class="btn menu-item${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-action="hear-style" data-id="${id ?? 'none'}">
+    <button class="btn menu-item${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-action="${action}" data-id="${id ?? 'none'}">
       <span>${escapeHtml(name)}</span>${on && id !== null ? icon('music', 2, 'Playing') : ''}
     </button>`;
 };
 
-const genrePicker = (rows: readonly string[], pickAction: string, pickLabel: string): string => `
+export const genrePicker = (rows: readonly string[], pickAction: string, pickLabel: string): string => `
   <div class="genre-menu" role="radiogroup" aria-label="Music">${rows.join('')}</div>
   <button class="btn primary genre-pick" data-action="${pickAction}">${escapeHtml(pickLabel)}</button>`;
 

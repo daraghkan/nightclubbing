@@ -48,6 +48,7 @@ import type { CommandMenuProps, MenuSub } from './commandMenu';
 import { keepTextOnPixels } from './ui/pixelSnap';
 import { installGba } from './ui/gba';
 import { mountStage } from './ui/stage';
+import { cardsMusic, cardsScene, cardsStep, handleCards, mountCards, openCardsTest, renderCards } from './cards/ui';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -72,6 +73,8 @@ type Screen =
   | { kind: 'rpg'; view: RpgView }
   // Visiting another player's club from the street (src/online/street.ts).
   | { kind: 'visit'; club: VisitedClub }
+  // The card game, a test mode with its own save (src/cards/).
+  | { kind: 'cards' }
   // Title, save slots and character creation (src/creator/menus.ts).
   | MenuScreen;
 
@@ -665,6 +668,8 @@ const sceneFor = (current: Screen): SceneState => {
         motion: 'live',
       };
     }
+    case 'cards':
+      return cardsScene();
     case 'moment':
       return nightScene(current.night, reactionFor(current.night.current?.id), 'open');
     case 'result':
@@ -704,6 +709,8 @@ const screenHtml = (current: Screen): string => {
       return `${stage(`<div class="shop-cash"><b>${money(progress.cash)}</b></div>${badges()}`, 'contain')}${renderRpg(current.view, progress)}`;
     case 'visit':
       return `${stage('<div class="shop-cash"><span>Visiting</span></div>', 'contain')}${renderVisitPanel(current.club)}`;
+    case 'cards':
+      return renderCards(soundButton());
     case 'title':
     case 'slots':
     case 'create':
@@ -733,6 +740,8 @@ const musicCueFor = (current: Screen): MusicCue => {
     case 'summary':
     case 'rpg':
       return { style: null, intensity: 0 };
+    case 'cards':
+      return cardsMusic();
     // A visited club plays its own music, quietly.
     case 'visit':
       return { style: current.club.progress.lastStyle, intensity: 0.3 };
@@ -758,7 +767,7 @@ const giftsWindow = (): string => {
 
 const render = (): void => {
   unmountMenu();
-  app.className = `screen-${screen.kind}${screen.kind === 'summary' && summaryDetails ? ' details' : ''}`;
+  app.className = `screen-${screen.kind}${screen.kind === 'summary' && summaryDetails ? ' details' : ''}${screen.kind === 'cards' ? ` cards-${cardsStep()}` : ''}`;
   app.innerHTML =
     screenHtml(screen) +
     (howTo === null ? '' : renderHowTo(howTo)) +
@@ -774,6 +783,7 @@ const render = (): void => {
   const slot = app.querySelector<HTMLElement>('.scene-slot');
   if (slot) scene.mount(slot);
   if (screen.kind === 'title' || screen.kind === 'slots' || screen.kind === 'create') unmountMenu = mountMenu(screen, app);
+  if (screen.kind === 'cards') unmountMenu = mountCards(app);
   cueMusic(musicCueFor(screen));
 };
 
@@ -890,6 +900,13 @@ const openNight = (booking: Tonight | null): void => {
 };
 
 const handle = (action: string, target: HTMLElement): void => {
+  // The card game keeps its own state and save; it only tells us when to go back to the title.
+  if (action.startsWith('cards-')) {
+    screen = handleCards(action, target) === 'title' ? { kind: 'title' } : { kind: 'cards' };
+    render();
+    window.scrollTo({ top: 0 });
+    return;
+  }
   if (action === 'gifts-claim') {
     void claimGifts().then((g) => {
       if (g && g.tips > 0) {
@@ -1294,6 +1311,8 @@ if (import.meta.env.DEV) {
   if (isDecorId(decor)) progress = { ...progress, decor };
   // Test links skip the title screen. ?menu=slots|class|look|name|crew|decor opens a menu screen.
   if (['scene', 'moment', 'upgrades', 'owner'].some((key) => params.has(key)) && screen.kind === 'title') screen = { kind: 'start' };
+  // ?cards=class|location|music|night|event|report|shop|over opens the card game on that screen.
+  if (openCardsTest(params.get('cards') ?? '')) screen = { kind: 'cards' };
   const menu = params.get('menu');
   if (menu === 'slots') screen = { kind: 'slots', mode: 'load' };
   if (menu === 'class' || menu === 'look' || menu === 'name' || menu === 'crew' || menu === 'decor') {

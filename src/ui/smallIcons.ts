@@ -21,6 +21,9 @@ const SMALL_ICONS = {
   lock: { rows: ['..ooo..', '.o...o.', 'ooooooo', 'oGGgGGo', 'oGGgGGo', 'ooooooo'], colours: { o: O, G: '#685080', g: O } },
   dice: { rows: ['.ooooo.', 'oPWWWWo', 'oWWPWWo', 'oWWWWPo', '.ooooo.'], colours: { o: O, W: '#f6ebef', P: O } },
   shield: { rows: ['ooooooo', 'oBBwBBo', 'oBBwBBo', '.oBwBo.', '..oBo..', '...o...'], colours: { o: O, B: '#4f86f7', w: '#f6ebef' } },
+  // The card game: vibe (a note) and energy (a bolt).
+  note: { rows: ['...ooo.', '...oPPo', '...oo.o', '.oooo..', 'oPPPo..', '.ooo...'], colours: { o: O, P: '#ff9bce' } },
+  bolt: { rows: ['..oooo.', '.oOOo..', 'oOOoooo', 'oooOOo.', '..oOo..', '..oo...'], colours: { o: O, O: '#ffb36b' } },
 } as const satisfies Readonly<Record<string, SmallIconArt>>;
 
 export type SmallIconKey = keyof typeof SMALL_ICONS;

@@ -1,0 +1,756 @@
+/* The card game (src/cards/ui.ts): the same stage, windows, rows and font as the rest of the game.
+   New here: card frames, one palette ramp a card type, drawn in src/ui/gba.ts (--gba-card-*).
+   Every screen fits the 390 x 844 design stage with no page scroll. */
+
+#app.screen-cards {
+  height: 844px;
+  background: var(--c-night);
+}
+
+.cards-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cards-screen .scene-slot {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 120px;
+  align-items: center;
+}
+
+.cards-screen .panel.cards-panel {
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+}
+
+.cards-panel .up-blurb,
+.cards-panel p {
+  margin: 0;
+}
+
+.cards-screen .sr-only {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.c-cash {
+  color: var(--c-lime);
+}
+
+.c-cred {
+  color: var(--c-gold);
+}
+
+.c-red {
+  color: var(--c-red);
+}
+
+.muted {
+  color: var(--c-muted);
+}
+
+/* ---------- Card faces ---------- */
+
+.card {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 76px;
+  height: 100px;
+  margin: 0;
+  padding: 0;
+  border: 6px solid transparent;
+  border-image: var(--gba-card-crew) 3 / 6px / 0 stretch;
+  background: #211c3e padding-box;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-shadow: var(--shadow);
+  image-rendering: pixelated;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.card.t-staff,
+.card-big.t-staff {
+  border-image-source: var(--gba-card-staff);
+}
+
+.card.t-action,
+.card-big.t-action {
+  border-image-source: var(--gba-card-action);
+}
+
+.card.t-dj,
+.card-big.t-dj {
+  border-image-source: var(--gba-card-dj);
+}
+
+.card.t-venue,
+.card-big.t-venue {
+  border-image-source: var(--gba-card-venue);
+}
+
+.card:active {
+  padding-top: var(--px);
+}
+
+.card:focus-visible {
+  outline: var(--px) solid var(--c-select);
+  outline-offset: var(--px);
+}
+
+.card.empty {
+  border: var(--px) solid var(--c-outline);
+  border-image: none;
+  background: var(--c-slot);
+  box-shadow: inset 0 var(--px) 0 var(--c-wall-mid);
+  cursor: default;
+}
+
+.card.sold {
+  align-items: center;
+  justify-content: center;
+  color: var(--c-dark-grey);
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 2px 6px 0 2px;
+}
+
+/* Energy cost: an orange box, the colour of the energy bolt. */
+.card-cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  border: var(--px) solid var(--c-outline);
+  background: #ffb36b;
+  color: var(--c-ink);
+  text-shadow: none;
+  line-height: 18px;
+}
+
+.card-cost.big {
+  width: 28px;
+  height: 28px;
+  line-height: 24px;
+}
+
+.card.dim .card-cost {
+  background: #9383a8;
+}
+
+.card-name {
+  height: 20px;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.card.dim .card-name {
+  color: var(--c-grey);
+}
+
+.card-fx {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  white-space: nowrap;
+}
+
+.fx .small-icon,
+.fx svg {
+  flex: none;
+}
+
+.fx.warn {
+  color: var(--c-red);
+}
+
+/* ---------- The enlarged card ---------- */
+
+.cards-overlay {
+  z-index: 30;
+}
+
+.card-big {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border: 6px solid transparent;
+  border-image: var(--gba-card-crew) 3 fill / 6px / 0 stretch;
+  background: #211c3e padding-box;
+  image-rendering: pixelated;
+}
+
+.card-big-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-type {
+  margin-left: auto;
+  color: var(--c-muted);
+}
+
+.card-big-name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 20px;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
+}
+
+.card-big-text,
+.card-big-note {
+  margin: 0;
+  line-height: 20px;
+}
+
+.card-big-note {
+  color: var(--c-muted);
+}
+
+.card-big-fx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.card-big-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.card-big-actions .btn.primary {
+  margin-top: 0;
+}
+
+/* ---------- Location pick ---------- */
+
+.loc-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+}
+
+.loc-area {
+  color: var(--c-muted);
+}
+
+.loc-rows {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  margin: 0;
+  row-gap: 0;
+  line-height: 20px;
+}
+
+.loc-rows dt {
+  color: var(--c-muted);
+}
+
+.loc-rows dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.loc-note {
+  line-height: 20px;
+}
+
+.loc-pick {
+  display: flex;
+  gap: 8px;
+}
+
+.loc-pick .btn.primary {
+  margin-top: 0;
+}
+
+.btn.loc-arrow {
+  flex: none;
+  width: 52px;
+  min-height: 48px;
+}
+
+/* Pips: foot traffic and safety on the location window. */
+.pips {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.pips i {
+  width: 12px;
+  height: 12px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-mid);
+}
+
+.pips[data-tone='cyan'] i.on {
+  background: var(--c-cyan);
+}
+
+.pips[data-tone='lime'] i.on {
+  background: var(--c-lime);
+}
+
+/* ---------- The night ---------- */
+
+.cards-night .scene-slot,
+.cards-screen[data-step='night'] .scene-slot {
+  align-items: flex-end;
+}
+
+.cards-hud.window {
+  position: relative;
+  flex: none;
+  z-index: 4;
+  display: block;
+  height: 68px;
+  margin-bottom: -4px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 14px;
+}
+
+.cards-hud .hud-item {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 14px;
+  white-space: nowrap;
+}
+
+.cards-hud .hud-item b {
+  font-weight: normal;
+}
+
+.cards-hud small {
+  font-size: 20px;
+  color: var(--c-dark-grey);
+}
+
+.c-round {
+  left: 10px;
+  top: 8px;
+  color: var(--c-cyan);
+}
+
+.c-energy {
+  left: 196px;
+  top: 8px;
+  color: #ffb36b;
+}
+
+.cards-hud .c-cash {
+  left: 256px;
+  top: 8px;
+}
+
+.c-crowd {
+  left: 10px;
+  top: 34px;
+}
+
+.c-vibe {
+  left: 124px;
+  top: 34px;
+}
+
+.c-trouble {
+  left: 254px;
+  top: 34px;
+}
+
+/* Ten segments; the last trouble segment is the raid line. */
+.seg-gauge {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--c-ink);
+}
+
+.seg-gauge i {
+  width: 8px;
+  height: 10px;
+  background: var(--c-wall-mid);
+}
+
+.seg-gauge[data-tone='pink'] i.on {
+  background: #fa4eaa;
+  box-shadow: inset 0 2px 0 #ff9bce;
+}
+
+.seg-gauge[data-tone='red'] i.on {
+  background: #e5484d;
+  box-shadow: inset 0 2px 0 #ff8f7a;
+}
+
+.seg-gauge[data-tone='red'] i:last-child:not(.on) {
+  background: #4a1a24;
+}
+
+.cards-night {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 8px;
+  background: var(--c-night);
+}
+
+.cards-night > .btn.primary {
+  margin: 0 8px;
+}
+
+/* The table: venue slots, staff on shift, and the licence strikes. */
+.cards-table {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px;
+}
+
+.cards-night .cards-table {
+  margin-top: -2px;
+  border-top: var(--px) solid var(--c-wall-light);
+  background: var(--c-wall-dark);
+}
+
+.table-label {
+  color: var(--c-muted);
+  margin-right: 2px;
+}
+
+.table-tile {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.table-tile.t-venue {
+  border-color: #5140a0;
+  box-shadow: inset 0 var(--px) 0 #8d66e8;
+}
+
+.table-tile.t-staff {
+  border-color: #16204f;
+  background: #2a4cb0;
+  box-shadow: inset 0 var(--px) 0 #4f86f7;
+}
+
+.table-tile.empty {
+  cursor: default;
+}
+
+.strikes-label {
+  margin-left: auto;
+}
+
+.strikes {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cards-night p {
+  margin: 0;
+}
+
+.strikes i {
+  width: 12px;
+  height: 12px;
+  border: var(--px) solid var(--c-outline);
+  background: var(--c-wall-mid);
+}
+
+.strikes i.on {
+  background: var(--c-red);
+}
+
+/* The door: who or what is waiting, or the round so far. Fixed height, so the hand never moves. */
+.door-block {
+  display: flex;
+  flex-direction: column;
+  height: 268px;
+  padding: 0 4px;
+}
+
+.door-block > .tab {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 -12px 12px;
+}
+
+.door-story.story-window {
+  min-height: 0;
+  height: 118px;
+  padding: 10px 10px 6px;
+  overflow: hidden;
+}
+
+.door-story .portrait {
+  margin-top: 2px;
+}
+
+.door-story .story-bubble {
+  min-height: 0;
+  height: 96px;
+  padding: 6px 6px 4px 10px;
+  line-height: 20px;
+  overflow: hidden;
+}
+
+.door-story .story-bubble b {
+  color: #752750;
+}
+
+.door-answers.choices-window {
+  flex: 1 1 auto;
+  padding: 8px 10px 6px 0;
+}
+
+.door-answers .menu {
+  gap: 8px;
+  padding-left: 28px;
+}
+
+.door-answers .btn.menu-item {
+  min-height: 56px;
+  padding: 4px 8px 4px 10px;
+}
+
+.door-answers .btn.menu-item::before {
+  top: 16px;
+}
+
+.door-answers .choice-label {
+  padding-top: 2px;
+}
+
+.answer-fx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--c-text);
+}
+
+.door-answers .menu-item:disabled .answer-fx {
+  color: var(--c-dark-grey);
+}
+
+.door-answers .hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 22px;
+  margin-top: 2px;
+  padding: 0 6px;
+  background: #34264f;
+  color: #ffb36b;
+  line-height: 18px;
+}
+
+.door-log {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 10px 8px;
+  overflow: hidden;
+}
+
+.door-hint {
+  color: var(--c-cyan);
+}
+
+.log-new {
+  color: var(--c-text);
+}
+
+.log-old {
+  color: var(--c-dark-grey);
+}
+
+/* The hand: five cards across, 2 apart. */
+.hand {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  height: 100px;
+}
+
+.cards-night .btn.end-round {
+  flex: none;
+}
+
+/* ---------- Report, shop, menu, end of a run ---------- */
+
+.report-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.report-rows {
+  grid-template-columns: 150px 1fr;
+}
+
+.report-alert {
+  color: var(--c-red);
+}
+
+.trend-window {
+  padding: 6px 10px;
+}
+
+.cards-shop .shop-offers {
+  height: auto;
+  margin: 0 -8px;
+}
+
+.offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.price {
+  height: 20px;
+  color: var(--c-lime);
+}
+
+.price.short {
+  color: var(--c-dark-grey);
+}
+
+.cards-shop .cards-table {
+  padding: 0;
+}
+
+.shop-cred {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-menu.menu {
+  gap: 6px;
+}
+
+.shop-menu .btn.menu-item {
+  min-height: var(--tap);
+}
+
+.shop-menu .btn.menu-item::before {
+  top: 12px;
+}
+
+.menu-note {
+  color: var(--c-muted);
+}
+
+.deck-window {
+  max-height: 780px;
+}
+
+.deck-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-height: 540px;
+  overflow-y: auto;
+  margin: 0 -6px;
+}
+
+.cards-run {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px 8px;
+}
+
+.cards-how {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.cards-how .small-icon {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.cards-menu .menu .btn.menu-item,
+.cards-over .menu .btn.menu-item {
+  min-height: var(--tap);
+}
+
+.cards-menu .menu .btn.menu-item::before,
+.cards-over .menu .btn.menu-item::before {
+  top: 12px;
+}
+
+/* Class pick: the class stage from character creation, with the card game's info window. */
+.cards-class .class-line {
+  line-height: 20px;
+}
+
+.class-cards {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.class-cards .card {
+  cursor: default;
+}
