@@ -1,6 +1,6 @@
 /* Check-in overlay. Built on the how-to window; only the few extra pieces it needs live here. */
 .checkin-card {
-  max-height: calc(100dvh - 32px);
+  max-height: calc(844px - 32px);
   overflow-y: auto;
   align-items: stretch;
   text-align: left;
@@ -14,19 +14,20 @@
   margin: 0;
   padding-left: 1.1em;
   color: var(--c-muted);
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .checkin-note {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-amber) !important;
 }
 
 .checkin-reward {
-  font-size: 24px;
-  line-height: 28px;
-  font-weight: 700;
+  font-size: 20px;
+  line-height: 20px;
+  letter-spacing: var(--px);
+  text-shadow: var(--bold);
   color: var(--c-lime) !important;
 }
 
@@ -38,7 +39,6 @@
 
 .checkin-picks small {
   color: var(--c-muted);
-  font-weight: 400;
 }
 
 .checkin-tester {
@@ -61,7 +61,7 @@
 }
 
 .checkin-credit {
-  font-size: 16px !important;
+  font-size: 20px;
   color: var(--c-muted) !important;
   text-align: center;
 }

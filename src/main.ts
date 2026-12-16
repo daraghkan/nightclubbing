@@ -41,6 +41,8 @@ import { icon, iconUrl } from './ui/icons';
 import { commandPanel, countBadge, isMenuSub, xpBar } from './commandMenu';
 import type { CommandMenuProps, MenuSub } from './commandMenu';
 import { keepTextOnPixels } from './ui/pixelSnap';
+import { installGba } from './ui/gba';
+import { mountStage } from './ui/stage';
 import type { IconKey } from './ui/icons';
 
 type Screen =
@@ -71,6 +73,8 @@ type Screen =
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing #app root element');
 const app: HTMLDivElement = root;
+installGba();
+mountStage(app);
 
 let progress: Progress = loadProgress();
 // The game opens on the title screen. The dev test links further down skip it.
@@ -1241,7 +1245,7 @@ if (import.meta.env.DEV) {
 }
 if (testLink?.preset !== undefined || testLink?.moment !== undefined) openNight(null);
 render();
-keepTextOnPixels(document.body);
+keepTextOnPixels(app);
 startSync();
 // A friend's pass link opens the game with ?invite=<code>; rewards show on the street screen when earned.
 captureInvite();

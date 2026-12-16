@@ -3,8 +3,8 @@
 
 .sr-only {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: 2px;
+  height: 2px;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
@@ -21,12 +21,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 10px 12px 12px;
 }
 
 .menu-screen .shop-head h2 {
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .head-buttons {
@@ -43,7 +43,7 @@
 /* The main button stays in reach at the bottom while the screen scrolls. */
 .create-screen > .btn.primary {
   position: sticky;
-  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  bottom: 8px;
   z-index: 5;
 }
 
@@ -54,7 +54,7 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: 100dvh;
+  min-height: 844px;
 }
 
 .title-logo {
@@ -78,8 +78,8 @@
 
 .title-menu .btn.menu-item {
   min-height: 52px;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .title-menu .btn.menu-item:disabled {
@@ -103,9 +103,9 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 16px;
+  font-size: 20px;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -133,7 +133,7 @@
 }
 
 .screen-title .btn.sound-toggle {
-  top: calc(env(safe-area-inset-top) + 8px);
+  top: 8px;
   bottom: auto;
 }
 
@@ -147,7 +147,7 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 4, 13, 0.85);
+  background: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .menu-card {
@@ -161,7 +161,7 @@
 
 .menu-card p {
   margin: 0;
-  line-height: 22px;
+  line-height: 20px;
 }
 
 .menu-card a {
@@ -212,18 +212,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .save-info b {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-gold);
   overflow-wrap: anywhere;
 }
 
 .save-date {
   color: var(--c-muted);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .save-actions {
@@ -267,8 +267,8 @@
   top: 42%;
   width: var(--tap);
   padding: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
   z-index: 2;
 }
 
@@ -314,8 +314,8 @@
 
 .class-info p {
   margin: 0;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .class-blurb {
@@ -332,7 +332,7 @@
   margin: 4px 0 0;
   padding: 0;
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 
 .stat-bars li {
@@ -340,7 +340,7 @@
   grid-template-columns: 64px 1fr 22px;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .stat-bars b {
@@ -437,7 +437,7 @@
 }
 
 .ed-label {
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -452,8 +452,8 @@
 
 .ed-cycle .btn {
   padding: 0;
-  font-size: 24px;
-  line-height: 28px;
+  font-size: 20px;
+  line-height: 20px;
 }
 
 .ed-swatches {
@@ -469,7 +469,7 @@
   border: var(--px) solid var(--c-outline);
   clip-path: var(--notch);
   background: var(--sw, var(--c-ink));
-  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 rgba(0, 0, 0, 0.35);
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -2) 0 var(--c-outline);
   cursor: pointer;
 }
 
@@ -549,7 +549,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--c-muted);
 }
 
@@ -561,7 +561,7 @@
   border-radius: 0;
   background: var(--c-ink);
   color: var(--c-text);
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .name-fields input:focus-visible {
@@ -591,7 +591,7 @@
 
 .decor-info p {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -611,16 +611,16 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-height: var(--tap);
-  padding: 3px 2px 4px;
+  padding: 4px 2px 4px;
   border: var(--px) solid var(--c-slot-edge);
   clip-path: var(--notch);
   background: var(--c-slot);
   color: var(--c-muted);
   font-family: var(--font-pixel);
-  font-size: 16px;
-  line-height: 18px;
+  font-size: 20px;
+  line-height: 20px;
   text-align: center;
   cursor: pointer;
 }
@@ -646,7 +646,7 @@
 
 .decor-note {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
   line-height: 20px;
 }
 
@@ -656,7 +656,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 6px 4px 10px;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .decor-row span {

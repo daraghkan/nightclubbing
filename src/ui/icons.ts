@@ -30,7 +30,7 @@ const INK: Readonly<Record<string, string>> = {
   b: PALETTE.wood,
   U: PALETTE.sirenBlue,
   u: PALETTE.police,
-  S: '#eab485',
+  S: '#f2bd8c',
 };
 
 const ICONS = {

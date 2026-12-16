@@ -1124,39 +1124,25 @@ export const createClubScene = (): ClubScene => {
     if (canvas.isConnected) drawStill();
   };
 
-  // Scale by whole device pixels so every scene pixel is the same size. The slot's CSS decides
-  // how much of the height shows; the canvas sits at the bottom and the top is cut off if needed.
+  // One scene pixel is one art pixel: two design pixels inside the stage (src/ui/stage.ts), so the
+  // scene has the same pixel size as everything else on screen. The slot's CSS decides how much of
+  // the height shows; the canvas sits at the bottom and the top is cut off if needed.
+  const ART = 2;
   const fit = (): void => {
     const slot = canvas.parentElement;
     if (!slot) return;
-    const ratio = window.devicePixelRatio || 1;
+    canvas.style.width = `${SCENE_WIDTH * ART}px`;
+    canvas.style.height = `${SCENE_HEIGHT * ART}px`;
     // A slot marked data-fit="room" (the decor picker) shows the room from the ceiling down to the
-    // middle of the dance floor, at whole pixels, no taller than a third of the screen.
+    // middle of the dance floor.
     if (slot.dataset.fit === 'room') {
-      const byWidth = Math.floor((slot.clientWidth * ratio) / SCENE_WIDTH);
-      const byHeight = Math.floor((window.innerHeight * 0.34 * ratio) / ROOM_VIEW.height);
-      const cssScale = Math.max(1, Math.min(byWidth, byHeight)) / ratio;
-      canvas.style.width = `${SCENE_WIDTH * cssScale}px`;
-      canvas.style.height = `${SCENE_HEIGHT * cssScale}px`;
-      canvas.style.marginTop = `${-ROOM_VIEW.top * cssScale}px`;
-      slot.style.height = `${ROOM_VIEW.height * cssScale}px`;
+      canvas.style.marginTop = `${-ROOM_VIEW.top * ART}px`;
+      slot.style.height = `${ROOM_VIEW.height * ART}px`;
       return;
     }
     canvas.style.marginTop = '';
-    // A slot marked data-fit="contain" (the upgrade shop) shows the whole club, scaled down to fit.
-    if (slot.dataset.fit === 'contain') {
-      const cssScale = Math.min(slot.clientWidth / SCENE_WIDTH, slot.clientHeight / SCENE_HEIGHT);
-      canvas.style.width = `${SCENE_WIDTH * cssScale}px`;
-      canvas.style.height = `${SCENE_HEIGHT * cssScale}px`;
-      return;
-    }
-    const scale = Math.max(1, Math.floor((slot.clientWidth * ratio) / SCENE_WIDTH));
-    const cssWidth = (SCENE_WIDTH * scale) / ratio;
-    const cssHeight = (SCENE_HEIGHT * scale) / ratio;
-    canvas.style.width = `${cssWidth}px`;
-    canvas.style.height = `${cssHeight}px`;
-    slot.style.setProperty('--scene-h', `${cssHeight}px`);
-    slot.style.setProperty('--scene-w', `${cssWidth}px`);
+    slot.style.setProperty('--scene-h', `${SCENE_HEIGHT * ART}px`);
+    slot.style.setProperty('--scene-w', `${SCENE_WIDTH * ART}px`);
   };
 
   const resizeObserver = new ResizeObserver(fit);
