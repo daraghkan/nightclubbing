@@ -1,15 +1,16 @@
-// Turns a night's booking (a music style and a DJ) into the club numbers that src/game.ts plays.
+// Turns a night's booking (a DJ and a door policy) into the club numbers that src/game.ts plays.
+// The music style is looks and sound only: it never changes the numbers.
 // Pure functions only, so the pre-night screen and scripts/simulate-djs.ts share the same rules.
 //
 // How to use it for a night:
 //   1. arrival = rollArrival(dj, levels, Math.random)
-//   2. booked = bookNight({ club, levels, credibility, style, dj, gigsPlayed, arrival, secondStyle, clubNight, door })
+//   2. booked = bookNight({ club, levels, style, dj, gigsPlayed, arrival, secondStyle, clubNight, door })
 //   3. startNight(cash - booked.fee, credibility + booked.credibilityNow, booked.club)
 
 import { applyDoorPolicy } from './data/doorPolicies';
 import type { DoorPolicy } from './data/doorPolicies';
 import type { ClubTier, Dj } from './data/djs';
-import type { MusicStyle, StyleId } from './data/styles';
+import type { MusicStyle } from './data/styles';
 import { levelOf } from './data/upgrades';
 import type { ClubNumbers, UpgradeLevels } from './data/upgrades';
 
@@ -17,17 +18,20 @@ export type Arrival = 'on-time' | 'late' | 'cancelled';
 
 export const DJ_LATE_MOMENT = 'dj-late';
 
-// Booked for a style they do not list, a DJ brings this share of their draw and credibility.
-export const OFF_STYLE_SHARE = 0.5;
 // Share of a guest's fee you lose when they cancel (flights and hotel). Residents refund it all.
 export const GUEST_CANCEL_KEEP = 0.25;
 // Credibility lost the moment a booked DJ cancels on the day.
 export const CANCEL_CREDIBILITY: Readonly<Record<Dj['kind'], number>> = { resident: 1, guest: 4 };
 
-// The second room plays its own style to its own, smaller crowd: this share of that style's numbers.
-export const SECOND_ROOM_SHARE = 0.5;
+// Every night's music, whatever the style: the numbers House used to add, so the economy is unchanged.
+export const NIGHT_MUSIC = {
+  startCrowd: 10,
+  crowdDriftPerMoment: 1,
+  barSpendPerHead: 0.1,
+  credibilityPerNight: 1,
+} as const;
 
-// The weekly club night: nights in its style bring regulars, and more of them each time it runs.
+// The weekly club night: once bought, every night brings regulars, and more of them each night it runs.
 export const CLUB_NIGHT = {
   startCrowd: 10,
   credibilityPerNight: 2,
@@ -99,20 +103,19 @@ export const rollArrival = (dj: Dj, levels: UpgradeLevels, random: () => number)
 };
 
 export interface ClubNightState {
-  style: StyleId;
-  // Club nights already held in this style.
+  // Club nights already held.
   held: number;
 }
 
 export interface BookingInput {
   club: ClubNumbers;
   levels: UpgradeLevels;
-  credibility: number;
+  // Tonight's music. Looks and sound only.
   style: MusicStyle;
   dj: Dj;
   gigsPlayed: number;
   arrival: Arrival;
-  // Used only with the Second room add-on, and only if it differs from style.
+  // Used only with the Second room add-on, and only if it differs from style. Looks and sound only.
   secondStyle: MusicStyle | null;
   // Used only with the Club night add-on.
   clubNight: ClubNightState | null;
@@ -130,8 +133,7 @@ export interface BookedNight {
   fullFee: number;
   // Credibility change before the night starts (a cancellation).
   credibilityNow: number;
-  playsFavourite: boolean;
-  // True when tonight's style is the club night's style.
+  // True when the Club night add-on is bought.
   isClubNight: boolean;
   secondStyle: MusicStyle | null;
 }
@@ -140,28 +142,23 @@ export const regularsFor = (held: number): number =>
   CLUB_NIGHT.startCrowd + CLUB_NIGHT.regularsPerNight * Math.min(Math.max(0, held), CLUB_NIGHT.maxNights);
 
 export const bookNight = (input: BookingInput): BookedNight => {
-  const { club, levels, credibility, style, dj, gigsPlayed, arrival } = input;
+  const { club, levels, style, dj, gigsPlayed, arrival } = input;
   const numbers = djAt(dj, gigsPlayed);
-  const playsFavourite = dj.styles.includes(style.id);
-  const share = playsFavourite ? 1 : OFF_STYLE_SHARE;
 
   const cancelled = arrival === 'cancelled';
   const late = arrival === 'late';
-  const djOpening = cancelled || late ? 0 : numbers.openingDraw * share;
-  const djDraw = cancelled ? 0 : numbers.draw * share;
-  const djSpend = cancelled ? 0 : numbers.spendPerHead * share;
-  const djCredibility = cancelled ? 0 : (numbers.credibility * share) / (late ? 2 : 1);
+  const djOpening = cancelled || late ? 0 : numbers.openingDraw;
+  const djDraw = cancelled ? 0 : numbers.draw;
+  const djSpend = cancelled ? 0 : numbers.spendPerHead;
+  const djCredibility = cancelled ? 0 : numbers.credibility / (late ? 2 : 1);
 
   const second =
     levelOf(levels, 'second-room') > 0 && input.secondStyle !== null && input.secondStyle.id !== style.id
       ? input.secondStyle
       : null;
-  const fromStyles = (pick: (s: MusicStyle) => number): number =>
-    pick(style) + (second ? pick(second) * SECOND_ROOM_SHARE : 0);
-  const styleSpend = fromStyles((s) => s.barSpendPerHead + (s.spendPerTenCredibility * credibility) / 10);
 
-  const isClubNight = levelOf(levels, 'clubnight') > 0 && input.clubNight !== null && input.clubNight.style === style.id;
-  const regulars = isClubNight && input.clubNight ? regularsFor(input.clubNight.held) : 0;
+  const isClubNight = levelOf(levels, 'clubnight') > 0;
+  const regulars = isClubNight ? regularsFor(input.clubNight?.held ?? 0) : 0;
   const clubNightCred = isClubNight ? CLUB_NIGHT.credibilityPerNight : 0;
   const clubNightRisk = isClubNight ? CLUB_NIGHT.startRisk : 0;
 
@@ -173,15 +170,11 @@ export const bookNight = (input: BookingInput): BookedNight => {
 
   const tonightClub: ClubNumbers = {
     ...club,
-    startCrowd: club.startCrowd + Math.round(fromStyles((s) => s.baseCrowd) + djOpening + regulars),
-    crowdDriftPerMoment: club.crowdDriftPerMoment + Math.round(fromStyles((s) => s.drawPerMoment) + djDraw),
-    barSpendPerHead: Math.max(0.1, club.barSpendPerHead + styleSpend + djSpend),
-    riskCreepPerMoment: Math.max(0, club.riskCreepPerMoment + Math.round(fromStyles((s) => s.riskPerMoment))),
-    lateRiskCreep: Math.max(0, club.lateRiskCreep + Math.round(fromStyles((s) => s.riskPerMoment))),
-    startRisk: Math.max(0, club.startRisk + Math.round(fromStyles((s) => s.startRisk)) + clubNightRisk),
-    cashPerMoment: club.cashPerMoment + Math.round(fromStyles((s) => s.cashPerMoment)),
-    credibilityPerNight:
-      club.credibilityPerNight + Math.round(fromStyles((s) => s.credibilityPerNight) + djCredibility + clubNightCred),
+    startCrowd: club.startCrowd + Math.round(NIGHT_MUSIC.startCrowd + djOpening + regulars),
+    crowdDriftPerMoment: club.crowdDriftPerMoment + Math.round(NIGHT_MUSIC.crowdDriftPerMoment + djDraw),
+    barSpendPerHead: Math.max(0.1, club.barSpendPerHead + NIGHT_MUSIC.barSpendPerHead + djSpend),
+    startRisk: Math.max(0, club.startRisk + clubNightRisk),
+    credibilityPerNight: club.credibilityPerNight + Math.round(NIGHT_MUSIC.credibilityPerNight + djCredibility + clubNightCred),
     blockedMoments,
   };
   return {
@@ -189,7 +182,6 @@ export const bookNight = (input: BookingInput): BookedNight => {
     fee: Math.round(fee),
     fullFee,
     credibilityNow: cancelled ? -CANCEL_CREDIBILITY[dj.kind] : 0,
-    playsFavourite,
     isClubNight,
     secondStyle: second,
   };

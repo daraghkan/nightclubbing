@@ -29,8 +29,8 @@ export interface Progress {
   lastDoor: DoorPolicyId;
   // Nights each resident has played here (they grow with each gig).
   residentGigs: Readonly<Record<string, number>>;
-  // The weekly club night's style and how many club nights have run in it.
-  clubNight: { style: StyleId; held: number } | null;
+  // How many club nights have run since the Club night add-on was bought.
+  clubNight: { held: number } | null;
   // The owner's class, XP, perks and crew. Null until the player picks a class (older saves too).
   rpg: RpgState | null;
   // The player's name and look. The look is null until it is made (older saves use the class look).
@@ -102,9 +102,8 @@ const parseGigs = (value: unknown): Record<string, number> => {
 const parseClubNight = (value: unknown): Progress['clubNight'] => {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
-  if (!isStyleId(v.style)) return null;
   const held = typeof v.held === 'number' && Number.isInteger(v.held) && v.held > 0 ? v.held : 0;
-  return { style: v.style, held };
+  return { held };
 };
 
 const parseRpg = (value: unknown): RpgState | null => {

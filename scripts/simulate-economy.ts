@@ -80,7 +80,6 @@ const playNight = (cash: number, credibility: number, levels: UpgradeLevels, ros
   const booked = bookNight({
     club: clubNumbers(working),
     levels: working,
-    credibility,
     style,
     dj,
     gigsPlayed: 0,

@@ -14,7 +14,7 @@ Background music for Nightclubbing, made in code with the Web Audio API (`src/au
 
 Each recording raises the crowd intensity from 0.15 to 1 over its first 20 seconds or so, so you hear layers come in: drums and bass first, then hats, chords, lead and extra percussion. Each style has three 8-bar variations that rotate through the night.
 
-In the game, the music is the style booked on the pre-night screen. It starts after the player's first tap (phones block sound before one), gets busier as the room fills, stops at closing or a police shutdown, and has a Music on/off button over the scene that is remembered in this browser.
+In the game, the music is the style booked on the pre-night screen. On the music step, tapping a style plays a 4-bar loop of it at full intensity, switching at once; the loop stops when the player moves on to the door policy or goes back. The music is sound only and never changes the night's numbers. It starts after the player's first tap (phones block sound before one), gets busier as the room fills, stops at closing or a police shutdown, and has a Music on/off button over the scene that is remembered in this browser.
 
 ## Listening live
 

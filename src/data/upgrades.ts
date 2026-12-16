@@ -219,13 +219,13 @@ export const UPGRADES: readonly Upgrade[] = [
     category: 'rooms',
     icon: 'rooms',
     title: 'Second room',
-    blurb: 'Play a second music style at the same time, for a second crowd.',
+    blurb: 'A second dance floor with its own music, for a second crowd.',
     levels: [
       {
         cost: 7000,
         name: 'Second room',
         effect: { capacity: 60, crowdDriftPerMoment: 3 },
-        notes: ['Pick a second style each night: half its crowd, cash and credibility'],
+        notes: ['Pick the second room\'s music each night. Sound only: the numbers stay the same'],
       },
     ],
     requires: [{ id: 'sound', level: 1 }],
@@ -503,13 +503,13 @@ export const UPGRADES: readonly Upgrade[] = [
     category: 'unlocks',
     icon: 'calendar',
     title: 'Club night',
-    blurb: 'Pick a style for your regular night, like Techno Tuesdays. Its regulars come back, and bring friends.',
+    blurb: 'A regular weekly night with a name people know. Its regulars come back, and bring friends.',
     levels: [
       {
         cost: 3500,
         name: 'Weekly club night',
         effect: {},
-        notes: ['Nights in your club night style: +2 credibility and regulars at opening', 'More regulars each club night, up to +30'],
+        notes: ['Every night: +2 credibility and regulars at opening', 'More regulars each night, up to +30'],
       },
     ],
     requires: [{ id: 'sound', level: 1 }],

@@ -21,12 +21,19 @@ export interface MusicStatus {
   readonly context: AudioContextState | 'none';
 }
 
+export interface StartOptions {
+  /** Switch on the next step instead of waiting for the end of the bar. For previews. */
+  readonly immediate?: boolean;
+  /** Repeat only the first this many bars, for a short preview loop. Left out, the night plays through. */
+  readonly loopBars?: number;
+}
+
 export interface MusicPlayer {
   /**
    * Starts a style, or switches to it at the next bar if another is playing.
    * Call it from a tap or click handler the first time: phones only allow sound after a user gesture.
    */
-  start(style: StyleId): Promise<void>;
+  start(style: StyleId, options?: StartOptions): Promise<void>;
   /** Fades out and stops. The audio context is suspended to save battery. */
   stop(): void;
   /** 0 to 1. Layers fade in as the crowd grows: drums and bass always, then hats, chords and lead. */
@@ -58,6 +65,8 @@ export const createMusicPlayer = (): MusicPlayer => {
   let muteGain: GainNode | null = null;
   let style: StyleId | null = null;
   let pending: StyleId | null = null;
+  let switchNow = false;
+  let loopSteps: number | null = null;
   let playing = false;
   let pausedByHiddenTab = false;
   let step = 0;
@@ -95,12 +104,14 @@ export const createMusicPlayer = (): MusicPlayer => {
     // After a long stall (a slow phone, a debugger), skip ahead rather than play a burst of late notes.
     if (nextTime < ctx.currentTime - 0.2) nextTime = ctx.currentTime + 0.05;
     while (nextTime < horizon) {
-      if (pending !== null && step % STEPS_PER_BAR === 0) {
+      if (pending !== null && (switchNow || step % STEPS_PER_BAR === 0)) {
         style = pending;
         pending = null;
+        switchNow = false;
         step = 0;
         tuneEcho(mix, STYLES[style], nextTime);
       }
+      if (loopSteps !== null && step >= loopSteps) step = 0;
       const current = STYLES[style];
       scheduleStep(mix, current, step, nextTime, intensity);
       nextTime += stepSeconds(current);
@@ -163,8 +174,9 @@ export const createMusicPlayer = (): MusicPlayer => {
   }
 
   return {
-    async start(next) {
+    async start(next, options = {}) {
       const audio = ensureContext();
+      loopSteps = options.loopBars === undefined ? null : Math.max(1, Math.round(options.loopBars)) * STEPS_PER_BAR;
       if (suspendTimer !== null) clearTimeout(suspendTimer);
       suspendTimer = null;
       // Call resume before any await so it counts as part of the user's tap.
@@ -172,6 +184,7 @@ export const createMusicPlayer = (): MusicPlayer => {
       pausedByHiddenTab = false;
       if (playing && style !== null) {
         pending = next === style ? null : next;
+        switchNow = pending !== null && options.immediate === true;
         return resumed;
       }
       style = next;
@@ -184,6 +197,7 @@ export const createMusicPlayer = (): MusicPlayer => {
       if (!ctx) return;
       playing = false;
       pending = null;
+      switchNow = false;
       pausedByHiddenTab = false;
       clearTimer();
       fadeTo(0, FADE_SECONDS);
