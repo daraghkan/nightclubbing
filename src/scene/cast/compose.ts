@@ -8,6 +8,8 @@ import { ANIMS, POSES, SIZE, bodyFrame } from './body';
 import type { Anim, BaseId, Cell, View } from './body';
 import { BOTTOMS, HAIRS, HATS, PROPS, TOPS } from './parts';
 import type { BottomId, Grid, HairId, HatId, PropId, TopId } from './parts';
+import { ownerSheet } from './ownerLook';
+import type { OwnerId, Recolour } from './ownerLook';
 import { CLOTH, HAIR, OUTLINE, SHOES, SKINS, shade } from './ramps';
 import type { ClothId, HairColourId, Ramp, ShoeId } from './ramps';
 
@@ -27,6 +29,9 @@ export interface Person {
   bottomColour: ClothId;
   shoes: ShoeId;
   prop: PropId;
+  // A designed owner shown instead of the generated person, recoloured only (ownerLook.ts).
+  owner?: OwnerId;
+  recolour?: Recolour;
 }
 
 export type Pixels = (string | null)[];
@@ -166,6 +171,7 @@ export interface Sheet {
 // Every frame of a person, SE and NE. If the outfit needs more than 16 colours, the least used fold
 // into their nearest neighbours once for the whole person, so no colour flickers between frames.
 export const composePerson = (person: Person): Sheet => {
+  if (person.owner) return ownerSheet({ ...person, owner: person.owner });
   const views: readonly View[] = ['SE', 'NE'];
   const raw = views.flatMap((view) => ANIMS.flatMap((anim) => [0, 1, 2, 3].map((f) => composeFrame(person, anim, f, view).pixels)));
   const all = raw.flat();

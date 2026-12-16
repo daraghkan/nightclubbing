@@ -9,6 +9,7 @@ import { BASE_IDS } from './body';
 import type { Person } from './compose';
 import { BOTTOM_IDS, CROWD_PROPS, HAIR_IDS, HAT_IDS, TOP_IDS } from './parts';
 import type { PropId } from './parts';
+import type { OwnerId } from './ownerLook';
 import { CROWD_CLOTH, HAIR_COLOUR_IDS, RESERVED, SHOE_IDS, SKINS } from './ramps';
 
 const look = (parts: Partial<Person>): Person => ({
@@ -28,8 +29,12 @@ const look = (parts: Partial<Person>): Person => ({
   ...parts,
 });
 
+// Classes drawn as a designed owner, recoloured only. The others are generated people until their
+// owners are drawn; each new owner drops in here and in OWNER_DEFS (ownerLook.ts).
+export const CLASS_OWNER: Readonly<Partial<Record<ClassId, OwnerId>>> = { promoter: 'promoter', dj: 'dj', bouncer: 'ex-bouncer' };
+
 // Each class's signature look; its prop belongs to the player and crew of that class only.
-export const CLASS_CAST: Readonly<Record<ClassId, Person>> = {
+const CLASS_GENERATED: Readonly<Record<ClassId, Person>> = {
   promoter: look({ base: 'slim', skin: 1, hair: 'long', hairColour: 'pink', top: 'jacket', topColour: 'pink', topColour2: 'black', bottomColour: 'black', prop: 'passes' }),
   dj: look({ base: 'medium', skin: 4, hair: 'spiky', hairColour: 'platinum', top: 'jacket', topColour: 'teal', topColour2: 'white', bottomColour: 'charcoal', prop: 'headphones' }),
   bouncer: look({ base: 'stocky', skin: 5, hair: 'buzz', hairColour: 'brown', top: 'highneck', topColour: 'black', topColour2: 'charcoal', bottomColour: 'charcoal', shoes: 'black', prop: 'earpiece' }),
@@ -38,6 +43,13 @@ export const CLASS_CAST: Readonly<Record<ClassId, Person>> = {
   raver: look({ base: 'slim', skin: 3, hair: 'buns', hairColour: 'green', top: 'tank', topColour: 'black', bottom: 'shorts', bottomColour: 'white', shoes: 'white', prop: 'glowstick' }),
   influencer: look({ base: 'medium', skin: 4, hair: 'ponytail', hairColour: 'violet', top: 'crop', topColour: 'rose', bottom: 'skirt', bottomColour: 'grey', shoes: 'white', prop: 'selfie' }),
 };
+
+export const CLASS_CAST: Readonly<Record<ClassId, Person>> = Object.fromEntries(
+  Object.entries(CLASS_GENERATED).map(([id, p]) => {
+    const owner = CLASS_OWNER[id as ClassId];
+    return [id, owner ? { ...p, owner } : p];
+  }),
+) as Record<ClassId, Person>;
 
 export const STAFF_CAST = {
   bouncer: look({ base: 'stocky', skin: 1, hair: 'buzz', top: 'jacket', topColour: 'black', topColour2: 'charcoal', shoes: 'black', prop: 'earpiece' }),

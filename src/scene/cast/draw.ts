@@ -14,7 +14,7 @@ export type { Facing };
 
 // A stable key for a person, for the caches.
 const keyOf = (p: Person): string =>
-  [p.base, p.skin, p.hair, p.hairColour, p.hat, p.hatColour, p.top, p.topColour, p.topColour2, p.bottom, p.bottomColour, p.shoes, p.prop].join('|');
+  [p.base, p.skin, p.hair, p.hairColour, p.hat, p.hatColour, p.top, p.topColour, p.topColour2, p.bottom, p.bottomColour, p.shoes, p.prop, p.owner ?? '', JSON.stringify(p.recolour ?? {})].join('|');
 
 const sheets = new Map<string, Sheet>();
 const canvases = new Map<string, HTMLCanvasElement>();
