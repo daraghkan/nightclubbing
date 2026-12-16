@@ -229,7 +229,7 @@
   font-size: 20px;
   line-height: 20px;
   letter-spacing: var(--px);
-  text-shadow: var(--bold);
+  text-shadow: var(--px) var(--px) 0 var(--c-outline);
 }
 
 .card-big-text,
@@ -753,4 +753,13 @@
 
 .class-cards .card {
   cursor: default;
+}
+
+.cards-screen .tab,
+.cards-screen .window-title {
+  text-shadow: var(--px) var(--px) 0 #431c45;
+}
+
+.cards-screen .btn {
+  text-shadow: var(--px) var(--px) 0 var(--c-outline);
 }
