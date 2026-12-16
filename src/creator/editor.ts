@@ -1,22 +1,26 @@
-// The look editor: a big live preview that plays the class move or stands holding the class prop, tabs of options, colour swatches,
+// The look editor: a live preview at 3x that plays the class's select act or stands holding the class prop, tabs of options, colour swatches,
 // a randomise button and a button back to the class look. It keeps its own state and redraws
 // only itself, so the preview keeps moving while the player taps through options.
 
 import type { ClassId } from '../data/classes';
-import { CLOTH_SWATCHES, HAIR_SWATCHES, NAMES, OUTER_CHOICES, PRINT_SWATCHES, classSpec, randomSpec, toLook } from '../looks';
+import { CLOTH_CHOICES, HAIR_COLOUR_CHOICES, NAMES, SHOE_CHOICES, classSpec, randomSpec } from '../looks';
 import type { LookSpec } from '../looks';
-import { BODIES, BOTTOMS, EYE_COLOURS, FOOTWEAR, HAIR_STYLES, HAT_STYLES, SKIN_TONES, TOPS } from '../scene/sprites';
-import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
-import { drawPerson } from './sprite';
+import { BASE_IDS } from '../scene/cast/body';
+import { drawCast } from '../scene/cast/draw';
+import { BOTTOM_IDS, HAIR_IDS, HAT_IDS, TOP_IDS } from '../scene/cast/parts';
+import { CLOTH, HAIR, SHOES, SKINS } from '../scene/cast/ramps';
+import { frameAt } from '../scene/owners';
 import { shadeRuns } from '../ui/shade';
 import type { Run } from '../ui/shade';
 
-export type EditorTab = 'body' | 'hair' | 'clothes' | 'extras';
+export type EditorTab = 'hair' | 'hat' | 'top' | 'bottoms' | 'colours' | 'skin';
 const TABS: readonly { id: EditorTab; name: string }[] = [
-  { id: 'body', name: 'Body' },
   { id: 'hair', name: 'Hair' },
-  { id: 'clothes', name: 'Clothes' },
-  { id: 'extras', name: 'Extras' },
+  { id: 'hat', name: 'Hat' },
+  { id: 'top', name: 'Top' },
+  { id: 'bottoms', name: 'Bottoms' },
+  { id: 'colours', name: 'Colours' },
+  { id: 'skin', name: 'Skin' },
 ];
 
 export interface Editor {
@@ -30,41 +34,39 @@ interface Options {
   onChange: (spec: LookSpec) => void;
 }
 
-const WIDTH = 140;
-const HEIGHT = 236;
-const SCALE = 6;
+// The preview canvas is in art pixels (shown at 2 CSS pixels each); the person stands at 3x.
+const WIDTH = 88;
+const HEIGHT = 100;
+const ZOOM = 3;
 
-type CycleField = 'body' | 'hair' | 'hat' | 'top' | 'bottom' | 'outer' | 'footwear';
-type ColourField = 'hairColour' | 'hatColour' | 'topColour' | 'bottomColour' | 'outerColour' | 'shoeColour';
-type FlagField = 'sunglasses' | 'earrings' | 'chain' | 'harness' | 'belt';
+type CycleField = 'base' | 'hair' | 'hat' | 'top' | 'bottom';
+type ColourField = 'hairColour' | 'hatColour' | 'topColour' | 'topColour2' | 'bottomColour' | 'shoes';
 
 const LISTS: { [K in CycleField]: readonly LookSpec[K][] } = {
-  body: BODIES,
-  hair: HAIR_STYLES,
-  hat: HAT_STYLES,
-  top: TOPS,
-  bottom: BOTTOMS,
-  outer: OUTER_CHOICES,
-  footwear: FOOTWEAR,
+  base: BASE_IDS,
+  hair: HAIR_IDS,
+  hat: HAT_IDS,
+  top: TOP_IDS,
+  bottom: BOTTOM_IDS,
 };
 
 const LABELS: Readonly<Record<CycleField, string>> = {
-  body: 'Build',
+  base: 'Build',
   hair: 'Hair',
   hat: 'Hat',
   top: 'Top',
-  bottom: 'Bottom',
-  outer: 'Outer layer',
-  footwear: 'Footwear',
+  bottom: 'Bottoms',
 };
 
-const FLAGS: readonly { field: FlagField; name: string }[] = [
-  { field: 'sunglasses', name: 'Sunglasses' },
-  { field: 'earrings', name: 'Earrings' },
-  { field: 'chain', name: 'Gold chain' },
-  { field: 'harness', name: 'Harness' },
-  { field: 'belt', name: 'Belt' },
-];
+// The swatch shows each ramp's base step.
+const CLOTH_SWATCHES = CLOTH_CHOICES.map((id) => ({ id, colour: CLOTH[id][1] }));
+const HAIR_SWATCHES = HAIR_COLOUR_CHOICES.map((id) => ({ id, colour: HAIR[id][1] }));
+const SHOE_SWATCHES = SHOE_CHOICES.map((id) => ({ id, colour: SHOES[id][1] }));
+const SKIN_SWATCHES = SKINS.map((ramp, i) => ({ id: String(i), colour: ramp[1] }));
+
+// Tops that show a second colour: the tee's print, the stripes, the shirt under a jacket or waistcoat.
+const TWO_COLOUR: readonly LookSpec['top'][] = ['tee', 'stripes', 'jacket', 'waistcoat'];
+const SECOND_LABEL: Readonly<Partial<Record<LookSpec['top'], string>>> = { tee: 'Print', stripes: 'Stripe', jacket: 'Under', waistcoat: 'Shirt' };
 
 const nameOf = (field: CycleField, value: string): string => (NAMES[field] as Readonly<Record<string, string>>)[value] ?? value;
 
@@ -82,15 +84,14 @@ const cycler = (field: CycleField, spec: LookSpec): string => {
     </div>`;
 };
 
-const swatches = (label: string, field: string, colours: readonly string[], current: string | null, withNone = false): string => `
+const swatches = (label: string, field: ColourField | 'skin', list: readonly { id: string; colour: string }[], current: string): string => `
   <div class="ed-row ed-swatch-row">
     <span class="ed-label">${label}</span>
     <div class="ed-swatches" role="radiogroup" aria-label="${label}">
-      ${withNone ? `<button class="ed-swatch none${current === null ? ' on' : ''}" role="radio" aria-checked="${current === null}" aria-label="None" data-ed="colour" data-field="${field}" data-value=""></button>` : ''}
-      ${colours
+      ${list
         .map(
-          (c, i) =>
-            `<button class="ed-swatch${c === current ? ' on' : ''}" role="radio" aria-checked="${c === current}" aria-label="${label} ${i + 1}" style="--sw:${c}" data-ed="colour" data-field="${field}" data-value="${c}"></button>`,
+          (s, i) =>
+            `<button class="ed-swatch${s.id === current ? ' on' : ''}" role="radio" aria-checked="${s.id === current}" aria-label="${label} ${i + 1}" style="--sw:${s.colour}" data-ed="colour" data-field="${field}" data-value="${s.id}"></button>`,
         )
         .join('')}
     </div>
@@ -98,44 +99,34 @@ const swatches = (label: string, field: string, colours: readonly string[], curr
 
 const controls = (spec: LookSpec, tab: EditorTab): string => {
   switch (tab) {
-    case 'body':
-      return `
-        ${swatches('Skin', 'skin', SKIN_TONES.map((r) => r[3]), SKIN_TONES[spec.skin]?.[3] ?? null)}
-        ${cycler('body', spec)}
-        ${swatches('Eyes', 'eyes', EYE_COLOURS, EYE_COLOURS[spec.eyes] ?? null)}`;
     case 'hair':
       return `
         ${cycler('hair', spec)}
-        ${swatches('Colour', 'hairColour', HAIR_SWATCHES, spec.hairColour)}
+        ${swatches('Colour', 'hairColour', HAIR_SWATCHES, spec.hairColour)}`;
+    case 'hat':
+      return `
         ${cycler('hat', spec)}
-        ${spec.hat === 'police' || spec.hat === 'beanie' ? '<p class="hint ed-note">This hat covers the hair.</p>' : ''}
         ${spec.hat !== 'none' ? swatches('Hat colour', 'hatColour', CLOTH_SWATCHES, spec.hatColour) : ''}`;
-    case 'clothes':
+    case 'top':
+      return cycler('top', spec);
+    case 'bottoms':
+      return cycler('bottom', spec);
+    case 'colours':
       return `
-        ${cycler('top', spec)}
-        ${swatches(spec.bottom === 'dress' ? 'Top and dress' : 'Top colour', 'topColour', CLOTH_SWATCHES, spec.topColour)}
-        ${spec.top === 'tee' || spec.top === 'crop' ? swatches('Print', 'print', PRINT_SWATCHES, spec.print, true) : ''}
-        ${cycler('bottom', spec)}
-        ${spec.bottom === 'dress' ? '' : swatches('Bottom colour', 'bottomColour', CLOTH_SWATCHES, spec.bottomColour)}
-        ${cycler('outer', spec)}
-        ${spec.outer === 'none' || spec.outer === 'waistcoat' ? '' : swatches('Outer colour', 'outerColour', CLOTH_SWATCHES, spec.outerColour)}
-        ${cycler('footwear', spec)}
-        ${swatches('Shoe colour', 'shoeColour', CLOTH_SWATCHES, spec.shoeColour)}`;
-    case 'extras':
+        ${swatches('Top', 'topColour', CLOTH_SWATCHES, spec.topColour)}
+        ${TWO_COLOUR.includes(spec.top) ? swatches(SECOND_LABEL[spec.top] ?? 'Second', 'topColour2', CLOTH_SWATCHES, spec.topColour2) : ''}
+        ${swatches('Bottoms', 'bottomColour', CLOTH_SWATCHES, spec.bottomColour)}
+        ${swatches('Shoes', 'shoes', SHOE_SWATCHES, spec.shoes)}`;
+    case 'skin':
       return `
-        <div class="ed-flags">
-          ${FLAGS.map(
-            (f) =>
-              `<button class="btn secondary ed-flag${spec[f.field] ? ' on' : ''}" aria-pressed="${spec[f.field]}" data-ed="flag" data-field="${f.field}"><span class="ed-tick" aria-hidden="true"></span>${f.name}</button>`,
-          ).join('')}
-        </div>`;
+        ${swatches('Skin', 'skin', SKIN_SWATCHES, String(spec.skin))}
+        ${cycler('base', spec)}`;
   }
 };
 
 export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   let spec = options.spec;
-  let look = toLook(spec);
-  let tab: EditorTab = 'body';
+  let tab: EditorTab = 'hair';
   let dancing = true;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -168,7 +159,6 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
 
   const set = (next: LookSpec): void => {
     spec = next;
-    look = toLook(spec);
     renderControls();
     options.onChange(spec);
   };
@@ -179,7 +169,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
     const field = button.dataset.field ?? '';
     switch (button.dataset.ed) {
       case 'tab':
-        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'body' }).id;
+        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'hair' }).id;
         renderControls();
         return;
       case 'cycle': {
@@ -189,25 +179,17 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
         const at = list.indexOf(String(spec[field as CycleField]));
         const value = list[(at + step + list.length) % list.length];
         if (value === undefined) return;
-        const next = { ...spec, [field]: value } as LookSpec;
-        // A print shows only on a tee or crop top.
-        if (field === 'top' && value !== 'tee' && value !== 'crop') next.print = null;
-        set(next);
+        set({ ...spec, [field]: value } as LookSpec);
         return;
       }
       case 'colour': {
         const value = button.dataset.value ?? '';
-        if (field === 'skin') set({ ...spec, skin: Math.max(0, SKIN_TONES.findIndex((r) => r[3] === value)) });
-        else if (field === 'eyes') set({ ...spec, eyes: Math.max(0, EYE_COLOURS.indexOf(value)) });
-        else if (field === 'print') set({ ...spec, print: value === '' ? null : value });
-        else set({ ...spec, [field as ColourField]: value });
+        if (field === 'skin') set({ ...spec, skin: Math.max(0, Math.min(SKINS.length - 1, Number(value))) });
+        else set({ ...spec, [field as ColourField]: value } as LookSpec);
         return;
       }
-      case 'flag':
-        set({ ...spec, [field as FlagField]: !spec[field as FlagField] });
-        return;
       case 'random':
-        set(randomSpec());
+        set(randomSpec(spec.prop));
         return;
       case 'reset':
         set(classSpec(options.classId));
@@ -226,20 +208,21 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
     g.fillRect(0, 0, WIDTH, HEIGHT);
     // A small lit floor under the feet.
     g.fillStyle = '#211c3e';
-    g.fillRect(0, HEIGHT - 22, WIDTH, 22);
+    g.fillRect(0, HEIGHT - 11, WIDTH, 11);
     g.fillStyle = '#2e2463';
-    g.fillRect(0, HEIGHT - 22, WIDTH, 2);
+    g.fillRect(0, HEIGHT - 11, WIDTH, 1);
     shadeRuns(
       g,
-      Array.from({ length: HEIGHT - 12 }, (_, y): Run => {
-        const half = 22 + y * 0.18;
+      Array.from({ length: HEIGHT - 6 }, (_, y): Run => {
+        const half = 11 + Math.floor(y * 0.18);
         return [WIDTH / 2 - half, y, half * 2];
       }),
       1,
     );
-    // With Reduce Motion the preview holds the still pose with the prop.
-    const pose = dancing && !reduced.matches ? moveFrame(options.classId, now) : CLASS_MOVES[options.classId].still;
-    drawPerson(g, look, pose, WIDTH / 2, HEIGHT - 12, SCALE);
+    // The class's select act: the base select animation with the class prop. With Reduce Motion
+    // the preview holds the first idle frame with the prop.
+    const moving = dancing && !reduced.matches;
+    drawCast(g, spec, moving ? 'select' : 'idle', moving ? frameAt('select', now) : 0, 'SE', WIDTH / 2, HEIGHT - 6, ZOOM);
     raf = window.requestAnimationFrame(draw);
   };
 

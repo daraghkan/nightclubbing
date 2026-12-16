@@ -1,175 +1,139 @@
-// A look as plain choices (option keys, list positions and base colours), so it can be saved and
-// edited. toLook turns it into the scene's Look, working out each colour ramp from its base colour.
+// A look as plain choices (part ids, ramp ids and a skin position), so it can be saved and edited.
+// It is the generated person itself (art bible draft 5, section 4), tagged v: 2. Saves from before
+// the owner style are mapped to the nearest new parts and ramps when read.
 
 import type { ClassId } from './data/classes';
-import { CLASS_LOOKS } from './scene/people';
-import {
-  BODIES,
-  BOTTOMS,
-  CLOTH,
-  EYE_COLOURS,
-  FOOTWEAR,
-  HAIR_COLOURS,
-  HAIR_STYLES,
-  HAT_STYLES,
-  PRINT_COLOURS,
-  SKIN_TONES,
-  TOPS,
-  ramp,
-} from './scene/sprites';
-import type { Body, Bottom, Footwear, HairStyle, Hat, Look, Outer, Top } from './scene/sprites';
+import { BASE_IDS } from './scene/cast/body';
+import { CLASS_CAST } from './scene/cast/cast';
+import type { Person } from './scene/cast/compose';
+import { BOTTOM_IDS, HAIR_IDS, HAT_IDS, PROPS, TOP_IDS } from './scene/cast/parts';
+import type { BottomId, HairId, HatId, PropId, TopId } from './scene/cast/parts';
+import { CLOTH, CROWD_CLOTH, HAIR, HAIR_COLOUR_IDS, SHOES, SHOE_IDS, SKINS } from './scene/cast/ramps';
+import type { ClothId, HairColourId, Ramp, ShoeId } from './scene/cast/ramps';
 
-// The editor offers a waistcoat as a fourth outer layer; the scene draws it as Look.vest.
-export type OuterChoice = Outer | 'waistcoat';
-export const OUTER_CHOICES: readonly OuterChoice[] = ['none', 'bomber', 'blazer', 'waistcoat'];
-
-export interface LookSpec {
-  body: Body;
-  // Positions in SKIN_TONES and EYE_COLOURS.
-  skin: number;
-  eyes: number;
-  hair: HairStyle;
-  hairColour: string;
-  hat: Hat;
-  hatColour: string;
-  top: Top;
-  topColour: string;
-  bottom: Bottom;
-  bottomColour: string;
-  outer: OuterChoice;
-  outerColour: string;
-  footwear: Footwear;
-  shoeColour: string;
-  // Chest print colour on a tee or crop top, or null for none.
-  print: string | null;
-  sunglasses: boolean;
-  earrings: boolean;
-  chain: boolean;
-  harness: boolean;
-  belt: boolean;
+export interface LookSpec extends Person {
+  v: 2;
 }
 
-// Colours offered in the editor, as base colours. A ramp's base is its fourth step.
-export const HAIR_SWATCHES: readonly string[] = HAIR_COLOURS.map((r) => r[3]);
-export const CLOTH_SWATCHES: readonly string[] = (
-  ['black', 'charcoal', 'white', 'silver', 'khaki', 'olive', 'denim', 'police', 'purple', 'pink', 'red', 'orange', 'gold', 'champagne', 'lime', 'cyan'] as const
-).map((k) => CLOTH[k][3]);
-export const PRINT_SWATCHES: readonly string[] = PRINT_COLOURS;
+// The editor's colour choices. Police blue, rival red and DJ teal are reserved for those roles.
+export const CLOTH_CHOICES: readonly ClothId[] = CROWD_CLOTH;
+export const HAIR_COLOUR_CHOICES: readonly HairColourId[] = HAIR_COLOUR_IDS;
+export const SHOE_CHOICES: readonly ShoeId[] = SHOE_IDS;
 
 export const NAMES = {
-  body: { slim: 'Slim', mid: 'Medium', broad: 'Broad' },
-  hair: { crop: 'Crop', bob: 'Bob', afro: 'Afro', buns: 'Space buns', long: 'Long', buzz: 'Buzz cut', curtains: 'Curtains', braids: 'Braids' },
-  hat: { none: 'No hat', bucket: 'Bucket hat', police: 'Peaked cap', beanie: 'Beanie' },
-  top: { tee: 'T-shirt', mesh: 'Mesh top', slip: 'Slip top', tank: 'Tank top', crop: 'Crop top', jacket: 'Track jacket', shirt: 'Shirt' },
-  bottom: { cargo: 'Cargo pants', trousers: 'Trousers', shorts: 'Shorts', skirt: 'Skirt', dress: 'Slip dress' },
-  outer: { none: 'None', bomber: 'Bomber', blazer: 'Blazer', waistcoat: 'Waistcoat' },
-  footwear: { trainer: 'Trainers', boot: 'Boots' },
+  base: { slim: 'Slim', medium: 'Medium', stocky: 'Stocky' },
+  hair: {
+    buzz: 'Buzz cut',
+    crop: 'Crop',
+    spiky: 'Spiky',
+    quiff: 'Quiff',
+    curtains: 'Curtains',
+    bob: 'Bob',
+    long: 'Long',
+    ponytail: 'Ponytail',
+    afro: 'Afro',
+    buns: 'Space buns',
+  },
+  hat: { none: 'No hat', beanie: 'Beanie', cap: 'Cap', bucket: 'Bucket hat', trilby: 'Trilby' },
+  top: { tee: 'T-shirt', tank: 'Tank top', crop: 'Crop top', stripes: 'Stripes', jacket: 'Jacket', waistcoat: 'Waistcoat', highneck: 'High neck' },
+  bottom: { trousers: 'Trousers', shorts: 'Shorts', skirt: 'Skirt' },
 } as const satisfies {
-  body: Record<Body, string>;
-  hair: Record<HairStyle, string>;
-  hat: Record<Hat, string>;
-  top: Record<Top, string>;
-  bottom: Record<Bottom, string>;
-  outer: Record<OuterChoice, string>;
-  footwear: Record<Footwear, string>;
+  base: Record<Person['base'], string>;
+  hair: Record<HairId, string>;
+  hat: Record<HatId, string>;
+  top: Record<TopId, string>;
+  bottom: Record<BottomId, string>;
 };
 
-const HEX = /^#[0-9a-f]{6}$/i;
+export const classSpec = (id: ClassId): LookSpec => ({ ...CLASS_CAST[id], v: 2 });
 
-// A short stable hash of the spec, so each different look gets its own sprite cache key.
-const keyFor = (spec: LookSpec): string => {
-  const text = JSON.stringify(spec);
+// A short stable key for a look, for sprite caches.
+export const lookKey = (spec: Person): string => {
+  const text = JSON.stringify([spec.base, spec.skin, spec.hair, spec.hairColour, spec.hat, spec.hatColour, spec.top, spec.topColour, spec.topColour2, spec.bottom, spec.bottomColour, spec.shoes, spec.prop]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return `p${(h >>> 0).toString(36)}`;
 };
 
-export const toLook = (spec: LookSpec): Look => ({
-  key: keyFor(spec),
-  body: spec.body,
-  skin: SKIN_TONES[spec.skin] ?? SKIN_TONES[0] ?? CLOTH.white,
-  eyes: EYE_COLOURS[spec.eyes] ?? EYE_COLOURS[0] ?? '#3b2420',
-  hair: spec.hair,
-  hairColour: ramp(spec.hairColour),
-  hat: spec.hat,
-  hatColour: ramp(spec.hatColour),
-  top: spec.top,
-  topColour: ramp(spec.topColour),
-  bottom: spec.bottom,
-  bottomColour: ramp(spec.bottomColour),
-  shoes: ramp(spec.shoeColour),
-  footwear: spec.footwear,
-  outer: spec.outer === 'waistcoat' ? 'none' : spec.outer,
-  outerColour: ramp(spec.outerColour),
-  harness: spec.harness,
-  vest: spec.outer === 'waistcoat',
-  sunglasses: spec.sunglasses,
-  print: spec.print,
-  chain: spec.chain,
-  earrings: spec.earrings,
-  belt: spec.belt,
-});
+const HEX = /^#[0-9a-f]{6}$/i;
 
-export const specFromLook = (look: Look): LookSpec => ({
-  body: look.body,
-  skin: Math.max(0, SKIN_TONES.indexOf(look.skin)),
-  eyes: Math.max(0, EYE_COLOURS.indexOf(look.eyes)),
-  hair: look.hair,
-  hairColour: look.hairColour[3],
-  hat: look.hat,
-  hatColour: look.hatColour[3],
-  top: look.top,
-  topColour: look.topColour[3],
-  bottom: look.bottom,
-  bottomColour: look.bottomColour[3],
-  outer: look.vest ? 'waistcoat' : look.outer,
-  outerColour: look.outerColour[3],
-  footwear: look.footwear,
-  shoeColour: look.shoes[3],
-  print: look.print,
-  sunglasses: look.sunglasses,
-  earrings: look.earrings,
-  chain: look.chain,
-  harness: look.harness,
-  belt: look.belt,
-});
+const rgb = (hex: string): readonly [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 
-export const classSpec = (id: ClassId): LookSpec => specFromLook(CLASS_LOOKS[id]);
+// The ramp whose base step is closest to an old saved colour.
+const nearestRamp = <K extends string>(hex: string, ramps: Readonly<Record<K, Ramp>>, ids: readonly K[], fallback: K): K => {
+  if (!HEX.test(hex)) return fallback;
+  const [r, g, b] = rgb(hex);
+  let best = fallback;
+  let bestScore = Number.POSITIVE_INFINITY;
+  ids.forEach((id) => {
+    const [pr, pg, pb] = rgb(ramps[id][1]);
+    const score = (pr - r) ** 2 * 2 + (pg - g) ** 2 * 4 + (pb - b) ** 2 * 3;
+    if (score < bestScore) {
+      bestScore = score;
+      best = id;
+    }
+  });
+  return best;
+};
 
-export const classLook = (id: ClassId): Look => CLASS_LOOKS[id];
+const OLD_BODY: Readonly<Record<string, Person['base']>> = { slim: 'slim', mid: 'medium', broad: 'stocky' };
+const OLD_HAIR: Readonly<Record<string, HairId>> = { crop: 'crop', bob: 'bob', afro: 'afro', buns: 'buns', long: 'long', buzz: 'buzz', curtains: 'curtains', braids: 'long' };
+const OLD_HAT: Readonly<Record<string, HatId>> = { none: 'none', bucket: 'bucket', police: 'cap', beanie: 'beanie' };
+const OLD_TOP: Readonly<Record<string, TopId>> = { tee: 'tee', mesh: 'tank', slip: 'tank', tank: 'tank', crop: 'crop', jacket: 'jacket', shirt: 'tee' };
+const OLD_BOTTOM: Readonly<Record<string, BottomId>> = { cargo: 'trousers', trousers: 'trousers', shorts: 'shorts', skirt: 'skirt', dress: 'skirt' };
 
-// Reads a saved spec. Any field that is missing or wrong takes the class look's value, so an
-// older or damaged save still shows a person.
+// A save from before the owner style: map each choice to the nearest new part and ramp. An outer
+// layer becomes the top, with the old top showing under it in the second colour.
+const fromOld = (v: Record<string, unknown>, fallback: LookSpec): LookSpec => {
+  const text = (x: unknown): string => (typeof x === 'string' ? x : '');
+  const cloth = (x: unknown, d: ClothId): ClothId => nearestRamp(text(x), CLOTH, CROWD_CLOTH, d);
+  const outer = text(v.outer);
+  const oldTop = OLD_TOP[text(v.top)] ?? fallback.top;
+  const layered = outer === 'bomber' || outer === 'blazer' || outer === 'waistcoat';
+  const top: TopId = outer === 'waistcoat' ? 'waistcoat' : layered ? 'jacket' : oldTop;
+  const skin = typeof v.skin === 'number' && Number.isInteger(v.skin) ? 5 - v.skin : fallback.skin;
+  return {
+    ...fallback,
+    base: OLD_BODY[text(v.body)] ?? fallback.base,
+    skin: skin >= 0 && skin < SKINS.length ? skin : fallback.skin,
+    hair: OLD_HAIR[text(v.hair)] ?? fallback.hair,
+    hairColour: nearestRamp(text(v.hairColour), HAIR, HAIR_COLOUR_IDS, fallback.hairColour),
+    hat: OLD_HAT[text(v.hat)] ?? fallback.hat,
+    hatColour: cloth(v.hatColour, fallback.hatColour),
+    top,
+    topColour: layered ? cloth(v.outerColour, fallback.topColour) : cloth(v.topColour, fallback.topColour),
+    topColour2: layered ? cloth(v.topColour, fallback.topColour2) : cloth(v.print, fallback.topColour2),
+    bottom: OLD_BOTTOM[text(v.bottom)] ?? fallback.bottom,
+    bottomColour: cloth(v.bottomColour, fallback.bottomColour),
+    shoes: nearestRamp(text(v.shoeColour), SHOES, SHOE_IDS, fallback.shoes),
+    v: 2,
+  };
+};
+
+// Reads a saved look. Any field that is missing or wrong takes the fallback's value (the class
+// look), so an older or damaged save still shows a person.
 export const parseSpec = (value: unknown, fallback: LookSpec): LookSpec => {
   if (typeof value !== 'object' || value === null) return fallback;
   const v = value as Record<string, unknown>;
+  if (v.v !== 2) return fromOld(v, fallback);
   const pick = <T>(list: readonly T[], x: unknown, d: T): T => (list.includes(x as T) ? (x as T) : d);
-  const index = (length: number, x: unknown, d: number): number =>
-    typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < length ? x : d;
-  const colour = (x: unknown, d: string): string => (typeof x === 'string' && HEX.test(x) ? x : d);
-  const flag = (x: unknown, d: boolean): boolean => (typeof x === 'boolean' ? x : d);
+  const cloth = (x: unknown, d: ClothId): ClothId => pick(CLOTH_CHOICES, x, d);
   return {
-    body: pick(BODIES, v.body, fallback.body),
-    skin: index(SKIN_TONES.length, v.skin, fallback.skin),
-    eyes: index(EYE_COLOURS.length, v.eyes, fallback.eyes),
-    hair: pick(HAIR_STYLES, v.hair, fallback.hair),
-    hairColour: colour(v.hairColour, fallback.hairColour),
-    hat: pick(HAT_STYLES, v.hat, fallback.hat),
-    hatColour: colour(v.hatColour, fallback.hatColour),
-    top: pick(TOPS, v.top, fallback.top),
-    topColour: colour(v.topColour, fallback.topColour),
-    bottom: pick(BOTTOMS, v.bottom, fallback.bottom),
-    bottomColour: colour(v.bottomColour, fallback.bottomColour),
-    outer: pick(OUTER_CHOICES, v.outer, fallback.outer),
-    outerColour: colour(v.outerColour, fallback.outerColour),
-    footwear: pick(FOOTWEAR, v.footwear, fallback.footwear),
-    shoeColour: colour(v.shoeColour, fallback.shoeColour),
-    print: v.print === null ? null : v.print === undefined ? fallback.print : colour(v.print, fallback.print ?? PRINT_SWATCHES[0] ?? '#f6ebef'),
-    sunglasses: flag(v.sunglasses, fallback.sunglasses),
-    earrings: flag(v.earrings, fallback.earrings),
-    chain: flag(v.chain, fallback.chain),
-    harness: flag(v.harness, fallback.harness),
-    belt: flag(v.belt, fallback.belt),
+    v: 2,
+    base: pick(BASE_IDS, v.base, fallback.base),
+    skin: typeof v.skin === 'number' && Number.isInteger(v.skin) && v.skin >= 0 && v.skin < SKINS.length ? v.skin : fallback.skin,
+    hair: pick(HAIR_IDS, v.hair, fallback.hair),
+    hairColour: pick(HAIR_COLOUR_IDS, v.hairColour, fallback.hairColour),
+    hat: pick(HAT_IDS, v.hat, fallback.hat),
+    hatColour: cloth(v.hatColour, fallback.hatColour),
+    top: pick(TOP_IDS, v.top, fallback.top),
+    topColour: cloth(v.topColour, fallback.topColour),
+    topColour2: cloth(v.topColour2, fallback.topColour2),
+    bottom: pick(BOTTOM_IDS, v.bottom, fallback.bottom),
+    bottomColour: cloth(v.bottomColour, fallback.bottomColour),
+    shoes: pick(SHOE_IDS, v.shoes, fallback.shoes),
+    // The prop comes with the class; a save cannot give a person another class's prop.
+    prop: fallback.prop,
   };
 };
 
@@ -179,31 +143,20 @@ const any = <T>(items: readonly T[], random: () => number): T => {
   return item;
 };
 
-export const randomSpec = (random: () => number = Math.random): LookSpec => {
-  const top = any(TOPS, random);
-  const bottom: Bottom = top === 'slip' && random() < 0.5 ? 'dress' : any(BOTTOMS.filter((b) => b !== 'dress'), random);
-  const outer: OuterChoice = top === 'jacket' ? 'none' : random() < 0.3 ? any(OUTER_CHOICES.slice(1), random) : 'none';
-  return {
-    body: any(BODIES, random),
-    skin: Math.floor(random() * SKIN_TONES.length),
-    eyes: Math.floor(random() * EYE_COLOURS.length),
-    hair: any(HAIR_STYLES, random),
-    hairColour: any(HAIR_SWATCHES, random),
-    hat: random() < 0.25 ? any(HAT_STYLES.filter((h) => h !== 'none'), random) : 'none',
-    hatColour: any(CLOTH_SWATCHES, random),
-    top,
-    topColour: any(CLOTH_SWATCHES, random),
-    bottom,
-    bottomColour: any(CLOTH_SWATCHES, random),
-    outer,
-    outerColour: any(CLOTH_SWATCHES, random),
-    footwear: any(FOOTWEAR, random),
-    shoeColour: any(CLOTH_SWATCHES, random),
-    print: (top === 'tee' || top === 'crop') && random() < 0.5 ? any(PRINT_SWATCHES, random) : null,
-    sunglasses: random() < 0.25,
-    earrings: random() < 0.35,
-    chain: random() < 0.25,
-    harness: random() < 0.15,
-    belt: random() < 0.25,
-  };
-};
+// A random look that keeps the class's prop.
+export const randomSpec = (prop: PropId, random: () => number = Math.random): LookSpec => ({
+  v: 2,
+  base: any(BASE_IDS, random),
+  skin: Math.floor(random() * SKINS.length),
+  hair: any(HAIR_IDS, random),
+  hairColour: any(HAIR_COLOUR_IDS, random),
+  hat: random() < 0.25 ? any(HAT_IDS.filter((h) => h !== 'none'), random) : 'none',
+  hatColour: any(CLOTH_CHOICES, random),
+  top: any(TOP_IDS, random),
+  topColour: any(CLOTH_CHOICES, random),
+  topColour2: any(CLOTH_CHOICES, random),
+  bottom: any(BOTTOM_IDS, random),
+  bottomColour: any(CLOTH_CHOICES, random),
+  shoes: any(SHOE_IDS, random),
+  prop: prop in PROPS ? prop : 'none',
+});

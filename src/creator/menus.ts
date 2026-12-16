@@ -3,7 +3,7 @@
 
 import { CLASSES, CREW, STATS, STAT_RANGE, classById } from '../data/classes';
 import type { ClassId } from '../data/classes';
-import { classLook, classSpec, toLook } from '../looks';
+import { classSpec } from '../looks';
 import type { LookSpec } from '../looks';
 import { crewSlots, levelFor, newRpg } from '../rpg';
 import { ownerLabel } from '../rpgScreens';
@@ -16,7 +16,7 @@ import { renderDecorPicker } from './decorPicker';
 import { playWhoosh } from '../soundtrack';
 import { mountCarousel } from './carousel';
 import { mountEditor } from './editor';
-import { lookImage } from './sprite';
+import { castImage } from '../scene/cast/draw';
 import './menus.css';
 
 export type Purpose =
@@ -99,11 +99,10 @@ export const newFlow = (purpose: Purpose, progress: Progress, slot = 1): Flow =>
 };
 
 // The owner being made, for the club scene behind the decor step.
-export const flowFigure = (flow: Flow): SceneFigure => ({ look: toLook(flow.spec), classId: classAt(flow.classIndex) });
+export const flowFigure = (flow: Flow): SceneFigure => ({ look: flow.spec, classId: classAt(flow.classIndex) });
 
 // The look a save shows: the player's own, or the class look for saves from before looks.
-export const ownerLook = (progress: Progress) =>
-  progress.rpg ? (progress.ownerLook ? toLook(progress.ownerLook) : classLook(progress.rpg.ownerClass)) : null;
+export const ownerLook = (progress: Progress): LookSpec | null => (progress.rpg ? (progress.ownerLook ?? classSpec(progress.rpg.ownerClass)) : null);
 
 // The owner and crew for the club scene: each look with its class, so they do their class move.
 export const ownerFigure = (progress: Progress): SceneFigure | null => {
@@ -114,7 +113,7 @@ export const ownerFigure = (progress: Progress): SceneFigure | null => {
 export const crewFigures = (progress: Progress): SceneFigure[] =>
   (progress.rpg?.crew ?? []).map((classId, i) => {
     const spec = progress.crewLooks[i];
-    return { look: spec ? toLook(spec) : classLook(classId), classId };
+    return { look: spec ?? classSpec(classId), classId };
   });
 
 // ---------- Title ----------
@@ -169,7 +168,7 @@ const slotRow = (slot: Slot | null, n: number, mode: 'load' | 'new'): string => 
   const who = p.rpg ? `${ownerLabel(p.rpg)}${p.ownerName ? ` · ${escapeHtml(p.ownerName)}` : ''}` : 'No owner yet';
   return `
     <li class="slot save-slot">
-      ${look ? `<img class="save-face" src="${lookImage(look, 2)}" alt="" width="40" height="72" />` : '<span class="save-face"></span>'}
+      ${look ? `<img class="save-face" src="${castImage(look)}" alt="" width="64" height="64" />` : '<span class="save-face"></span>'}
       <div class="save-info">
         <b>${escapeHtml(p.clubName)}</b>
         <span>${who}</span>
@@ -281,13 +280,13 @@ const renderLookStep = (flow: Flow, progress: Progress): string => {
 };
 
 const renderNameStep = (flow: Flow): string => {
-  const look = toLook(flow.spec);
+  const look = flow.spec;
   const cls = classById(classAt(flow.classIndex));
   return `
     <main class="menu-screen create-screen name-screen">
       ${stepHead(flow, 'Names')}
       <div class="window name-card">
-        <img class="name-face" src="${lookImage(look, 4)}" alt="Your character" width="80" height="144" />
+        <img class="name-face" src="${castImage(look)}" alt="Your character" width="128" height="128" />
         <div class="name-fields">
           <label><span>Your name</span><input id="cc-owner" maxlength="20" autocomplete="off" value="${escapeHtml(flow.ownerName)}" placeholder="${escapeHtml(cls?.name ?? 'Owner')}" /></label>
           <label><span>Your club</span><input id="cc-club" maxlength="28" autocomplete="off" value="${escapeHtml(flow.clubName)}" /></label>

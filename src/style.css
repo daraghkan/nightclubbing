@@ -1302,8 +1302,8 @@ span.hint {
 }
 
 .pass-owner {
-  width: 60px;
-  height: 108px;
+  width: 128px;
+  height: 128px;
   image-rendering: pixelated;
 }
 

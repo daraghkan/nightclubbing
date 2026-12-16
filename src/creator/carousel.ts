@@ -2,21 +2,21 @@
 // This file is artwork drawn in code. It is not covered by the AGPL-3.0 licence of the rest of
 // the code; see TRADEMARKS.md.
 
-// The class pick: the seven classes stand in a circle on a turning stage. Swipe, drag, tap the
-// arrows or use the arrow keys to turn it. With Reduce Motion the stage snaps one place at a time instead of spinning.
-// When a class settles at the front, a spotlight sweeps onto them, they step forward with a
-// sparkle and strike their intro pose, then loop their class move and say their lines in a
-// speech bubble. Everyone else holds their prop. With Reduce Motion the front class fades in and
-// holds a still pose, and the bubble still shows.
+// The class pick: the seven classes stand on a turning stage, one at the front and up to two each
+// side. Swipe, drag, tap the arrows or use the arrow keys to turn it. With Reduce Motion the stage
+// snaps one place at a time instead of spinning. When a class settles at the front, a spotlight
+// sweeps onto them, they step forward with a sparkle and play their select act (the base select
+// animation with their class prop), and say their lines in a speech bubble. Everyone else stands
+// holding their prop. With Reduce Motion the front class holds a still pose, and the bubble still
+// shows. Everyone is drawn at 2x art pixels; those at the sides are darker by one or two steps down
+// their ramps, never smaller, and never overlap the front figure or the bubble.
 
-import { CLASS_LOOKS } from '../scene/people';
-import { PERSON_HEIGHT } from '../scene/sprites';
-import type { Look } from '../scene/sprites';
 import type { ClassId } from '../data/classes';
 import { lineFor } from '../data/classLines';
-import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
-import { drawPerson } from './sprite';
-import type { Pose } from './sprite';
+import { CLASS_CAST } from '../scene/cast/cast';
+import type { Person } from '../scene/cast/compose';
+import { drawCast } from '../scene/cast/draw';
+import { PIVOT, frameAt } from '../scene/owners';
 import { ellipseRuns, shadeRuns } from '../ui/shade';
 import type { Run } from '../ui/shade';
 
@@ -37,13 +37,21 @@ interface Options {
 }
 
 // Canvas size in art pixels; shown at exactly two CSS pixels per canvas pixel, so every pixel is a
-// whole art pixel. Everyone on the stage is drawn at the same whole scale: those further back are
-// darker by up to two steps down their ramps, never smaller.
+// whole art pixel.
 const WIDTH = 180;
 const HEIGHT = 112;
 const CX = WIDTH / 2;
-const RING = { rx: 66, ry: 14, feetY: 88 };
-const SCALE = 2;
+// The stage floor's centre and radii.
+const RING = { rx: 66, ry: 10, feetY: 92 };
+const ZOOM = 2;
+// Places on the stage by distance from the front: x offset left and right (the front figure's
+// select prop reaches further to the right), feet line and dim steps. The front figure spans about
+// 18 art pixels left and 24 right of its feet at 2x; a side figure about 18 either way.
+const SLOTS = [
+  { left: 0, right: 0, feetY: 102, dim: 0 },
+  { left: -42, right: 44, feetY: 100, dim: 1 },
+  { left: -70, right: 72, feetY: 99, dim: 2 },
+] as const;
 // Pixels of drag that turn the stage by one place.
 const DRAG_STEP = 70;
 // The arrival: spotlight sweep, step forward and sparkle, all inside this many milliseconds.
@@ -53,14 +61,27 @@ const STEP_OUT = 2;
 const SAY_DELAY_MS = 600;
 const SAY_MS = 2800;
 const SAY_CYCLE_MS = 5200;
-// Top of the front person's head, as a share of the canvas height, for the bubble.
-const HEAD_TOP = (RING.feetY + RING.ry + STEP_OUT - PERSON_HEIGHT * SCALE - 6) / HEIGHT;
+// The top of the tallest front figure (its top row is the outline on row 0 of its frame). The
+// bubble's tail ends 6 art pixels above it; the side figures' feet sit high enough that their heads
+// stay below that.
+const HEAD_TOP = SLOTS[0].feetY + STEP_OUT - PIVOT.y * ZOOM;
+
+// x offset and feet line for a figure r places from the front (fractional while turning).
+const place = (r: number): { dx: number; feetY: number; slot: number } => {
+  const a = Math.min(2, Math.abs(r));
+  const i = Math.floor(a);
+  const t = a - i;
+  const from = SLOTS[i] ?? SLOTS[2];
+  const to = SLOTS[Math.min(2, i + 1)] ?? SLOTS[2];
+  const side = r < 0 ? 'left' : 'right';
+  return { dx: from[side] + (to[side] - from[side]) * t, feetY: from.feetY + (to.feetY - from.feetY) * t, slot: Math.round(a) };
+};
 
 const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
 export const mountCarousel = (host: HTMLElement, options: Options): Carousel => {
   const count = options.classes.length;
-  const looks: Look[] = options.classes.map((id) => CLASS_LOOKS[id]);
+  const looks: Person[] = options.classes.map((id) => CLASS_CAST[id]);
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -76,7 +97,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   bubble.setAttribute('aria-hidden', 'true');
   bubble.hidden = true;
   // In whole art pixels (two CSS pixels each), so the bubble and its tail never straddle two.
-  bubble.style.top = `${Math.round(HEAD_TOP * HEIGHT) * 2}px`;
+  bubble.style.top = `${HEAD_TOP * 2}px`;
   host.append(bubble);
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -140,7 +161,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
       const a = (i / 8) * Math.PI * 2 + 0.3;
       const r = 13 + p * 17;
       const sx = Math.round(x + Math.cos(a) * r * 1.1);
-      const sy = Math.round(feetY - 36 + Math.sin(a) * r * 1.3);
+      const sy = Math.round(feetY - 30 + Math.sin(a) * r * 1.3);
       const c = colours[i % colours.length] ?? '#f6ebef';
       const size = p < 0.6 ? 2 : 1;
       px(sx - size, sy, size * 3, size, c);
@@ -159,25 +180,25 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     const sweep = still || !atRest ? 0 : -turnDir * 45 * (1 - sweepP) ** 2;
     const glow = still || !atRest ? 0 : intro < 1 ? Math.max(0, 1 - Math.abs(intro - 0.5) * 2.5) : 0;
     drawStage(angle, sweep, glow);
-    // The seven classes, back to front.
+    // The classes, back to front. Two at the very back stay hidden behind the stage.
     const people = looks.map((look, i) => {
-      const a = ((i - angle) * Math.PI * 2) / count;
-      const depth = (Math.cos(a) + 1) / 2;
-      return { look, i, depth, x: CX + RING.rx * Math.sin(a), y: RING.feetY + RING.ry * Math.cos(a) };
+      const r = mod(i - angle + count / 2, count) - count / 2;
+      return { look, i, r, ...place(r) };
     });
     people
-      .sort((p, q) => p.depth - q.depth)
+      .filter((p) => Math.abs(p.r) <= 2.5)
+      .sort((p, q) => Math.abs(q.r) - Math.abs(p.r))
       .forEach((p) => {
-        const id = options.classes[p.i];
         const isFront = p.i === front && atRest;
-        const move = id ? CLASS_MOVES[id] : null;
-        let pose: Pose = move?.still ?? { torso: 'idle', legs: 'stand', flip: false, bob: 0 };
-        if (isFront && id && move && !still) pose = intro < 1 ? move.intro : moveFrame(id, since - INTRO_MS);
-        const y = p.i === front ? p.y + Math.round(stepOut) : p.y;
+        const x = Math.round(CX + p.dx);
+        const y = Math.round(p.feetY + (p.i === front ? stepOut : 0));
+        const facing = Math.abs(p.r) < 0.5 || p.r < 0 ? 'SE' : 'SW';
         // Shadow at the feet.
-        shadeRuns(g, ellipseRuns(Math.round(p.x), y, 10, 2), -1);
-        drawPerson(g, p.look, pose, p.x, y, SCALE, { kind: 'dim', level: isFront ? 0 : Math.round((1 - p.depth) * 2) });
-        if (isFront && !still && intro > 0.35 && intro < 1) sparkle(p.x, y, (intro - 0.35) / 0.65);
+        shadeRuns(g, ellipseRuns(x, y, 14, 2), -1);
+        const anim = isFront && !still ? 'select' : 'idle';
+        const frame = isFront && !still ? frameAt('select', since) : still ? 0 : frameAt('idle', now + p.i * 290);
+        drawCast(g, p.look, anim, frame, facing, x, y, ZOOM, isFront ? 0 : (SLOTS[p.slot]?.dim ?? 2));
+        if (isFront && !still && intro > 0.35 && intro < 1) sparkle(x, y, (intro - 0.35) / 0.65);
       });
     speak(now, atRest);
   };

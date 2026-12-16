@@ -3,7 +3,7 @@
 // carries your invite code once the server has given one (src/online/invites.ts), so you both earn
 // rewards when the friend plays, and no club or owner name: those show on the pass only.
 
-import { lookImage } from '../creator/sprite';
+import { castImage } from '../scene/cast/draw';
 import { ownerLook } from '../creator/menus';
 import { board, playerRank } from '../hottest';
 import type { Progress } from '../storage';
@@ -36,7 +36,7 @@ export const renderPass = (progress: Progress, status: string): string => {
           <p class="pass-club">${escapeHtml(progress.clubName)}</p>
           ${rank === null ? '' : `<p class="pass-rank">#${rank} hottest on the street</p>`}
           <div class="pass-body">
-            ${look ? `<img class="pass-owner" src="${lookImage(look, 3)}" alt="" />` : ''}
+            ${look ? `<img class="pass-owner" src="${castImage(look)}" alt="" />` : ''}
             <canvas class="pass-qr" role="img" aria-label="QR code for the game link"></canvas>
           </div>
           <p class="pass-host">${host ? `Guest of ${escapeHtml(host)}` : 'Guest of the owner'} · Admit one</p>
