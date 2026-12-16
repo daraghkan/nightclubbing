@@ -27,6 +27,7 @@
     "venues": "node scripts/fetch-venues.ts",
     "simulate-classes": "node --import ./scripts/ts-resolve.ts scripts/simulate-classes.ts",
     "simulate-economy": "node --import ./scripts/ts-resolve.ts scripts/simulate-economy.ts",
+    "simulate-cards": "node --import ./scripts/ts-resolve.ts scripts/simulate-cards.ts",
     "dev:server": "pnpm build && wrangler pages dev dist"
   },
   "devDependencies": {

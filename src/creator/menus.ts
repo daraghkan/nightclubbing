@@ -126,6 +126,7 @@ const renderTitle = (): string => `
     <div class="menu title-menu">
       <button class="btn menu-item" data-action="menu-new">New game</button>
       <button class="btn menu-item" data-action="menu-load-open"${hasSaves() ? '' : ' disabled aria-describedby="no-saves"'}>Load game</button>
+      <button class="btn menu-item" data-action="cards-open">Card game (test)</button>
     </div>
     ${hasSaves() ? '' : '<p class="hint title-note" id="no-saves">No saved games yet.</p>'}
     <div class="title-links">

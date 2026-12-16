@@ -79,6 +79,13 @@ export const GBA_VARS: Readonly<Record<string, string>> = {
   '--gba-button-plain': tab(UI.emptyBar, UI.cardBorder),
   '--gba-cursor': pixelSvg(CURSOR, { o: UI.background, W: UI.text }),
   '--gba-dither': checker(UI.background),
+  // Card frames for the card game (src/cards/), one ramp a card type: crew pink, staff blue,
+  // action orange, DJ teal, venue violet.
+  '--gba-card-crew': frame(UI.background, '#d83b80', '#ffd6ea', '#ff9bce', '#752750', '#b33272'),
+  '--gba-card-staff': frame(UI.background, '#4f86f7', '#f6ebef', '#9cc4ff', '#16204f', '#2a4cb0'),
+  '--gba-card-action': frame(UI.background, '#e8803a', '#ffe681', '#ffb36b', '#7a3418', '#a96922'),
+  '--gba-card-dj': frame(UI.background, '#08bdd5', '#c8fff6', '#70f1e3', '#143947', '#216576'),
+  '--gba-card-venue': frame(UI.background, '#8d66e8', '#f6ebef', '#bb9af7', '#2e2463', '#5140a0'),
 };
 
 export const installGba = (root: HTMLElement = document.documentElement): void => {
