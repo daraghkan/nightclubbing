@@ -71,7 +71,7 @@
 
 .cmd-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 6px) / 2), 2px));
   gap: 6px;
 }
 
@@ -192,9 +192,10 @@
 
 /* ---------- After a night ---------- */
 
+/* Bottom left of the scene, clear of the club's sign. */
 .night-tag {
   position: absolute;
-  top: 6px;
+  bottom: 8px;
   left: 6px;
   z-index: 2;
   padding: 2px 8px;
@@ -240,7 +241,7 @@
 
 .result-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, round(down, calc((100% - 2 * 4px) / 3), 2px));
   gap: 4px;
 }
 
@@ -312,7 +313,7 @@
 
 .result-commands {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 4px) / 2), 2px));
   gap: 4px;
 }
 

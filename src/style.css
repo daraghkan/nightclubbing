@@ -601,6 +601,8 @@ span.hint {
   padding: 6px 10px 8px;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   position: relative;
   z-index: 3;
 }
@@ -646,7 +648,7 @@ span.hint {
 
 .ledger {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 4px) / 2), 2px));
   gap: 4px;
 }
 
@@ -903,6 +905,8 @@ span.hint {
   padding: 2px 8px 2px 2px;
   border: 6px solid transparent;
   border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   font-size: 20px;
   line-height: 20px;
   color: var(--c-lime);
@@ -1092,6 +1096,8 @@ span.hint {
   padding: 4px 8px;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   font-size: 20px;
   line-height: 20px;
 }
@@ -1145,6 +1151,8 @@ span.hint {
   position: relative;
   border: 6px solid transparent;
   border-image: var(--frame) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   width: 100%;
   max-width: 400px;
   display: flex;
@@ -1193,6 +1201,8 @@ span.hint {
 .pass-stub {
   border: 6px solid transparent;
   border-image: var(--frame-gold) 3 fill / 6px / 0 stretch;
+  background: var(--gba-pattern) -6px -6px / 16px 16px repeat border-box;
+  background-clip: padding-box;
   text-align: center;
 }
 
@@ -1388,7 +1398,7 @@ span.hint {
 .board-bar {
   width: 100%;
   height: 6px;
-  background: linear-gradient(90deg, var(--c-amber) 0 var(--heat), var(--c-wall-dark) var(--heat) 100%);
+  background: linear-gradient(90deg, var(--c-amber) 0 round(down, var(--heat), 2px), var(--c-wall-dark) round(down, var(--heat), 2px) 100%);
   box-shadow: inset 0 0 0 2px var(--c-outline);
 }
 

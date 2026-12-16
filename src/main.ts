@@ -165,7 +165,7 @@ const hud = (night: Night): string => {
       <span class="hud-item hud-cash" aria-label="Cash ${money(cash)}">${smallIcon('coin')}<b>${shortMoney(cash)}</b></span>
       <span class="hud-item hud-cred" aria-label="Credibility ${credibility}">${smallIcon('star')}<b>Cred ${credibility}</b></span>
       <span class="hud-item hud-crowd" aria-label="Crowd ${crowd} of ${night.club.capacity}">${smallIcon('crowd')}<b>${crowd}<small>/${night.club.capacity}</small></b></span>
-      <span class="hud-item hud-risk" aria-label="Risk ${risk} of 100">${smallIcon('flame')}<b>Risk</b><span class="gauge"><span style="width:${Math.min(100, Math.max(0, risk))}%"></span></span></span>
+      <span class="hud-item hud-risk" aria-label="Risk ${risk} of 100">${smallIcon('flame')}<b>Risk</b><span class="gauge"><span style="width:round(down, ${Math.min(100, Math.max(0, risk))}%, 2px)"></span></span></span>
     </header>`;
 };
 

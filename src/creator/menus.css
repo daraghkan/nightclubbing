@@ -350,7 +350,7 @@
 
 .stat-bars .bar {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(10, round(down, calc((100% - 9 * var(--px)) / 10), 2px));
   gap: var(--px);
   height: 12px;
   padding: var(--px);
@@ -403,7 +403,7 @@
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, round(down, calc((100% - 3 * 4px) / 4), 2px));
   gap: 4px;
 }
 
@@ -497,7 +497,7 @@
 
 .ed-flags {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, round(down, calc((100% - 1 * 6px) / 2), 2px));
   gap: 6px;
 }
 
@@ -597,13 +597,13 @@
 
 .decor-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, round(down, calc((100% - 2 * 6px) / 3), 2px));
   gap: 6px;
 }
 
 /* With a friends-only style earned there are seven: four a row keeps it to two rows at 360 x 640. */
 .decor-grid-wide {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, round(down, calc((100% - 3 * 6px) / 4), 2px));
 }
 
 .decor-option {

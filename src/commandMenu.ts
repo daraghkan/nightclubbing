@@ -42,7 +42,7 @@ const item = (action: string, label: string, extra = '', data = ''): string =>
   `<button class="btn menu-item" data-action="${action}"${data}><span>${label}</span>${extra}</button>`;
 
 export const xpBar = (share: number, label: string): string =>
-  `<div class="cmd-xp" role="img" aria-label="${escapeHtml(label)}"><span style="width:${Math.round(Math.min(1, Math.max(0, share)) * 100)}%"></span></div>`;
+  `<div class="cmd-xp" role="img" aria-label="${escapeHtml(label)}"><span style="width:round(down, ${Math.round(Math.min(1, Math.max(0, share)) * 100)}%, 2px)"></span></div>`;
 
 const subItems = (sub: Exclude<MenuSub, null>, p: CommandMenuProps): string => {
   switch (sub) {
