@@ -29,7 +29,7 @@ export interface Dj {
   name: string;
   kind: DjKind;
   bio: string;
-  // Styles they play best. Booked for any other style, their draw, spend and credibility halve.
+  // Styles they are known for. Flavour only: they give the same numbers whatever the night's music.
   styles: readonly StyleId[];
   fee: number;
   // Extra guests at opening.

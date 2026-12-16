@@ -173,6 +173,8 @@ export const bookNight = (input: BookingInput): BookedNight => {
     startCrowd: club.startCrowd + Math.round(NIGHT_MUSIC.startCrowd + djOpening + regulars),
     crowdDriftPerMoment: club.crowdDriftPerMoment + Math.round(NIGHT_MUSIC.crowdDriftPerMoment + djDraw),
     barSpendPerHead: Math.max(0.1, club.barSpendPerHead + NIGHT_MUSIC.barSpendPerHead + djSpend),
+    riskCreepPerMoment: Math.max(0, club.riskCreepPerMoment),
+    lateRiskCreep: Math.max(0, club.lateRiskCreep),
     startRisk: Math.max(0, club.startRisk + clubNightRisk),
     credibilityPerNight: club.credibilityPerNight + Math.round(NIGHT_MUSIC.credibilityPerNight + djCredibility + clubNightCred),
     blockedMoments,
