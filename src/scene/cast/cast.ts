@@ -29,9 +29,17 @@ const look = (parts: Partial<Person>): Person => ({
   ...parts,
 });
 
-// Classes drawn as a designed owner, recoloured only. The others are generated people until their
-// owners are drawn; each new owner drops in here and in OWNER_DEFS (ownerLook.ts).
-export const CLASS_OWNER: Readonly<Partial<Record<ClassId, OwnerId>>> = { promoter: 'promoter', dj: 'dj', bouncer: 'ex-bouncer' };
+// Classes drawn as a designed owner, recoloured only. A class left out falls back to its generated
+// look below; each owner drops in here and in OWNER_DEFS (ownerLook.ts).
+export const CLASS_OWNER: Readonly<Partial<Record<ClassId, OwnerId>>> = {
+  promoter: 'promoter',
+  dj: 'dj',
+  bouncer: 'ex-bouncer',
+  bartender: 'bartender',
+  trustfund: 'trust-fund-kid',
+  raver: 'raver',
+  influencer: 'influencer',
+};
 
 // Each class's signature look; its prop belongs to the player and crew of that class only.
 const CLASS_GENERATED: Readonly<Record<ClassId, Person>> = {
