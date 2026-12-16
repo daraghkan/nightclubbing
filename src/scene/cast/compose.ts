@@ -95,8 +95,8 @@ export const composeFrame = (person: Person, anim: Anim, frame: number, view: Vi
   const top = TOPS[person.top];
   const bottom = BOTTOMS[person.bottom];
   const prop = PROPS[person.prop];
-  const posed = prop.armR ? { ...pose, armR: prop.armR(anim, frame, pose.armR) } : pose;
-  const body = bodyFrame(person.base, view, posed, { sleeves: top.sleeves, hem: top.hem, legs: bottom.legs });
+  const posed = prop.pose ? prop.pose(anim, frame, pose) : pose;
+  const body = bodyFrame(person.base, view, posed, { sleeves: top.sleeves, hem: top.hem, flare: top.flare, highNeck: top.highNeck, legs: bottom.legs });
   const skin = SKINS[person.skin] ?? SKINS[3];
   if (!skin) throw new Error('No skin');
   const main = CLOTH[person.topColour];
@@ -125,6 +125,7 @@ export const composeFrame = (person: Person, anim: Anim, frame: number, view: Vi
       case 'torso':
       case 'sleeve': {
         const which = top.pattern({ x: x - torso.x0, y: y - torso.top, w: torso.x1 - torso.x0 + 1, region: cell.region, view });
+        if (which === 'skin') return shade(skin, Math.min(cell.step, 2));
         const ramp = which === 'second' ? second : main;
         const step = which === 'line' ? 0 : cell.step;
         return shade(ramp, step);

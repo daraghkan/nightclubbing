@@ -32,7 +32,7 @@ const look = (parts: Partial<Person>): Person => ({
 export const CLASS_CAST: Readonly<Record<ClassId, Person>> = {
   promoter: look({ base: 'slim', skin: 1, hair: 'long', hairColour: 'pink', top: 'jacket', topColour: 'pink', topColour2: 'black', bottomColour: 'black', prop: 'passes' }),
   dj: look({ base: 'medium', skin: 4, hair: 'spiky', hairColour: 'platinum', top: 'jacket', topColour: 'teal', topColour2: 'white', bottomColour: 'charcoal', prop: 'headphones' }),
-  bouncer: look({ base: 'stocky', skin: 5, hair: 'buzz', hairColour: 'brown', top: 'jacket', topColour: 'purple', topColour2: 'black', bottomColour: 'black', shoes: 'black', prop: 'earpiece' }),
+  bouncer: look({ base: 'stocky', skin: 5, hair: 'buzz', hairColour: 'brown', top: 'highneck', topColour: 'black', topColour2: 'charcoal', bottomColour: 'charcoal', shoes: 'black', prop: 'earpiece' }),
   bartender: look({ base: 'medium', skin: 2, hair: 'curtains', hairColour: 'chestnut', top: 'waistcoat', topColour: 'black', topColour2: 'white', bottomColour: 'black', shoes: 'black', prop: 'bottle' }),
   trustfund: look({ base: 'slim', skin: 5, hair: 'bob', hairColour: 'blonde', top: 'jacket', topColour: 'cream', topColour2: 'black', bottom: 'skirt', bottomColour: 'black', shoes: 'gold', prop: 'card' }),
   raver: look({ base: 'slim', skin: 3, hair: 'buns', hairColour: 'green', top: 'tank', topColour: 'black', bottom: 'shorts', bottomColour: 'white', shoes: 'white', prop: 'glowstick' }),

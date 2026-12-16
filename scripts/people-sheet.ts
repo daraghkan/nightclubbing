@@ -125,20 +125,26 @@ mkdirSync(OUT, { recursive: true });
 // people.png
 const people = crowd(60, 7);
 const perBase = (base: Person['base']): Person[] => people.filter((p) => p.base === base).slice(0, 2);
+const owners: Figure[] = (['promoter', 'dj', 'ex-bouncer'] as const).map((id) => ({
+  label: id === 'ex-bouncer' ? 'Bouncer' : id === 'dj' ? 'DJ' : 'Promoter',
+  se: ownerPixels(id, 'SE'),
+  ne: ownerPixels(id, 'NE'),
+}));
+const classLabel = (id: string): string => `${id === 'trustfund' ? 'Trust fund' : id === 'dj' ? 'DJ' : `${id[0]?.toUpperCase() ?? ''}${id.slice(1)}`} class`;
 const figures: Figure[] = [
-  ...(['promoter', 'dj', 'ex-bouncer'] as const).map((id) => ({ label: id === 'ex-bouncer' ? 'Bouncer' : id === 'dj' ? 'DJ' : 'Promoter', se: ownerPixels(id, 'SE'), ne: ownerPixels(id, 'NE') })),
+  ...owners,
   ...perBase('slim').map((p, i) => figure(`Slim ${i + 1}`, p)),
   ...perBase('medium').map((p, i) => figure(`Medium ${i + 1}`, p)),
   ...perBase('stocky').map((p, i) => figure(`Stocky ${i + 1}`, p)),
-  ...Object.entries(CLASS_CAST).map(([id, p]) => figure(`${id === 'trustfund' ? 'Trust fund' : id === 'dj' ? 'DJ' : `${id[0]?.toUpperCase() ?? ''}${id.slice(1)}`} class`, p)),
+  ...Object.entries(CLASS_CAST).map(([id, p]) => figure(classLabel(id), p)),
 ];
-{
+const lineup = (list: readonly Figure[], title: string, name: string): void => {
   const step = 4 * SIZE + 8;
-  const w = figures.length * step + 8;
+  const w = Math.max(list.length * step + 8, title.length * 6 + 16);
   const c = canvas(w, 24 + 40 + 2 * (4 * SIZE + 20) + 10);
-  text(c, 'Owners, then two people per base, then one per class. True size, then 4x SE and NE. Line = soles (row 28) and outline (row 29).', 8, 4);
+  text(c, title, 8, 4);
   const trueY = 18;
-  figures.forEach((f, i) => {
+  list.forEach((f, i) => {
     const x = 8 + i * step;
     blit(c, f.se, x, trueY);
     blit(c, f.ne, x + SIZE + 4, trueY);
@@ -148,13 +154,24 @@ const figures: Figure[] = [
   (['se', 'ne'] as const).forEach((key, r) => {
     const y = rowY[r] ?? 0;
     hline(c, 0, w - 1, y + 4 * 30);
-    figures.forEach((f, i) => {
+    list.forEach((f, i) => {
       blit(c, f[key], 8 + i * step, y, 4);
       if (r === 1) text(c, f.label, 8 + i * step, y + 4 * SIZE + 4);
     });
     text(c, key.toUpperCase(), 1, y);
   });
-  report.unshift(`people.png: ${save(c, 'people.png', 2)}`);
+  report.unshift(`${name}: ${save(c, name, 2)}`);
+};
+lineup(figures, 'Owners, then two people per base, then one per class. True size, then 4x SE and NE. Line = soles (row 28) and outline (row 29).', 'people.png');
+{
+  const short: Figure[] = [
+    ...owners,
+    figure('Medium, outfit 1', { ...CLASS_CAST.bartender, base: 'medium', prop: 'none' }),
+    figure('Medium, outfit 2', { ...CLASS_CAST.bartender, base: 'medium', skin: 4, hair: 'afro', hairColour: 'black', top: 'jacket', topColour: 'olive', topColour2: 'cream', bottom: 'trousers', bottomColour: 'charcoal', prop: 'drink' }),
+    figure(classLabel('promoter'), CLASS_CAST.promoter),
+    figure(classLabel('bouncer'), CLASS_CAST.bouncer),
+  ];
+  lineup(short, 'Revised shaping: owners, medium base in two outfits, promoter and bouncer classes. Idle frame 1.', 'people-short.png');
 }
 
 // anims.png: every frame of one person per base, SE and NE, with the owners' own frames above.

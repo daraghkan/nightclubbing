@@ -50,16 +50,16 @@ export const CLOTH_IDS = Object.keys(CLOTH) as ClothId[];
 export const CROWD_CLOTH: readonly ClothId[] = CLOTH_IDS.filter((id) => !RESERVED.includes(id));
 
 export const HAIR = {
-  black: ['#13152e', '#211c3e', '#34264f', '#4c3668'],
-  brown: ['#3b2420', '#532d2b', '#804530'],
-  chestnut: ['#532d2b', '#804530', '#93604c'],
-  ginger: ['#7a3418', '#e8803a', '#ffb36b'],
-  blonde: ['#a96922', '#edb42e', '#ffe681'],
+  black: ['#13152e', '#211c3e', '#34264f', '#685080'],
+  brown: ['#3b2420', '#532d2b', '#804530', '#c98b66'],
+  chestnut: ['#532d2b', '#804530', '#93604c', '#f2bd8c'],
+  ginger: ['#7a3418', '#e8803a', '#ffb36b', '#ffe681'],
+  blonde: ['#a96922', '#edb42e', '#ffe681', '#f6ebef'],
   platinum: ['#9383a8', '#c5bddb', '#f6ebef'],
-  pink: ['#b33272', '#fa4eaa', '#ff9bce'],
-  violet: ['#5140a0', '#8d66e8', '#bb9af7'],
-  green: ['#31462e', '#62813b', '#8fbf3f'],
-  grey: ['#5a5560', '#a69eac', '#e6dcbc'],
+  pink: ['#b33272', '#fa4eaa', '#ff9bce', '#ffd6ea'],
+  violet: ['#5140a0', '#8d66e8', '#bb9af7', '#f6ebef'],
+  green: ['#31462e', '#62813b', '#8fbf3f', '#c8fff6'],
+  grey: ['#5a5560', '#a69eac', '#e6dcbc', '#f6ebef'],
 } as const satisfies Readonly<Record<string, Ramp>>;
 
 export type HairColourId = keyof typeof HAIR;
