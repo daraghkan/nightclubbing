@@ -2,8 +2,7 @@
 // This file is artwork drawn in code. It is not covered by the AGPL-3.0 licence of the rest of
 // the code; see TRADEMARKS.md.
 
-import { NEON_LOOKS, OUTFIT_TOPS, PALETTE, PERSON_HEIGHT, PERSON_WIDTH, SKIN_TONES, SPRITES } from './sprites';
-import type { Look, OverlayKey } from './sprites';
+import { NEON_LOOKS, PALETTE, SPRITES } from './sprites';
 import type { DecorId } from './decor';
 import { decorById } from './decor';
 import {
@@ -54,9 +53,14 @@ import type { RoomLayers } from './room';
 import { applyLights } from './lighting';
 import { RAMPS } from '../ui/palette';
 import type { Light } from './lighting';
-import { STAFF, dressed as dressedIn, lookFor, poseKey, posePixels } from './people';
-import type { Pose } from './people';
-import { CLASS_MOVES, loopLength, moveFrame } from './classMoves';
+import { PIVOT, frameAt } from './owners';
+import type { Facing } from './owners';
+import type { Anim } from './cast/body';
+import { STAFF_CAST, crowd, crowdPerson, isNeighbourOk, rng } from './cast/cast';
+import type { Person } from './cast/compose';
+import { drawCast } from './cast/draw';
+import { SKINS } from './cast/ramps';
+import type { ClothId } from './cast/ramps';
 import type { ClassId } from '../data/classes';
 import { lineFor } from '../data/classLines';
 import { TUNING } from '../data/moments';
@@ -90,7 +94,7 @@ export interface SceneState {
 
 // The owner or a crew member: their look and class, so they do their class move.
 export interface SceneFigure {
-  look: Look;
+  look: Person;
   classId: ClassId;
 }
 
@@ -133,9 +137,10 @@ interface Dancer {
   spot: number;
   x: number;
   y: number;
-  look: Look;
-  style: number;
+  look: Person;
   leaving: boolean;
+  // Which way they last walked.
+  facing: Facing;
   // Waypoints still to walk; the dancer dances once this is empty.
   path: Point[];
   // Seconds before this dancer comes through the door, so new arrivals walk in one by one.
@@ -177,8 +182,21 @@ const placeFigures = (state: SceneState): Placed[] => {
 
 const doorCrew = (state: SceneState): number => placeFigures(state).filter((p) => p.door).length;
 
-// Staff outfits bought in the shop recolour the door and bar staff.
-const dressed = (look: Look, level: number): Look => dressedIn(look, OUTFIT_TOPS[level] ?? null, level);
+// Staff outfits bought in the shop recolour the door and bar staff's tops.
+const OUTFIT_TOPS: readonly (ClothId | null)[] = [null, 'plum', 'gold'];
+const dressed = (look: Person, level: number): Person => {
+  const top = OUTFIT_TOPS[level];
+  return top ? { ...look, topColour: top } : look;
+};
+
+// The queue outside: one fixed list, so the line looks the same each night and no two people next
+// to each other share hair and top colours.
+const QUEUE_LOOKS = crowd(16, 101);
+// Rows of the frame above the feet pivot, for speech bubbles and the player's marker.
+const FIGURE_HEIGHT = PIVOT.y;
+// Dancers within this distance of each other count as neighbours for the colour rule.
+const NEAR_X = 26;
+const NEAR_Y = 14;
 
 const NIGHT = RAMPS.night;
 const SAMPLE = 7;
@@ -247,22 +265,6 @@ const makeCanvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
   if (!context) throw new Error('Canvas 2D is not available');
   context.imageSmoothingEnabled = false;
   return [canvas, context];
-};
-
-// Each person frame is built once per look and pose, then copied.
-const spriteCache = new Map<string, HTMLCanvasElement>();
-const personFrame = (look: Look, pose: Pose, overlays: readonly OverlayKey[]): HTMLCanvasElement => {
-  const key = `${look.key}|${poseKey(pose)}|${overlays.join(',')}`;
-  const cached = spriteCache.get(key);
-  if (cached) return cached;
-  const [canvas, g] = makeCanvas(PERSON_WIDTH, PERSON_HEIGHT);
-  posePixels(look, pose, overlays).forEach((colour, i) => {
-    if (colour === null) return;
-    g.fillStyle = colour;
-    g.fillRect(i % PERSON_WIDTH, Math.floor(i / PERSON_WIDTH), 1, 1);
-  });
-  spriteCache.set(key, canvas);
-  return canvas;
 };
 
 // Where the cleaner is at time t on their lap, and whether they face left.
@@ -365,9 +367,9 @@ export const createClubScene = (): ClubScene => {
             spot,
             x: ENTRY.x,
             y: ENTRY.y,
-            look: lookFor(id),
-            style: id % 6,
+            look: lookNear(id, home),
             leaving: false,
+            facing: 'NE',
             path: [INSIDE, home],
             delay: arrivals * 0.4,
             hold: 0,
@@ -400,6 +402,16 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
+  // A crowd look for a new dancer that differs in hair and top colour from everyone standing near
+  // their spot, and in hair or hat shape from the nearest.
+  const lookNear = (id: number, home: Point): Person => {
+    const rand = rng(id * 7919 + 13);
+    const near = dancers.filter((d) => !d.leaving && Math.abs((spotOf(d).x) - home.x) < NEAR_X && Math.abs(spotOf(d).y - home.y) < NEAR_Y);
+    let pick = crowdPerson(rand);
+    for (let i = 0; i < 50 && !near.every((d) => isNeighbourOk(d.look, pick)); i += 1) pick = crowdPerson(rand);
+    return pick;
+  };
+
   const stepDancers = (dt: number): void => {
     dancers.forEach((d) => {
       if (d.delay > 0) {
@@ -427,36 +439,18 @@ export const createClubScene = (): ClubScene => {
           d.y += (dy / dist) * budget;
           budget = 0;
         }
+        d.facing = dy < -Math.abs(dx) * 0.3 ? (dx < 0 ? 'NW' : 'NE') : dx < 0 ? 'SW' : 'SE';
       }
     });
     dancers = dancers.filter((d) => !(d.leaving && d.path.length === 0));
   };
 
-  const dancePose = (d: Dancer, beat: number, beatPhase: number): Pose => {
-    const offBeat = (beat + d.id) % 2 === 0;
-    const bob = beatPhase < 0.5 === offBeat ? 1 : 0;
-    const flip = (Math.floor(beat / 2) + d.id) % 2 === 0;
-    switch (d.style) {
-      case 0:
-        return { torso: beat % 2 === 0 ? 'armsUp' : 'idle', legs: beat % 2 === 0 ? 'stand' : 'bend', flip, bob };
-      case 1:
-        return { torso: beat % 4 < 2 ? 'point' : 'idle', legs: beat % 2 === 0 ? 'step' : 'stand', flip: beat % 4 < 2 ? flip : !flip, bob };
-      case 2:
-        return { torso: beat % 2 === 0 ? 'clap' : 'idle', legs: 'bend', flip, bob };
-      case 3:
-        return { torso: beat % 2 === 0 ? 'roof' : 'fist', legs: beat % 2 === 0 ? 'bend' : 'stand', flip, bob };
-      case 4:
-        return { torso: beat % 4 === 3 ? 'armsUp' : 'fist', legs: beat % 2 === 0 ? 'step' : 'stand', flip: beat % 4 < 2, bob };
-      default:
-        return { torso: (beat + 1) % 4 === 0 ? 'armsUp' : 'point', legs: beat % 2 === 0 ? 'bend' : 'step', flip: !flip, bob };
-    }
-  };
-
   // ---------- Drawing, every frame ----------
 
-  const person = (look: Look, pose: Pose, feetX: number, feetY: number, overlays: readonly OverlayKey[] = []): void => {
-    const frame = personFrame(look, pose, overlays);
-    ctx.drawImage(frame, Math.round(feetX - PERSON_WIDTH / 2), Math.round(feetY - PERSON_HEIGHT + pose.bob));
+  // One person at 1:1 with their feet at (feetX, feetY). t is in seconds; offset staggers people
+  // so a crowd does not move in step.
+  const person = (look: Person, anim: Anim, facing: Facing, feetX: number, feetY: number, t: number, offset = 0): void => {
+    drawCast(ctx, look, anim, frameAt(anim, t * 1000 + offset), facing, feetX, feetY);
   };
 
   // The LED wall behind the DJ: waves of tile colours, and rings in the beam colours at higher bands.
@@ -527,10 +521,8 @@ export const createClubScene = (): ClubScene => {
     }
   };
 
-  const drawQueuer = (i: number, beat: number, x: number, y: number): void => {
-    const shuffle = (beat + i) % 6 === 0;
-    const pose: Pose = { torso: (beat + i * 3) % 8 === 0 ? 'point' : 'idle', legs: shuffle ? 'step' : 'stand', flip: i % 2 === 0, bob: 0 };
-    person(lookFor(100 + i * 3), pose, x + (shuffle ? 1 : 0), y);
+  const drawQueuer = (i: number, t: number, x: number, y: number): void => {
+    person(QUEUE_LOOKS[i % QUEUE_LOOKS.length] ?? STAFF_CAST.cleaner, 'idle', i % 2 === 0 ? 'SW' : 'NW', x, y, t, i * 310);
   };
 
   const drawScuffle = (t: number): void => {
@@ -555,9 +547,9 @@ export const createClubScene = (): ClubScene => {
       }
     });
     px(fx - 14 - jolt * 2, fy - 4, 3, 3, PALETTE.outline);
-    px(fx - 13 - jolt * 2, fy - 3, 2, 2, pick(SKIN_TONES, 1)[3]);
+    px(fx - 13 - jolt * 2, fy - 3, 2, 2, SKINS[1]?.[1] ?? PALETTE.grey);
     px(fx + 13 + jolt * 2, fy - 10, 3, 3, PALETTE.outline);
-    px(fx + 14 + jolt * 2, fy - 9, 2, 2, pick(SKIN_TONES, 4)[3]);
+    px(fx + 14 + jolt * 2, fy - 9, 2, 2, SKINS[4]?.[1] ?? PALETTE.grey);
     px(fx + 6, fy + 9 + jolt, 4, 2, PALETTE.darkGrey);
     paintGrid(ctx, SPRITES.star, fx - 16 + jolt * 3, fy - 16, inkResolver);
     paintGrid(ctx, SPRITES.star, fx + 10, fy - 18 + jolt * 3, inkResolver);
@@ -762,35 +754,32 @@ export const createClubScene = (): ClubScene => {
       scene.push({
         y: DJ.y,
         paint: () => {
-          const nod = musicOn && beatPhase < 0.25 ? 1 : 0;
-          person(STAFF.dj, { torso: musicOn && beat % 4 === 3 ? 'point' : 'idle', legs: 'stand', flip: false, bob: nod }, DJ.x, DJ.y, ['headphones']);
+          person(STAFF_CAST.dj, musicOn ? 'dance' : 'idle', 'SE', DJ.x, DJ.y, t);
           // The better booth's lights run along the front of the decks.
           if (lv('booth') >= 1) DECK_LEDS.forEach((x, i) => px(x, DECK_LED_Y, 1, 1, musicOn && (i + beat) % 3 === 0 ? '#fa4eaa' : '#70f1e3'));
         },
       });
     }
-    // The bartender shakes cocktails on the beat, and wipes down slowly once the music stops.
+    // The bartenders work to the music, and stand once it stops.
     if (!home) {
-      const shaking = musicOn ? beat % 4 < 2 : !shut && Math.floor(t / 1.5) % 2 === 0;
-      const pose: Pose = { torso: shaking ? (musicOn ? 'shake' : 'point') : 'idle', legs: 'stand', flip: !musicOn && shaking, bob: 0 };
+      const anim: Anim = musicOn ? 'dance' : 'idle';
       scene.push({
         y: BARTENDER_Y,
         paint: () => {
           if (lv('bar') >= 2) {
             const [first, second] = BARTENDERS_TWO_XS;
-            person(dressed(STAFF.bartender, outfit), pose, first, BARTENDER_Y);
-            const offShake = musicOn ? beat % 4 >= 2 : !shaking && !shut;
-            person(dressed(STAFF.bartender2, outfit), { torso: offShake ? (musicOn ? 'shake' : 'point') : 'idle', legs: 'stand', flip: true, bob: 0 }, second, BARTENDER_Y);
+            person(dressed(STAFF_CAST.bartender, outfit), anim, 'SE', first, BARTENDER_Y, t);
+            person(dressed(STAFF_CAST.bartender2, outfit), anim, 'SW', second, BARTENDER_Y, t, 450);
           } else {
-            person(dressed(STAFF.bartender, outfit), pose, BARTENDER_XS[0], BARTENDER_Y);
+            person(dressed(STAFF_CAST.bartender, outfit), anim, 'SE', BARTENDER_XS[0], BARTENDER_Y, t);
           }
         },
       });
     }
     if (lv('vip') >= 1 && !shut && !closed) {
       VIP_GUESTS.slice(0, lv('vip') >= 3 ? 2 : 1).forEach((g, i) => {
-        const cheers = musicOn && (beat + i * 2) % 8 < 2;
-        scene.push({ y: g.y, paint: () => person(i === 0 ? STAFF.vip1 : STAFF.vip2, { torso: cheers ? 'armsUp' : 'idle', legs: 'stand', flip: i === 0, bob: 0 }, g.x, g.y) });
+        const cheers = musicOn && (beat + i * 2) % 8 < 4;
+        scene.push({ y: g.y, paint: () => person(i === 0 ? STAFF_CAST.vip1 : STAFF_CAST.vip2, cheers ? 'dance' : 'idle', i === 0 ? 'SW' : 'SE', g.x, g.y, t, i * 500) });
       });
     }
     if (lv('mirrorball') >= 1) scene.push({ y: MIRROR_BALL.y, paint: () => drawMirrorBall(beat, musicOn, lv('ball')) });
@@ -802,60 +791,56 @@ export const createClubScene = (): ClubScene => {
           y: dancer.y,
           paint: () => {
             const walking = dancer.path.length > 0;
-            let pose: Pose;
-            if (walking) {
-              const goal = dancer.path[0] ?? spotOf(dancer);
-              const stride = Math.floor((dancer.x + dancer.y) / 4) % 2 === 0;
-              pose = { torso: 'idle', legs: stride ? 'step' : 'stand', flip: goal.x < dancer.x, bob: 0 };
-            } else if (musicOn && !fight) pose = dancePose(dancer, beat, beatPhase);
-            else pose = { torso: 'idle', legs: 'stand', flip: dancer.id % 2 === 0, bob: 0 };
+            const facing: Facing = walking ? dancer.facing : (Math.floor(beat / 4) + dancer.id) % 2 === 0 ? 'SE' : 'SW';
+            let anim: Anim = walking ? 'walk' : musicOn && !fight ? 'dance' : 'idle';
             let x = dancer.x;
+            let turned = facing;
             if (fight && !walking && Math.abs(x - FIGHT.x) < 30 && Math.abs(dancer.y - FIGHT.y) < 20) {
               x += x < FIGHT.x ? -5 : 5;
-              pose = { ...pose, torso: 'clap', flip: x > FIGHT.x };
+              anim = 'idle';
+              turned = x > FIGHT.x ? 'SW' : 'SE';
             }
-            person(dancer.look, pose, x, dancer.y);
+            person(dancer.look, anim, turned, x, dancer.y, t, dancer.id * 137);
           },
         });
       });
     const shift = doorCrew(state) * QUEUE_SHIFT;
-    QUEUE_SPOTS.slice(0, queueTarget(state)).forEach((q, i) => scene.push({ y: q.y, paint: () => drawQueuer(i, beat, q.x + shift, q.y) }));
+    QUEUE_SPOTS.slice(0, queueTarget(state)).forEach((q, i) => scene.push({ y: q.y, paint: () => drawQueuer(i, t, q.x + shift, q.y) }));
     // The ticket scanner's light holds still while the club is shut.
     if (lv('door') >= 3) scene.push({ y: DOOR.scanner.y, paint: () => drawScanner(home ? 0 : t) });
     if (!home) {
-      scene.push({ y: DOOR.bouncer.y, paint: () => person(dressed(STAFF.bouncer, outfit), { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, DOOR.bouncer.x, DOOR.bouncer.y, ['shades']) });
+      scene.push({ y: DOOR.bouncer.y, paint: () => person(dressed(STAFF_CAST.bouncer, outfit), 'idle', 'SW', DOOR.bouncer.x, DOOR.bouncer.y, t) });
       // Door staff: a second bouncer, then a host who waves people in.
-      if (lv('door') >= 1) scene.push({ y: DOOR.bouncer2.y, paint: () => person(dressed(STAFF.bouncer2, outfit), { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, DOOR.bouncer2.x, DOOR.bouncer2.y, ['shades']) });
+      if (lv('door') >= 1) scene.push({ y: DOOR.bouncer2.y, paint: () => person(dressed(STAFF_CAST.bouncer2, outfit), 'idle', 'SW', DOOR.bouncer2.x, DOOR.bouncer2.y, t, 700) });
       if (lv('door') >= 2 && !police) {
         const wave = !closed && Math.floor(t / 1.2) % 3 === 0;
-        scene.push({ y: DOOR.host.y, paint: () => person(dressed(STAFF.host, outfit), { torso: wave ? 'point' : 'idle', legs: 'stand', flip: true, bob: 0 }, DOOR.host.x, DOOR.host.y) });
+        scene.push({ y: DOOR.host.y, paint: () => person(dressed(STAFF_CAST.host, outfit), wave ? 'select' : 'idle', 'SW', DOOR.host.x, DOOR.host.y, t) });
       }
     }
     if (police) {
       scene.push({
         y: DOOR.police.y,
-        paint: () => person(STAFF.police, { torso: Math.floor(t) % 3 === 0 ? 'point' : 'idle', legs: 'stand', flip: true, bob: 0 }, DOOR.police.x, DOOR.police.y, ['badge']),
+        paint: () => person(STAFF_CAST.police, 'idle', 'SW', DOOR.police.x, DOOR.police.y, t),
       });
     }
     if (lv('security') >= 1 && !closed) {
-      scene.push({ y: SECURITY.y, paint: () => person(STAFF.security, { torso: 'crossed', legs: 'stand', flip: true, bob: 0 }, SECURITY.x, SECURITY.y, ['shades']) });
+      scene.push({ y: SECURITY.y, paint: () => person(STAFF_CAST.security, 'idle', 'SW', SECURITY.x, SECURITY.y, t, 900) });
     }
     // The player, with a small gold marker over their head, and their crew. Now and then each does
-    // their class move; otherwise they hold their prop and bob to the beat. With Reduce Motion they
-    // hold the still pose.
+    // their class's select act; otherwise they stand holding their prop. With Reduce Motion they
+    // hold the first idle frame.
     placeFigures(state).forEach((p, k) => {
       const { figure } = p;
       scene.push({
         y: p.y,
         paint: () => {
-          const move = CLASS_MOVES[figure.classId];
           const phase = (t + k * 3.7) % MOVE_CYCLE;
           const performing = !still && state.phase !== 'closed' && phase < MOVE_SECONDS;
-          const base = performing ? moveFrame(figure.classId, (phase * 1000) % loopLength(figure.classId)) : move.still;
-          const bob = !performing && musicOn && !still && beatPhase < 0.25 ? 1 : base.bob;
-          person(figure.look, { ...base, flip: base.flip !== p.flip, bob }, p.x, p.y);
+          const facing: Facing = p.flip ? 'SW' : 'SE';
+          if (still) drawCast(ctx, figure.look, 'idle', 0, facing, p.x, p.y);
+          else person(figure.look, performing ? 'select' : 'idle', facing, p.x, p.y, performing ? phase : t, k * 400);
           if (k !== 0 || !state.player) return;
-          const top = p.y - PERSON_HEIGHT - 3 + (Math.floor(t * 2) % 2);
+          const top = p.y - FIGURE_HEIGHT - 3 + (Math.floor(t * 2) % 2);
           px(p.x - 2, top, 5, 1, PALETTE.gold);
           px(p.x - 1, top + 1, 3, 1, PALETTE.gold);
           px(p.x, top + 2, 1, 1, PALETTE.amberDark);
@@ -868,7 +853,7 @@ export const createClubScene = (): ClubScene => {
       scene.push({
         y: at.y,
         paint: () => {
-          person(STAFF.cleaner, { torso: stroke ? 'sweep' : 'sweepIn', legs: stroke ? 'step' : 'stand', flip: at.flip, bob: 0, prop: stroke ? 'broom' : 'broomIn' }, at.x, at.y);
+          person(STAFF_CAST.cleaner, still ? 'idle' : 'walk', at.flip ? 'SW' : 'SE', at.x, at.y, still ? 0 : t);
           // A puff of dust off the end of the broom on each push.
           if (!stroke) return;
           const ahead = at.flip ? -1 : 1;
@@ -922,7 +907,7 @@ export const createClubScene = (): ClubScene => {
     }
     const scale = canvas.clientWidth / SCENE_WIDTH;
     const headX = canvas.offsetLeft + speaker.x * scale;
-    const headY = canvas.offsetTop + (speaker.y - PERSON_HEIGHT + 1) * scale;
+    const headY = canvas.offsetTop + (speaker.y - FIGURE_HEIGHT + 1) * scale;
     const text = lineFor(speaker.figure.classId, Math.floor(cycle / Math.max(1, placed.length)));
     const key = `${text}|${Math.round(headX)}|${Math.round(headY)}|${slot.clientWidth}`;
     if (key === bubbleKey) return;
