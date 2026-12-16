@@ -1,7 +1,7 @@
 // Pixel art: Copyright (c) 2026 Daragh Kan. All rights reserved. Not covered by the AGPL; see TRADEMARKS.md.
 // Draws review sheets for the generated people (art bible draft 5, section 4) as PNGs:
 // people.png (owners, two people per base and one per class, true size and 4x, SE and NE, feet on
-// one line), anims.png (every frame of each base), acts.png (the class acts and the cleaner), parts.png (every part) and room.png (a crowded
+// one line), anims.png (every frame of each base), acts.png (the class acts and the cleaner), owners.png (the class owners recoloured), parts.png (every part) and room.png (a crowded
 // room at 1:1, shown at 2x and 4x). Run with: pnpm people-sheet [output folder]
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,6 +15,7 @@ import { composePerson, mirror } from '../src/scene/cast/compose.ts';
 import type { Person, Pixels } from '../src/scene/cast/compose.ts';
 import { BOTTOM_IDS, HAIR_IDS, HAT_IDS, TOP_IDS } from '../src/scene/cast/parts.ts';
 import type { PropId } from '../src/scene/cast/parts.ts';
+import type { Recolour } from '../src/scene/cast/ownerLook.ts';
 import { OWNER_FRAMES, OWNER_PALETTE } from '../src/scene/ownerFrames.ts';
 import type { OwnerId } from '../src/scene/ownerFrames.ts';
 import { glyphFor } from '../src/ui/font5x7.ts';
@@ -176,7 +177,7 @@ lineup(figures, 'Owners, then two people per base, then one per class. True size
 }
 
 lineup(
-  HAIR_IDS.map((hair, i) => figure(hair, { ...CLASS_CAST.dj, base: (['slim', 'medium', 'stocky'] as const)[i % 3] ?? 'medium', hair, hairColour: (['brown', 'black', 'ginger', 'blonde', 'pink'] as const)[i % 5] ?? 'brown', top: 'tee', topColour: 'grey', prop: 'none' })),
+  HAIR_IDS.map((hair, i) => figure(hair, { ...CLASS_CAST.bartender, base: (['slim', 'medium', 'stocky'] as const)[i % 3] ?? 'medium', hair, hairColour: (['brown', 'black', 'ginger', 'blonde', 'pink'] as const)[i % 5] ?? 'brown', top: 'tee', topColour: 'grey', prop: 'none' })),
   'Every hair style at 4x, SE and NE, across the three bases.',
   'hair.png',
 );
@@ -272,7 +273,7 @@ lineup(
   BASE_IDS.forEach((b) =>
     HAIR_IDS.forEach((hair) =>
       HAT_IDS.forEach((hat) => {
-        const sheet = composePerson({ ...CLASS_CAST.dj, base: b, hair, hat, prop: 'none' });
+        const sheet = composePerson({ ...CLASS_CAST.bartender, base: b, hair, hat, prop: 'none' });
         const bad = (['SE', 'NE'] as const).some((v) => ANIMS.some((a) => sheet.frames[v][a].some((px) => px.slice(0, SIZE).some((c) => c !== null && c !== OUTLINE))));
         if (bad) clipped.push(`${b}/${hair}/${hat}`);
       }),
@@ -309,6 +310,34 @@ lineup(
   });
   report.push(`acts edge: ${edged.length ? `outline lost on ${edged.join(', ')}` : 'every frame inside its outline'}`);
   report.unshift(`acts.png: ${save(c, 'acts.png', 2)}`);
+}
+
+// owners.png: each class owner as drawn, then with two recolours, every SE frame then NE idle at 4x.
+{
+  const recolours: readonly { label: string; recolour: Recolour }[] = [
+    { label: 'as drawn', recolour: {} },
+    { label: 'blonde, green, cream, skin 4', recolour: { hair: 'blonde', top: 'green', bottoms: 'cream', skin: 4 } },
+    { label: 'violet, gold, plum, skin 0', recolour: { hair: 'violet', top: 'gold', bottoms: 'plum', skin: 0 } },
+  ];
+  const rows: { label: string; frames: Pixels[] }[] = [];
+  Object.entries(CLASS_CAST)
+    .filter(([, p]) => p.owner)
+    .forEach(([id, p]) =>
+      recolours.forEach(({ label, recolour }) => {
+        const sheet = sheetFor(`${id} owner ${label}`, { ...p, recolour });
+        rows.push({ label: `${classLabel(id)}: ${label}`, frames: [...ANIMS.flatMap((a) => [...sheet.frames.SE[a]]), sheet.frames.NE.idle[0] ?? []] });
+      }),
+    );
+  const step = SIZE * 4 + 4;
+  const rowH = SIZE * 4 + 14;
+  const c = canvas(17 * step + 8, rows.length * rowH + 22);
+  text(c, 'Owners recoloured by slot: idle, walk, dance, select (SE), then NE idle.', 8, 4);
+  rows.forEach((row, r) => {
+    const y = 18 + r * rowH;
+    text(c, row.label, 8, y);
+    row.frames.forEach((px, i) => blit(c, px, 8 + i * step, y + 10, 4));
+  });
+  report.unshift(`owners.png: ${save(c, 'owners.png')}`);
 }
 
 console.log(report.join('\n'));
