@@ -96,8 +96,8 @@
 
 .bill-lines li.total {
   margin-top: 2px;
-  padding-top: 4px;
-  border-top: var(--px) dashed var(--c-wall-light);
+  padding-top: 6px;
+  background: repeating-linear-gradient(90deg, var(--c-wall-light) 0 4px, transparent 4px 8px) top left / 100% var(--px) no-repeat;
   font-size: 20px;
 }
 
@@ -133,7 +133,7 @@
 
 .screen-staff .scene-slot {
   flex: none;
-  height: 254px;
+  height: 252px;
   align-items: center;
 }
 

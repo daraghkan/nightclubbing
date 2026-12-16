@@ -8,6 +8,8 @@ import type { LookSpec } from '../looks';
 import { BODIES, BOTTOMS, EYE_COLOURS, FOOTWEAR, HAIR_STYLES, HAT_STYLES, SKIN_TONES, TOPS } from '../scene/sprites';
 import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
 import { drawPerson } from './sprite';
+import { shadeRuns } from '../ui/shade';
+import type { Run } from '../ui/shade';
 
 export type EditorTab = 'body' | 'hair' | 'clothes' | 'extras';
 const TABS: readonly { id: EditorTab; name: string }[] = [
@@ -152,7 +154,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   const tabsEl = host.querySelector<HTMLElement>('.ed-tabs');
   const controlsEl = host.querySelector<HTMLElement>('.ed-controls');
   const danceButton = host.querySelector<HTMLElement>('[data-ed="dance"]');
-  const g = canvas?.getContext('2d');
+  const g = canvas?.getContext('2d', { willReadFrequently: true });
   if (!canvas || !tabsEl || !controlsEl || !g) throw new Error('Look editor markup is missing');
   g.imageSmoothingEnabled = false;
 
@@ -227,13 +229,14 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
     g.fillRect(0, HEIGHT - 22, WIDTH, 22);
     g.fillStyle = '#2e2463';
     g.fillRect(0, HEIGHT - 22, WIDTH, 2);
-    g.globalAlpha = 0.14;
-    g.fillStyle = '#f6ebef';
-    for (let y = 0; y < HEIGHT - 12; y += 1) {
-      const half = 22 + y * 0.18;
-      g.fillRect(Math.round(WIDTH / 2 - half), y, Math.round(half * 2), 1);
-    }
-    g.globalAlpha = 1;
+    shadeRuns(
+      g,
+      Array.from({ length: HEIGHT - 12 }, (_, y): Run => {
+        const half = 22 + y * 0.18;
+        return [WIDTH / 2 - half, y, half * 2];
+      }),
+      1,
+    );
     // With Reduce Motion the preview holds the still pose with the prop.
     const pose = dancing && !reduced.matches ? moveFrame(options.classId, now) : CLASS_MOVES[options.classId].still;
     drawPerson(g, look, pose, WIDTH / 2, HEIGHT - 12, SCALE);

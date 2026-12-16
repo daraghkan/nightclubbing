@@ -12,10 +12,26 @@
 
 .checkin-points {
   margin: 0;
-  padding-left: 1.1em;
+  padding-left: 16px;
+  list-style: none;
   color: var(--c-muted);
   font-size: 20px;
   line-height: 20px;
+}
+
+/* Square pixel bullets: the browser's round ones are drawn with blended edges. */
+.checkin-points li {
+  position: relative;
+}
+
+.checkin-points li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: -12px;
+  width: 4px;
+  height: 4px;
+  background: var(--c-wall-light);
 }
 
 .checkin-note {
@@ -46,7 +62,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: var(--px) dashed var(--c-amber);
+  border: var(--px) solid var(--c-amber);
   color: var(--c-amber);
 }
 

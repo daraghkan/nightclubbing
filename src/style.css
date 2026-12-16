@@ -147,6 +147,11 @@ body {
   overscroll-behavior: none;
 }
 
+::placeholder {
+  color: var(--c-muted);
+  opacity: 1;
+}
+
 button,
 input,
 select,
@@ -631,9 +636,8 @@ span.hint {
 .club-name {
   width: 100%;
   min-height: var(--tap);
-  background: transparent;
   border: none;
-  border-bottom: var(--px) dashed var(--c-wall-light);
+  background: repeating-linear-gradient(90deg, var(--c-wall-light) 0 4px, transparent 4px 8px) bottom left / 100% var(--px) no-repeat;
   border-radius: 0;
   text-align: center;
   padding: 2px 0;
@@ -890,7 +894,7 @@ span.hint {
 
 .screen-prenight .scene-slot {
   flex: none;
-  height: 254px;
+  height: 252px;
   align-items: center;
 }
 
@@ -1208,8 +1212,6 @@ span.hint {
 
 .pass-ticket {
   padding: 10px 12px 12px;
-  background: linear-gradient(var(--c-wall-mid), var(--c-wall-dark));
-  background-clip: padding-box;
 }
 
 .pass-stub {
@@ -1442,7 +1444,7 @@ span.hint {
   font-size: 20px;
   background: transparent;
   color: var(--c-amber);
-  border: var(--px) dashed var(--c-amber);
+  border: var(--px) solid var(--c-amber);
   box-shadow: none;
   text-shadow: none;
   clip-path: none;

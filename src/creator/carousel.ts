@@ -17,6 +17,8 @@ import { lineFor } from '../data/classLines';
 import { CLASS_MOVES, moveFrame } from '../scene/classMoves';
 import { drawPerson } from './sprite';
 import type { Pose } from './sprite';
+import { ellipseRuns, shadeRuns } from '../ui/shade';
+import type { Run } from '../ui/shade';
 
 export interface Carousel {
   turn: (steps: number) => void;
@@ -64,7 +66,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
   canvas.className = 'carousel-canvas';
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
   if (!g) throw new Error('Canvas 2D is not available');
   g.imageSmoothingEnabled = false;
 
@@ -121,15 +123,13 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     }
     // Spotlight on whoever is at the front. It sweeps in from the side on arrival, swinging from
     // a lamp above the stage, and glows brighter for a moment as it lands.
-    g.globalAlpha = 0.13 + glow * 0.12;
+    // It lifts what it falls on one step up the night ramp, two as it flares.
     const floor = RING.feetY + RING.ry;
-    for (let y = 0; y < floor; y += 1) {
+    const beam = Array.from({ length: floor }, (_, y): Run => {
       const half = 14 + (y / floor) * 40;
-      px(CX + sweep * (y / floor) - half, y, half * 2, 1, '#f6ebef');
-    }
-    g.globalAlpha = 0.2 + glow * 0.15;
-    ellipse(CX + sweep, floor, 40, 7, '#f6ebef');
-    g.globalAlpha = 1;
+      return [CX + sweep * (y / floor) - half, y, half * 2];
+    });
+    shadeRuns(g, [...beam, ...ellipseRuns(Math.round(CX + sweep), floor, 40, 7)], glow > 0.5 ? 2 : 1);
   };
 
   // Pixel stars bursting out round the new arrival.
@@ -175,8 +175,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
         if (isFront && id && move && !still) pose = intro < 1 ? move.intro : moveFrame(id, since - INTRO_MS);
         const y = p.i === front ? p.y + Math.round(stepOut) : p.y;
         // Shadow at the feet.
-        g.globalAlpha = 0.35;
-        ellipse(p.x, y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale)), '#090d20');
+        shadeRuns(g, ellipseRuns(Math.round(p.x), y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale))), -1);
         // With Reduce Motion the new front class fades in quickly instead.
         g.globalAlpha = isFront && still ? Math.min(1, since / FADE_MS) : 1;
         // Whole-pixel scale at rest at the front, so the chosen class is crisp.

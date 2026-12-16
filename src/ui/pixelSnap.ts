@@ -9,6 +9,22 @@ const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'OPTION', 'SELECT']);
 
 type Nudge = { node: Text; holder: HTMLElement | null; x: number; y: number };
 
+// Boxes centred in a space an odd number of design pixels wide or tall (dialogs, the pass, the title
+// lettering, small bars) are nudged the same way, as a whole, before their text is measured.
+const BOXES = '.menu-card, .pass, .title-logo, .name-face, .howto-dots, .cmd-xp, .howto .px-icon';
+
+const snapBoxes = (root: HTMLElement, frame: DOMRect, zoom: number): void => {
+  // In page order, so a box inside a nudged box is measured after its parent has moved.
+  root.querySelectorAll<HTMLElement>(BOXES).forEach((el) => {
+    const [pastX = 0, pastY = 0] = (el.dataset.snap ?? '0 0').split(' ').map(Number);
+    const box = el.getBoundingClientRect();
+    const x = offset((box.left - frame.left) / zoom + pastX);
+    const y = offset((box.top - frame.top) / zoom + pastY);
+    el.dataset.snap = `${x} ${y}`;
+    el.style.translate = x === 0 && y === 0 ? '' : `${-x}px ${-y}px`;
+  });
+};
+
 // Text is measured in design pixels inside the stage (two to an art pixel) and nudged back onto
 // the art grid, the nearest even design pixel.
 const offset = (position: number): number => {
@@ -59,6 +75,8 @@ export const keepTextOnPixels = (root: HTMLElement): void => {
   const run = (): void => {
     queued = false;
     observer.disconnect();
+    const frame = root.getBoundingClientRect();
+    snapBoxes(root, frame, frame.width / root.offsetWidth || 1);
     apply(measure(root));
     // Wrapping text is a change too: drop those records so it does not schedule another pass.
     observer.takeRecords();
