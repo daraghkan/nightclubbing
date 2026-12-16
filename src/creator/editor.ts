@@ -220,15 +220,15 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
 
   let raf: number | null = null;
   const draw = (now: number): void => {
-    g.fillStyle = '#150b26';
+    g.fillStyle = '#090d20';
     g.fillRect(0, 0, WIDTH, HEIGHT);
     // A small lit floor under the feet.
-    g.fillStyle = '#21123a';
+    g.fillStyle = '#211c3e';
     g.fillRect(0, HEIGHT - 22, WIDTH, 22);
-    g.fillStyle = '#3f2668';
+    g.fillStyle = '#2e2463';
     g.fillRect(0, HEIGHT - 22, WIDTH, 2);
     g.globalAlpha = 0.14;
-    g.fillStyle = '#fff2d6';
+    g.fillStyle = '#f6ebef';
     for (let y = 0; y < HEIGHT - 12; y += 1) {
       const half = 22 + y * 0.18;
       g.fillRect(Math.round(WIDTH / 2 - half), y, Math.round(half * 2), 1);

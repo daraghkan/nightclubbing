@@ -5,6 +5,7 @@ import { poseKey, posePixels } from '../scene/people';
 import type { Pose } from '../scene/people';
 import { PERSON_HEIGHT, PERSON_WIDTH } from '../scene/sprites';
 import type { Look } from '../scene/sprites';
+import { nearest } from '../ui/palette';
 
 export type { Pose };
 
@@ -17,7 +18,7 @@ const dim = (hex: string, amount: number): string => {
   const [r, g, b] = hexToRgb(hex);
   const night = [10, 6, 20] as const;
   const mixC = (c: number, n: number): string => Math.round(c * (1 - amount) + n * amount).toString(16).padStart(2, '0');
-  return `#${mixC(r, night[0])}${mixC(g, night[1])}${mixC(b, night[2])}`;
+  return nearest(`#${mixC(r, night[0])}${mixC(g, night[1])}${mixC(b, night[2])}`);
 };
 
 export interface Shade {

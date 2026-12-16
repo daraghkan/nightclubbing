@@ -62,9 +62,9 @@ export const mountPass = (root: HTMLElement): void => {
   const size = (modules.length + quiet * 2) * scale;
   canvas.width = size;
   canvas.height = size;
-  g.fillStyle = '#f4f1ff';
+  g.fillStyle = '#f6ebef';
   g.fillRect(0, 0, size, size);
-  g.fillStyle = '#120a1c';
+  g.fillStyle = '#090d20';
   modules.forEach((row, r) =>
     row.forEach((dark, c) => {
       if (dark) g.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);

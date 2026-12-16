@@ -29,29 +29,29 @@ const px = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
 
 const drawBall = (g: CanvasRenderingContext2D, cx: number, cy: number, r: number, sparkle: number): void => {
   // Hanging wire.
-  px(g, cx, 0, 1, cy - r, '#5a5470');
+  px(g, cx, 0, 1, cy - r, '#5a5560');
   for (let dy = -r; dy <= r; dy += 1) {
     const half = Math.round(Math.sqrt(r * r - dy * dy));
     for (let dx = -half; dx < half; dx += 1) {
       // Mirror tiles in a grid, lit from the top left.
       const tile = (Math.floor((dx + 32) / 3) + Math.floor((dy + 32) / 3)) % 2 === 0;
       const lit = dx + dy < -r * 0.4;
-      const colour = lit ? (tile ? '#f4f1ff' : '#b0f6ff') : dx + dy > r * 0.6 ? (tile ? '#3c3550' : '#5e5678') : tile ? '#a8a2c0' : '#5e5678';
+      const colour = lit ? (tile ? '#f6ebef' : '#c8fff6') : dx + dy > r * 0.6 ? (tile ? '#34264f' : '#685080') : tile ? '#a69eac' : '#685080';
       px(g, cx + dx, cy + dy, 1, 1, colour);
     }
   }
   // A glint that moves round the ball.
   const gx = cx - r + 3 + (sparkle % (r * 2 - 6));
-  px(g, gx, cy - 3, 1, 1, '#ffffff');
-  px(g, gx - 1, cy - 2, 3, 1, '#ffffff');
-  px(g, gx, cy - 1, 1, 1, '#ffffff');
+  px(g, gx, cy - 3, 1, 1, '#f6ebef');
+  px(g, gx - 1, cy - 2, 3, 1, '#f6ebef');
+  px(g, gx, cy - 1, 1, 1, '#f6ebef');
 };
 
 const drawBeams = (g: CanvasRenderingContext2D, cx: number, cy: number, sparkle: number): void => {
-  const colours = ['#ff3d9a', '#2ee6ff', '#b6ff3b', '#a35bff'];
+  const colours = ['#fa4eaa', '#70f1e3', '#b6ef59', '#8d66e8'];
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2 + sparkle * 0.04;
-    const colour = colours[i % colours.length] ?? '#ff3d9a';
+    const colour = colours[i % colours.length] ?? '#fa4eaa';
     for (let d = 12; d < 70; d += 3) {
       const x = Math.round(cx + Math.cos(a) * d * 1.6);
       const y = Math.round(cy + Math.sin(a) * d * 0.6);
@@ -67,7 +67,7 @@ const drawWord = (g: CanvasRenderingContext2D, top: number): void => {
   const scale = 2;
   let x = Math.round((LOGO_WIDTH - total * scale) / 2);
   // Neon tube colours from top to bottom, then a dark outline and a drop shadow.
-  const rows = ['#ffd6ea', '#ff9ccb', '#ff3d9a', '#ff3d9a', '#e02a86', '#a01e60', '#a01e60'];
+  const rows = ['#ffd6ea', '#ff9bce', '#fa4eaa', '#fa4eaa', '#d83b80', '#b33272', '#b33272'];
   [...WORD].forEach((ch, k) => {
     const grid = LETTERS[ch] ?? [];
     const pass = (dx: number, dy: number, colour: (row: number) => string): void =>
@@ -76,19 +76,19 @@ const drawWord = (g: CanvasRenderingContext2D, top: number): void => {
           if (row.charAt(c) === 'X') px(g, x + c * scale + dx, top + r * scale + dy, scale, scale, colour(r));
         }
       });
-    pass(2, 2, () => '#07040d');
+    pass(2, 2, () => '#090d20');
     [
       [-1, 0],
       [1, 0],
       [0, -1],
       [0, 1],
-    ].forEach(([dx = 0, dy = 0]) => pass(dx, dy, () => '#120a1c'));
-    pass(0, 0, (r) => rows[r] ?? '#ff3d9a');
+    ].forEach(([dx = 0, dy = 0]) => pass(dx, dy, () => '#090d20'));
+    pass(0, 0, (r) => rows[r] ?? '#fa4eaa');
     // A highlight along the top of each stroke.
     grid.forEach((row, r) => {
       for (let c = 0; c < row.length; c += 1) {
         const above = r === 0 ? '.' : (grid[r - 1]?.charAt(c) ?? '.');
-        if (row.charAt(c) === 'X' && above !== 'X') px(g, x + c * scale, top + r * scale, scale, 1, '#ffffff');
+        if (row.charAt(c) === 'X' && above !== 'X') px(g, x + c * scale, top + r * scale, scale, 1, '#f6ebef');
       }
     });
     x += ((widths[k] ?? 0) + gap) * scale;
@@ -99,14 +99,14 @@ const drawTagline = (g: CanvasRenderingContext2D, y: number): void => {
   // A cyan underline bar with gaps, like a second neon tube.
   for (let x = 22; x < LOGO_WIDTH - 22; x += 1) {
     if (x % 12 === 0) continue;
-    px(g, x, y, 1, 1, '#b0f6ff');
-    px(g, x, y + 1, 1, 1, '#2ee6ff');
-    px(g, x, y + 2, 1, 1, '#1488a8');
+    px(g, x, y, 1, 1, '#c8fff6');
+    px(g, x, y + 1, 1, 1, '#70f1e3');
+    px(g, x, y + 2, 1, 1, '#007f9e');
   }
 };
 
 export const drawLogo = (g: CanvasRenderingContext2D, sparkle: number): void => {
-  px(g, 0, 0, LOGO_WIDTH, LOGO_HEIGHT, '#0a0614');
+  px(g, 0, 0, LOGO_WIDTH, LOGO_HEIGHT, '#090d20');
   const cx = LOGO_WIDTH / 2;
   drawBeams(g, cx, 22, sparkle);
   drawBall(g, cx, 22, 11, sparkle);

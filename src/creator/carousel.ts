@@ -105,19 +105,19 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
 
   const drawStage = (turn: number, sweep: number, glow: number): void => {
     // Back wall, dark, with a soft band of light.
-    px(0, 0, WIDTH, HEIGHT, '#0a0614');
-    for (let y = 20; y < 130; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#150b26' : '#120a1c');
+    px(0, 0, WIDTH, HEIGHT, '#090d20');
+    for (let y = 20; y < 130; y += 2) px(0, y, WIDTH, 1, y % 4 === 0 ? '#090d20' : '#090d20');
     // The turning stage: rim, top and lights round the edge that move with it.
-    ellipse(CX, RING.feetY + 6, RING.rx + 30, RING.ry + 12, '#120a1c');
-    ellipse(CX, RING.feetY + 2, RING.rx + 26, RING.ry + 10, '#3f2668');
-    ellipse(CX, RING.feetY, RING.rx + 24, RING.ry + 8, '#21123a');
-    ellipse(CX, RING.feetY - 1, RING.rx - 10, RING.ry - 4, '#2e1a4f');
+    ellipse(CX, RING.feetY + 6, RING.rx + 30, RING.ry + 12, '#090d20');
+    ellipse(CX, RING.feetY + 2, RING.rx + 26, RING.ry + 10, '#2e2463');
+    ellipse(CX, RING.feetY, RING.rx + 24, RING.ry + 8, '#211c3e');
+    ellipse(CX, RING.feetY - 1, RING.rx - 10, RING.ry - 4, '#34264f');
     const lights = 24;
     for (let i = 0; i < lights; i += 1) {
       const a = ((i - turn * (lights / count)) * Math.PI * 2) / lights;
       const x = CX + (RING.rx + 22) * Math.sin(a);
       const y = RING.feetY + 2 + (RING.ry + 8) * Math.cos(a);
-      if (Math.cos(a) > -0.2) px(x - 1, y - 1, 2, 2, i % 3 === 0 ? '#ffd23f' : i % 3 === 1 ? '#ff3d9a' : '#2ee6ff');
+      if (Math.cos(a) > -0.2) px(x - 1, y - 1, 2, 2, i % 3 === 0 ? '#edb42e' : i % 3 === 1 ? '#fa4eaa' : '#70f1e3');
     }
     // Spotlight on whoever is at the front. It sweeps in from the side on arrival, swinging from
     // a lamp above the stage, and glows brighter for a moment as it lands.
@@ -125,26 +125,26 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
     const floor = RING.feetY + RING.ry;
     for (let y = 0; y < floor; y += 1) {
       const half = 14 + (y / floor) * 40;
-      px(CX + sweep * (y / floor) - half, y, half * 2, 1, '#fff2d6');
+      px(CX + sweep * (y / floor) - half, y, half * 2, 1, '#f6ebef');
     }
     g.globalAlpha = 0.2 + glow * 0.15;
-    ellipse(CX + sweep, floor, 40, 7, '#fff2d6');
+    ellipse(CX + sweep, floor, 40, 7, '#f6ebef');
     g.globalAlpha = 1;
   };
 
   // Pixel stars bursting out round the new arrival.
   const sparkle = (x: number, feetY: number, p: number): void => {
-    const colours = ['#ffd23f', '#f4f1ff', '#2ee6ff', '#ff3d9a'];
+    const colours = ['#edb42e', '#f6ebef', '#70f1e3', '#fa4eaa'];
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2 + 0.3;
       const r = 26 + p * 34;
       const sx = Math.round(x + Math.cos(a) * r * 1.1);
       const sy = Math.round(feetY - 56 + Math.sin(a) * r * 1.3);
-      const c = colours[i % colours.length] ?? '#f4f1ff';
+      const c = colours[i % colours.length] ?? '#f6ebef';
       const size = p < 0.6 ? 3 : 2;
       px(sx - size, sy, size * 3, size, c);
       px(sx, sy - size, size, size * 3, c);
-      if (p < 0.4) px(sx, sy, size, size, '#ffffff');
+      if (p < 0.4) px(sx, sy, size, size, '#f6ebef');
     }
   };
 
@@ -176,7 +176,7 @@ export const mountCarousel = (host: HTMLElement, options: Options): Carousel => 
         const y = p.i === front ? p.y + Math.round(stepOut) : p.y;
         // Shadow at the feet.
         g.globalAlpha = 0.35;
-        ellipse(p.x, y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale)), '#07040d');
+        ellipse(p.x, y, Math.round(7 * scale), Math.max(1, Math.round(1.5 * scale)), '#090d20');
         // With Reduce Motion the new front class fades in quickly instead.
         g.globalAlpha = isFront && still ? Math.min(1, since / FADE_MS) : 1;
         // Whole-pixel scale at rest at the front, so the chosen class is crisp.

@@ -165,7 +165,7 @@ const drawWallPattern = (g: CanvasRenderingContext2D, d: Decor): void => {
         }
       }
       // Palm fronds hanging in from the top corners and over the middle.
-      const leaf = ['#0a3a24', '#1a5e34', '#2e8a44'] as const;
+      const leaf = ['#1d2b1f', '#31462e', '#62813b'] as const;
       const frond = (ox: number, oy: number, dir: number, len: number): void => {
         for (let i = 0; i < len; i += 1) {
           const x = ox + dir * i;
