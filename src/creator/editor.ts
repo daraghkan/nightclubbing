@@ -1,26 +1,21 @@
-// The look editor: a live preview at 3x that plays the class's select act or stands holding the class prop, tabs of options, colour swatches,
-// a randomise button and a button back to the class look. It keeps its own state and redraws
-// only itself, so the preview keeps moving while the player taps through options.
+// The look editor: a live preview at 3x that plays the class's select act, two tabs of colour
+// swatches, a randomise button and a button back to the class look. It keeps its own state and
+// redraws only itself, so the preview keeps moving while the player taps through colours.
 
 import type { ClassId } from '../data/classes';
-import { CLOTH_CHOICES, HAIR_COLOUR_CHOICES, NAMES, SHOE_CHOICES, classSpec, randomSpec } from '../looks';
-import type { LookSpec } from '../looks';
-import { BASE_IDS } from '../scene/cast/body';
+import { PRESETS, classSpec, ownColour, presetColour, randomSpec, slotsOf, withChoice } from '../looks';
+import type { LookSpec, Slot, SlotValue } from '../looks';
 import { drawCast } from '../scene/cast/draw';
-import { BOTTOM_IDS, HAIR_IDS, HAT_IDS, TOP_IDS } from '../scene/cast/parts';
-import { CLOTH, HAIR, SHOES, SKINS } from '../scene/cast/ramps';
 import { frameAt } from '../scene/owners';
 import { shadeRuns } from '../ui/shade';
 import type { Run } from '../ui/shade';
 
-export type EditorTab = 'hair' | 'hat' | 'top' | 'bottoms' | 'colours' | 'skin';
-const TABS: readonly { id: EditorTab; name: string }[] = [
-  { id: 'hair', name: 'Hair' },
-  { id: 'hat', name: 'Hat' },
-  { id: 'top', name: 'Top' },
-  { id: 'bottoms', name: 'Bottoms' },
-  { id: 'colours', name: 'Colours' },
-  { id: 'skin', name: 'Skin' },
+// A class's figure is fixed: only its colours change (art bible section 4). Each slot offers the
+// class's own colour, then a short list of preset ramps.
+export type EditorTab = 'colours' | 'skin';
+const TABS: readonly { id: EditorTab; name: string; slots: readonly Slot[] }[] = [
+  { id: 'colours', name: 'Colours', slots: ['hair', 'top', 'bottoms'] },
+  { id: 'skin', name: 'Skin', slots: ['skin'] },
 ];
 
 export interface Editor {
@@ -39,94 +34,40 @@ const WIDTH = 88;
 const HEIGHT = 100;
 const ZOOM = 3;
 
-type CycleField = 'base' | 'hair' | 'hat' | 'top' | 'bottom';
-type ColourField = 'hairColour' | 'hatColour' | 'topColour' | 'topColour2' | 'bottomColour' | 'shoes';
+const LABELS: Readonly<Record<Slot, string>> = { hair: 'Hair', top: 'Top', bottoms: 'Bottoms', skin: 'Skin' };
+const OWN = 'own';
 
-const LISTS: { [K in CycleField]: readonly LookSpec[K][] } = {
-  base: BASE_IDS,
-  hair: HAIR_IDS,
-  hat: HAT_IDS,
-  top: TOP_IDS,
-  bottom: BOTTOM_IDS,
-};
-
-const LABELS: Readonly<Record<CycleField, string>> = {
-  base: 'Build',
-  hair: 'Hair',
-  hat: 'Hat',
-  top: 'Top',
-  bottom: 'Bottoms',
-};
-
-// The swatch shows each ramp's base step.
-const CLOTH_SWATCHES = CLOTH_CHOICES.map((id) => ({ id, colour: CLOTH[id][1] }));
-const HAIR_SWATCHES = HAIR_COLOUR_CHOICES.map((id) => ({ id, colour: HAIR[id][1] }));
-const SHOE_SWATCHES = SHOE_CHOICES.map((id) => ({ id, colour: SHOES[id][1] }));
-const SKIN_SWATCHES = SKINS.map((ramp, i) => ({ id: String(i), colour: ramp[1] }));
-
-// Tops that show a second colour: the tee's print, the stripes, the shirt under a jacket or waistcoat.
-const TWO_COLOUR: readonly LookSpec['top'][] = ['tee', 'stripes', 'jacket', 'waistcoat'];
-const SECOND_LABEL: Readonly<Partial<Record<LookSpec['top'], string>>> = { tee: 'Print', stripes: 'Stripe', jacket: 'Under', waistcoat: 'Shirt' };
-
-const nameOf = (field: CycleField, value: string): string => (NAMES[field] as Readonly<Record<string, string>>)[value] ?? value;
-
-const cycler = (field: CycleField, spec: LookSpec): string => {
-  const value = String(spec[field]);
-  const label = LABELS[field];
+const swatches = (classId: ClassId, spec: LookSpec, slot: Slot): string => {
+  const label = LABELS[slot];
+  const current = spec.choices[slot];
+  const list: { value: string; colour: string; name: string }[] = [
+    { value: OWN, colour: ownColour(classId, slot), name: `${label}: class colour` },
+    ...(PRESETS[slot] as readonly SlotValue[]).map((v, i) => ({ value: String(v), colour: presetColour(slot, v), name: `${label} ${i + 1}` })),
+  ];
+  const on = current === undefined ? OWN : String(current);
   return `
-    <div class="ed-row">
-      <span class="ed-label">${label}</span>
-      <div class="ed-cycle">
-        <button class="btn secondary small" data-ed="cycle" data-field="${field}" data-step="-1" aria-label="Previous ${label.toLowerCase()}">&lt;</button>
-        <b aria-live="polite">${nameOf(field, value)}</b>
-        <button class="btn secondary small" data-ed="cycle" data-field="${field}" data-step="1" aria-label="Next ${label.toLowerCase()}">&gt;</button>
-      </div>
-    </div>`;
-};
-
-const swatches = (label: string, field: ColourField | 'skin', list: readonly { id: string; colour: string }[], current: string): string => `
   <div class="ed-row ed-swatch-row">
     <span class="ed-label">${label}</span>
     <div class="ed-swatches" role="radiogroup" aria-label="${label}">
       ${list
         .map(
-          (s, i) =>
-            `<button class="ed-swatch${s.id === current ? ' on' : ''}" role="radio" aria-checked="${s.id === current}" aria-label="${label} ${i + 1}" style="--sw:${s.colour}" data-ed="colour" data-field="${field}" data-value="${s.id}"></button>`,
+          (s) =>
+            `<button class="ed-swatch${s.value === on ? ' on' : ''}" role="radio" aria-checked="${s.value === on}" aria-label="${s.name}" style="--sw:${s.colour}" data-ed="colour" data-slot="${slot}" data-value="${s.value}"></button>`,
         )
         .join('')}
     </div>
   </div>`;
+};
 
-const controls = (spec: LookSpec, tab: EditorTab): string => {
-  switch (tab) {
-    case 'hair':
-      return `
-        ${cycler('hair', spec)}
-        ${swatches('Colour', 'hairColour', HAIR_SWATCHES, spec.hairColour)}`;
-    case 'hat':
-      return `
-        ${cycler('hat', spec)}
-        ${spec.hat !== 'none' ? swatches('Hat colour', 'hatColour', CLOTH_SWATCHES, spec.hatColour) : ''}`;
-    case 'top':
-      return cycler('top', spec);
-    case 'bottoms':
-      return cycler('bottom', spec);
-    case 'colours':
-      return `
-        ${swatches('Top', 'topColour', CLOTH_SWATCHES, spec.topColour)}
-        ${TWO_COLOUR.includes(spec.top) ? swatches(SECOND_LABEL[spec.top] ?? 'Second', 'topColour2', CLOTH_SWATCHES, spec.topColour2) : ''}
-        ${swatches('Bottoms', 'bottomColour', CLOTH_SWATCHES, spec.bottomColour)}
-        ${swatches('Shoes', 'shoes', SHOE_SWATCHES, spec.shoes)}`;
-    case 'skin':
-      return `
-        ${swatches('Skin', 'skin', SKIN_SWATCHES, String(spec.skin))}
-        ${cycler('base', spec)}`;
-  }
+const controls = (classId: ClassId, spec: LookSpec, tab: EditorTab): string => {
+  const allowed = slotsOf(classId);
+  const slots = (TABS.find((t) => t.id === tab)?.slots ?? []).filter((s) => allowed.includes(s));
+  return slots.map((slot) => swatches(classId, spec, slot)).join('');
 };
 
 export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   let spec = options.spec;
-  let tab: EditorTab = 'hair';
+  let tab: EditorTab = 'colours';
   let dancing = true;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -154,7 +95,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
       (t) =>
         `<button class="btn ${t.id === tab ? 'primary' : 'secondary'} small" role="tab" aria-selected="${t.id === tab}" data-ed="tab" data-tab="${t.id}">${t.name}</button>`,
     ).join('');
-    controlsEl.innerHTML = controls(spec, tab);
+    controlsEl.innerHTML = controls(options.classId, spec, tab);
   };
 
   const set = (next: LookSpec): void => {
@@ -166,30 +107,21 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
   const onClick = (event: MouseEvent): void => {
     const button = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-ed]');
     if (!button) return;
-    const field = button.dataset.field ?? '';
     switch (button.dataset.ed) {
       case 'tab':
-        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'hair' }).id;
+        tab = (TABS.find((t) => t.id === button.dataset.tab) ?? TABS[0] ?? { id: 'colours' }).id;
         renderControls();
         return;
-      case 'cycle': {
-        const list = LISTS[field as CycleField] as readonly string[] | undefined;
-        if (!list) return;
-        const step = Number(button.dataset.step);
-        const at = list.indexOf(String(spec[field as CycleField]));
-        const value = list[(at + step + list.length) % list.length];
-        if (value === undefined) return;
-        set({ ...spec, [field]: value } as LookSpec);
-        return;
-      }
       case 'colour': {
-        const value = button.dataset.value ?? '';
-        if (field === 'skin') set({ ...spec, skin: Math.max(0, Math.min(SKINS.length - 1, Number(value))) });
-        else set({ ...spec, [field as ColourField]: value } as LookSpec);
+        const slot = button.dataset.slot as Slot | undefined;
+        const raw = button.dataset.value ?? OWN;
+        if (!slot) return;
+        const value: SlotValue | undefined = raw === OWN ? undefined : slot === 'skin' ? Number(raw) : raw;
+        set(withChoice(options.classId, spec, slot, value));
         return;
       }
       case 'random':
-        set(randomSpec(spec.prop));
+        set(randomSpec(options.classId));
         return;
       case 'reset':
         set(classSpec(options.classId));
@@ -219,8 +151,7 @@ export const mountEditor = (host: HTMLElement, options: Options): Editor => {
       }),
       1,
     );
-    // The class's select act: the base select animation with the class prop. With Reduce Motion
-    // the preview holds the first idle frame with the prop.
+    // The class's select act. With Reduce Motion the preview holds the first idle frame.
     const moving = dancing && !reduced.matches;
     drawCast(g, spec, moving ? 'select' : 'idle', moving ? frameAt('select', now) : 0, 'SE', WIDTH / 2, HEIGHT - 6, ZOOM);
     raf = window.requestAnimationFrame(draw);

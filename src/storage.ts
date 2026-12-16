@@ -9,7 +9,7 @@ import type { UpgradeLevels } from './data/upgrades';
 import type { RpgState } from './rpg';
 import { RENT, defaultRoster, parseRoster } from './staff';
 import type { Roster } from './staff';
-import { classSpec, parseSpec } from './looks';
+import { parseSpec } from './looks';
 import type { LookSpec } from './looks';
 import { NEW_GAME_DECOR, OLD_SAVE_DECOR, isDecorId } from './scene/decor';
 import type { DecorId } from './scene/decor';
@@ -153,8 +153,8 @@ const parseProgress = (value: unknown): Progress | null => {
     clubNight: parseClubNight(v.clubNight),
     rpg,
     ownerName: typeof v.ownerName === 'string' ? v.ownerName.slice(0, 20) : '',
-    ownerLook: rpg && v.ownerLook !== null && v.ownerLook !== undefined ? parseSpec(v.ownerLook, classSpec(rpg.ownerClass)) : null,
-    crewLooks: rpg ? rpg.crew.map((id, i) => parseSpec(savedCrew[i], classSpec(id))) : [],
+    ownerLook: rpg && v.ownerLook !== null && v.ownerLook !== undefined ? parseSpec(v.ownerLook, rpg.ownerClass) : null,
+    crewLooks: rpg ? rpg.crew.map((id, i) => parseSpec(savedCrew[i], id)) : [],
     // Older saves get a roster sized to their club, and a full week before the first rent.
     roster: parseRoster(v.roster, clubNumbers(upgrades).capacity),
     rentDueNight:

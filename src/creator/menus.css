@@ -407,7 +407,7 @@
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(3, round(down, calc((100% - 2 * 4px) / 3), 2px));
+  grid-template-columns: repeat(2, round(down, calc((100% - 4px) / 2), 2px));
   gap: 4px;
 }
 
