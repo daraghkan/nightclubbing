@@ -29,9 +29,13 @@
   font-size: 20px;
 }
 
-.upgrade.is-off .up-title b,
+/* Dimmed with palette colours and a pixel dither, never transparency. */
+.upgrade.is-off .up-title b {
+  color: var(--c-dark-grey);
+}
+
 .upgrade.is-off .up-icon {
-  opacity: 0.55;
+  mask: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .panel.staff h3 {

@@ -100,12 +100,16 @@
   --notch: polygon(
     var(--px) 0,
     calc(100% - var(--px)) 0,
+    calc(100% - var(--px)) var(--px),
     100% var(--px),
     100% calc(100% - var(--px)),
+    calc(100% - var(--px)) calc(100% - var(--px)),
     calc(100% - var(--px)) 100%,
     var(--px) 100%,
+    var(--px) calc(100% - var(--px)),
     0 calc(100% - var(--px)),
-    0 var(--px)
+    0 var(--px),
+    var(--px) var(--px)
   );
   color-scheme: dark;
 }
@@ -483,8 +487,14 @@ th {
   color: var(--c-text);
 }
 
-/* Odds and checks: a pill on the right of a choice row. Its colour comes from the stat. */
-.hint {
+/* Odds and checks: a pill on the right of a choice row. Its colour comes from the stat. A paragraph
+   with .hint is a plain note in the muted colour. */
+p.hint {
+  margin: 0;
+  color: var(--c-muted);
+}
+
+span.hint {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -946,7 +956,11 @@ th {
 }
 
 .upgrade.is-locked {
-  opacity: 0.6;
+  color: var(--c-dark-grey);
+}
+
+.upgrade.is-locked .px-icon {
+  mask: var(--gba-dither) 0 0 / 4px 4px repeat;
 }
 
 .up-head {
@@ -1105,7 +1119,7 @@ th {
   z-index: 2;
   width: var(--tap);
   min-height: var(--tap);
-  padding: 0;
+  padding: 0 0 2px;
   justify-content: center;
   line-height: 20px;
 }
